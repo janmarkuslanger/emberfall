@@ -156,6 +156,16 @@ Every slot is a versioned JSON file, `hero-1.json` to `hero-6.json`, in
 `~/.local/share/emberfall`) on Linux and `%APPDATA%\emberfall` on Windows. Saves from 0.1.0 on
 can be loaded; older ones are refused.
 
+## Website
+
+`site` is the landing page, https://janmarkuslanger.github.io/emberfall/: plain HTML, CSS and
+JavaScript without a build step. Its pictures, its video and its music were recorded from the game.
+Every push to `main` that changes it publishes it on GitHub Pages. To look at it locally:
+
+```sh
+python3 -m http.server -d site
+```
+
 ## Code
 
 - `crates/core`: the rules, free of engine and I/O. Heroes, weapons, foes, world generation,
