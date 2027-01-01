@@ -88,6 +88,11 @@ impl Adventure {
         }
     }
 
+    /// Goes on as if the first quest, which introduces the game, were done.
+    pub fn skip_prologue(&mut self) {
+        self.journal.skip(QuestId::TheNightItFlewOver);
+    }
+
     pub fn accept(&mut self, quest: QuestId) -> bool {
         let accepted = self.journal.accept(quest, self.hero.level);
         if accepted {
@@ -448,6 +453,7 @@ mod tests {
     #[test]
     fn the_marker_follows_the_active_quests() {
         let mut adventure = adventure(Class::Samurai);
+        adventure.skip_prologue();
         adventure.accept(QuestId::FrostBlooms);
         adventure.accept(QuestId::LetterToTheNorth);
         assert_eq!(adventure.tracked, Some(QuestId::LetterToTheNorth));

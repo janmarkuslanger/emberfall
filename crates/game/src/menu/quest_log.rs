@@ -75,6 +75,18 @@ pub fn task(task: &Task, count: u32) -> String {
     }
 }
 
+/// Who the main story goes on with, and when.
+pub fn next_chapter(adventure: &Adventure) -> Option<(PersonId, String)> {
+    let chapter = adventure.journal.next_chapter()?.info();
+    let giver = whereabouts(chapter.giver);
+    let text = if adventure.hero.level < chapter.level {
+        format!("The story goes on at level {}: {giver}", chapter.level)
+    } else {
+        format!("The story goes on. Speak to {giver}")
+    };
+    Some((chapter.giver, text))
+}
+
 pub fn list(adventure: &Adventure) -> View {
     let journal = &adventure.journal;
     let (main, side): (Vec<_>, Vec<_>) = journal.active().partition(|q| q.is_main_story());
@@ -89,6 +101,9 @@ pub fn list(adventure: &Adventure) -> View {
     };
     let body = format!("{hint}\n{} of {} done", done.len(), QuestId::ALL.len());
     let mut view = View::new("Quest Log", body);
+    if let Some((_, text)) = next_chapter(adventure) {
+        view = view.highlight(text);
+    }
     for (heading, quests) in [("MAIN STORY", main), ("SIDE QUESTS", side), ("DONE", done)] {
         if quests.is_empty() {
             continue;
@@ -189,6 +204,7 @@ mod tests {
                 .any(|row| row.action == Some(Action::Open(Page::Entry(quest))))
         };
         assert!(!open(list(&adventure), wolves));
+        adventure.skip_prologue();
         adventure.accept(wolves);
         assert!(open(list(&adventure), wolves));
         assert!(!open(list(&adventure), QuestId::FrostBlooms));
@@ -198,6 +214,7 @@ mod tests {
     fn tasks_are_ticked_off_one_by_one_and_the_past_stays_readable() {
         let mut adventure = adventure();
         let quest = QuestId::WhisperingStones;
+        adventure.skip_prologue();
         adventure.accept(quest);
         adventure.record(Deed::Discovered(PlaceId::EastStone));
         let view = entry(quest, &adventure);
@@ -212,6 +229,34 @@ mod tests {
     }
 
     #[test]
+    fn the_log_says_with_whom_the_story_goes_on_and_at_what_level() {
+        let mut adventure = adventure();
+        assert!(says(&list(&adventure), "Speak to Maren, Hearthvale"));
+        adventure.accept(QuestId::TheNightItFlewOver);
+        assert_eq!(next_chapter(&adventure), None);
+
+        let mut adventure = self::adventure();
+        adventure.hero.level = 5;
+        while let Some(quest) = adventure.journal.next_chapter()
+            && adventure.accept(quest)
+        {
+            while let Some((number, what)) = adventure.journal.open_tasks(quest).next() {
+                match *what {
+                    Task::Kill(foe, _) | Task::Defeat(foe) => {
+                        drop(adventure.record(Deed::Killed(foe)));
+                    }
+                    Task::Visit(place) => drop(adventure.record(Deed::Discovered(place))),
+                    Task::Loot(place) => drop(adventure.record(Deed::Opened(place))),
+                    _ => drop(adventure.complete(quest, number, None)),
+                }
+            }
+            // Only the quests are meant to move the story on.
+            adventure.hero.level = 5;
+        }
+        assert!(says(&list(&adventure), "at level 8: Maren"));
+    }
+
+    #[test]
     fn only_a_running_quest_that_is_not_followed_can_be_followed() {
         let mut adventure = adventure();
         let (first, second) = (QuestId::WolvesAtTheGate, QuestId::LetterToTheNorth);
@@ -220,6 +265,7 @@ mod tests {
             rows.iter()
                 .any(|row| row.action == Some(Action::Track(quest)))
         };
+        adventure.skip_prologue();
         adventure.accept(first);
         adventure.accept(second);
         assert!(can_follow(&adventure, first));

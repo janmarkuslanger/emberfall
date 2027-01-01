@@ -8,9 +8,10 @@ use crate::adventure::{Adventure, DAY_LENGTH};
 use crate::places::PlaceId;
 use crate::world::{AreaId, HEARTH, TILE, tile_at};
 
-pub const VERSION: u32 = 5;
+pub const VERSION: u32 = 6;
 /// Version 4 added stages and items to the journal; what older files lack is filled in. Version 5
-/// has a larger world, so positions in older files are moved.
+/// has a larger world, so positions in older files are moved. Version 6 begins with a prologue, which
+/// heroes from older files have behind them.
 const OLDEST: u32 = 3;
 
 #[derive(Serialize)]
@@ -78,6 +79,9 @@ pub fn from_json(text: &str) -> Result<Adventure, SaveError> {
     if header.version < 5 {
         move_to_larger_world(&mut body.adventure);
     }
+    if header.version < 6 {
+        body.adventure.skip_prologue();
+    }
     body.adventure.catch_up();
     Ok(body.adventure)
 }
@@ -144,6 +148,7 @@ mod tests {
     fn adventure() -> Adventure {
         let hero = Hero::new("Astrid".into(), Gender::Female, Race::Elf, Class::Samurai);
         let mut adventure = Adventure::new(u64::MAX, hero);
+        adventure.skip_prologue();
         adventure.accept(QuestId::WolvesAtTheGate);
         adventure.record(Deed::Killed(crate::foe::FoeKind::Wolf));
         adventure.open_chest(PlaceId::KingsBarrow);
@@ -211,6 +216,19 @@ mod tests {
         // The wolves are dead, so Maren is waiting.
         assert_eq!(loaded.journal.stage(wolves), Some(1));
         assert!(!loaded.complete(wolves, 0, None).events.is_empty());
+    }
+
+    #[test]
+    fn a_hero_from_before_the_prologue_does_not_have_to_play_it() {
+        let hero = Hero::new("Astrid".into(), Gender::Female, Race::Elf, Class::Mage);
+        let text = to_json(&Adventure::new(1, hero)).unwrap();
+        let prologue = QuestId::TheNightItFlewOver;
+        assert!(!from_json(&text).unwrap().journal.is_done(prologue));
+        let mut file: serde_json::Value = serde_json::from_str(&text).unwrap();
+        file["version"] = 5.into();
+        let mut loaded = from_json(&file.to_string()).unwrap();
+        assert!(loaded.journal.is_done(prologue));
+        assert!(loaded.accept(QuestId::WolvesAtTheGate));
     }
 
     #[test]

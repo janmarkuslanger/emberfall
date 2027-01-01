@@ -556,6 +556,7 @@ mod tests {
     #[test]
     fn a_quest_moves_from_offer_to_reward() {
         let mut adventure = adventure();
+        adventure.skip_prologue();
         let quest = QuestId::WolvesAtTheGate;
         let offer = Action::Open(Page::Offer(quest, 0));
         let page = Page::Talk(PersonId::Maren);

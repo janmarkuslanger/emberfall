@@ -2,14 +2,92 @@
 
 use super::prelude::*;
 
+/// Where the wyrm came down, just outside the village.
+const SCORCHED_FIELD: Spot = At(Hearthvale, (3, -15));
+
+/// How every story begins. It also teaches the player to walk, talk, examine things and fight;
+/// the game shows the keys for each stage.
+pub const THE_NIGHT_IT_FLEW_OVER: Quest = Quest {
+    title: "The Night It Flew Over",
+    genre: Genre::Mystery,
+    giver: Maren,
+    hails: true,
+    requires: &[],
+    level: 1,
+    offer: &[
+        Them(
+            "You there, with the lantern! You came down the north road last night. Then you must have seen it, too.",
+        ),
+        You("Something flew over me. It was so large that the stars went out."),
+        Them(
+            "Then I am not going mad. It passed over our roofs without a sound. Now there is smoke behind the south field, and nobody here dares to look. Tomas had the watch. Will you ask him what he saw?",
+        ),
+    ],
+    accept: "I will ask him.",
+    stages: &[
+        stage(
+            "Something huge flew over Hearthvale in the night. Tomas had the watch. He is standing in the south-east of the village.",
+            &[Talk(
+                Tomas,
+                &[
+                    Them(
+                        "I rang the bell. I have rung it for fires and for wolves, for forty years. I rang until the rope broke. It did not even turn its head.",
+                    ),
+                    You("Where did it go?"),
+                    Them(
+                        "Down, behind the south field. It took six sheep, all at once, the way you pick up crumbs. Then north, to the mountains. Go and look, if you must. But take your weapon. The smell of burnt sheep brings visitors.",
+                    ),
+                ],
+            )],
+        ),
+        stage(
+            "It came down behind the south field. Look at the place where the smoke is rising.",
+            &[find(
+                "Examine the scorched field",
+                Clue::Ashes,
+                SCORCHED_FIELD,
+                "Under the ashes, the earth has melted to glass. In the middle lies a scale, black, as large as your hand. It is still warm. Then you notice that the birds have gone quiet. Something is growling behind you.",
+                BlackScale,
+            )],
+        ),
+        stage(
+            "The smell of burnt sheep has drawn wolves to the field. Fight them off.",
+            &[Fight("Fight off the wolves", SCORCHED_FIELD, &[Wolf, Wolf])],
+        ),
+        stage(
+            "The wolves are dead, and you have a black scale that will not cool down. Show it to Maren.",
+            &[Hand(
+                Maren,
+                &[
+                    You("This was lying in the ashes."),
+                    Them(
+                        "Put it away. No. Show me again. My grandmother had a name for what wears these: Vharnoth. She said that it sleeps under the peak above Frosthold, and that it will sleep for as long as the stones are silent. I thought that she only wanted us in bed.",
+                    ),
+                    You("And if it is awake?"),
+                    Them(
+                        "Then somebody must find out how it was put to sleep the last time. Liora in Pinehollow can read the old stones. I will send her the scale with the morning cart. Go and see her. Tomas is writing to the Thane in Frosthold. And I, I have wolves at my gate, now that the fire has driven them out of the hills.",
+                    ),
+                ],
+                BlackScale,
+            )],
+        ),
+    ],
+    endings: &[ending(
+        "That evening, every bench in Hearthvale has been turned round. Everybody sits facing north.",
+        20,
+        60,
+    )],
+    ..SIMPLE
+};
+
 pub const WOLVES_AT_THE_GATE: Quest = Quest {
     title: "Wolves at the Gate",
     genre: Genre::Hunt,
     giver: Maren,
-    requires: &[],
+    requires: &[QuestId::TheNightItFlewOver],
     level: 1,
     offer: &[Them(
-        "Three sheep gone this week, and last night they came for the dog. The pack dens to the south-east. Thin it out before they come for the children.",
+        "The fire has driven a whole pack out of the hills. Three sheep gone this week, and last night they came for the dog. The pack dens to the south-east. Thin it out before they come for the children.",
     )],
     stages: &[
         stage(
@@ -68,10 +146,10 @@ pub const LETTER_TO_THE_NORTH: Quest = Quest {
     title: "A Letter to the North",
     genre: Genre::Delivery,
     giver: Tomas,
-    requires: &[],
+    requires: &[QuestId::TheNightItFlewOver],
     level: 1,
     offer: &[Them(
-        "This letter must reach Thane Sigrun in Frosthold, and my knee will not carry me past the tundra. Follow the north road. She pays on delivery.",
+        "I have written down what I saw that night. Thane Sigrun in Frosthold lives right below that peak, and she must read it. But my knee will not carry me past the tundra. Follow the north road. She pays on delivery.",
     )],
     stages: &[stage(
         "Carry Tomas' letter to Thane Sigrun in Frosthold.",
@@ -80,7 +158,7 @@ pub const LETTER_TO_THE_NORTH: Quest = Quest {
             &[
                 You("A letter from Tomas in Hearthvale. His knee sends its apologies."),
                 Them(
-                    "From Tomas? Hm. So the south has heard the wings as well. You have earned your coin, courier.",
+                    "From Tomas? Hm. So the south has heard the wings as well. I would send scouts up to the peak, but a troll is sitting in my pass and eats them. Come back when you have a few scars, courier. I shall need somebody like you.",
                 ),
             ],
         )],
@@ -122,10 +200,10 @@ pub const WHISPERING_STONES: Quest = Quest {
     title: "Whispering Stones",
     genre: Genre::Exploration,
     giver: Liora,
-    requires: &[],
+    requires: &[QuestId::TheNightItFlewOver],
     level: 1,
     offer: &[Them(
-        "Three standing stones ring this land, and lately they whisper. Stand before each one and listen. Then tell me what you heard.",
+        "So you are the one who found the scale. I have put it into an iron box, and now the box is warm. Three standing stones ring this land, and lately they whisper. Stand before each one and listen. Then tell me what you heard.",
     )],
     stages: &[
         stage(
@@ -155,7 +233,7 @@ pub const TROLL_OF_THE_PASS: Quest = Quest {
     title: "The Troll of the Pass",
     genre: Genre::Bounty,
     giver: Sigrun,
-    requires: &[],
+    requires: &[QuestId::LetterToTheNorth],
     level: 4,
     offer: &[Them(
         "Grimjaw holds the eastern pass and eats my patrols. Bring fire if you have it, and courage if you do not.",
@@ -172,7 +250,7 @@ pub const TROLL_OF_THE_PASS: Quest = Quest {
                 &[
                     You("Grimjaw has eaten his last patrol. The pass is yours again."),
                     Them(
-                        "The pass is open and my patrols have stopped drawing lots. Frosthold remembers its friends.",
+                        "The pass is open, and my scouts are back from the peak. The snow up there has melted, in the middle of winter, and the rock is breathing. Tell Maren that her grandmother was right. Frosthold remembers its friends.",
                     ),
                 ],
             )],

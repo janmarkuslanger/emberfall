@@ -19,7 +19,7 @@ use emberfall_core::hero::{Class, Gender, Hero, Race};
 
 use pages::{Action, Draft};
 pub use pages::{Moment, Page, Scale};
-pub use quest_log::task as describe_task;
+pub use quest_log::{next_chapter, task as describe_task};
 
 use crate::controls::{Bindings, Control, Controls};
 use crate::hud::Toasts;

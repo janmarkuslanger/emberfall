@@ -189,6 +189,7 @@ fn deeds_done_before_accepting_still_count() {
 fn only_matching_deeds_count_and_progress_is_reported_once() {
     let wolves = QuestId::WolvesAtTheGate;
     let mut journal = Journal::default();
+    journal.skip(QuestId::TheNightItFlewOver);
     journal.record(Deed::Killed(FoeKind::Wolf));
     journal.accept(wolves, 1);
     journal.record(Deed::Killed(FoeKind::Bandit));
@@ -205,6 +206,7 @@ fn only_matching_deeds_count_and_progress_is_reported_once() {
 fn rewards_are_paid_exactly_once() {
     let wolves = QuestId::WolvesAtTheGate;
     let mut adventure = adventure();
+    adventure.skip_prologue();
     adventure.accept(wolves);
     assert!(adventure.complete(wolves, 0, None).events.is_empty());
     for _ in 0..5 {
@@ -260,20 +262,28 @@ fn quests_wait_for_their_prerequisites_and_an_experienced_hero() {
 }
 
 #[test]
-fn the_main_story_is_what_the_wyrm_requires() {
+fn the_main_story_always_says_where_it_goes_on_until_it_ends() {
+    let mut journal = Journal::default();
+    let mut told = vec![];
+    while let Some(quest) = journal.next_chapter() {
+        told.push(quest);
+        assert!(journal.accept(quest, EXPERT));
+        assert_eq!(journal.next_chapter(), None, "{quest:?} is under way");
+        journal.skip(quest);
+    }
+    assert_eq!(told[0], QuestId::TheNightItFlewOver);
+    assert_eq!(told.last(), Some(&QuestId::TheFirstMourner));
+    assert!(told.contains(&QuestId::TheBlackWyrm));
+    let levels: Vec<_> = told.iter().map(|quest| quest.info().level).collect();
+    assert!(levels.is_sorted(), "{told:?}");
     let main = QuestId::ALL.into_iter().filter(|q| q.is_main_story());
-    assert!(main.eq([
-        QuestId::WolvesAtTheGate,
-        QuestId::WhisperingStones,
-        QuestId::TrollOfThePass,
-        QuestId::CrownOfTheBarrow,
-        QuestId::TheBlackWyrm,
-    ]));
+    assert_eq!(told.len(), main.count());
 }
 
 #[test]
 fn a_task_says_where_it_can_be_done() {
     let mut journal = Journal::default();
+    journal.skip(QuestId::TheNightItFlewOver);
     journal.accept(QuestId::LetterToTheNorth, 1);
     let goals = journal.goals(QuestId::LetterToTheNorth);
     assert_eq!(goals.len(), 1);
@@ -296,9 +306,9 @@ fn unique_foes_have_exactly_one_lair() {
 fn every_city_has_many_quests_of_many_kinds() {
     use crate::places::{PlaceId, PlaceKind};
 
-    assert_eq!(QuestId::ALL.len(), 166);
+    assert_eq!(QuestId::ALL.len(), 167);
     let titles: BTreeSet<_> = QuestId::ALL.iter().map(|q| q.info().title).collect();
-    assert_eq!(titles.len(), 166, "two quests share a title");
+    assert_eq!(titles.len(), 167, "two quests share a title");
     let cities = PlaceId::ALL.into_iter();
     for city in cities.filter(|place| place.info().kind == PlaceKind::City) {
         let of_city = QuestId::ALL

@@ -11,7 +11,7 @@ use emberfall_core::world::{AreaId, TILE, tile_centre, way_in};
 
 use crate::controls::{Control, Controls};
 use crate::folk::Prompt;
-use crate::menu::describe_task;
+use crate::menu::{describe_task, next_chapter};
 use crate::{Play, Scene, Session};
 
 const TOAST_SECONDS: f32 = 4.5;
@@ -295,6 +295,7 @@ fn update_labels(
             Label::Quest => session
                 .tracked
                 .map(|quest| quest_marker(&session, quest))
+                .or_else(|| story_marker(&session))
                 .unwrap_or_default(),
             Label::Prompt => prompt.0.clone().unwrap_or_default(),
             Label::Toasts => {
@@ -344,16 +345,28 @@ fn quest_marker(session: &Session, quest: QuestId) -> String {
             a_away.cmp(b_away).then(closer)
         })
         .map(|(_, route)| route);
-    if let Some((place, way)) = nearest {
-        let paces = way.length() / TILE;
-        let name = place.map(|place| place.info().name);
-        lines.push(match name {
-            Some(name) if paces < 3.0 => name.to_string(),
-            Some(name) => format!("{name}  {} {paces:.0}", heading(way)),
-            None => format!("{} {paces:.0}", heading(way)),
-        });
-    }
+    lines.extend(nearest.map(describe_route));
     lines.join("\n")
+}
+
+/// Who the main story goes on with, while the hero follows nothing else.
+fn story_marker(session: &Session) -> Option<String> {
+    let (person, text) = next_chapter(session)?;
+    let goal = Goal {
+        place: person.info().home,
+        area: person.area(),
+        tile: person.tile(),
+    };
+    Some(format!("{text}\n{}", describe_route(route(session, goal))))
+}
+
+fn describe_route((place, way): (Option<PlaceId>, Vec2)) -> String {
+    let paces = way.length() / TILE;
+    match place.map(|place| place.info().name) {
+        Some(name) if paces < 3.0 => name.to_string(),
+        Some(name) => format!("{name}  {} {paces:.0}", heading(way)),
+        None => format!("{} {paces:.0}", heading(way)),
+    }
 }
 
 /// The way to a goal, or to the door that leads there. The place is named under the open sky, and
@@ -410,6 +423,8 @@ mod tests {
             slot: crate::Slot::ALL[0],
         };
         let letter = QuestId::LetterToTheNorth;
+        assert!(story_marker(&session).unwrap().contains("Speak to Maren"));
+        session.skip_prologue();
         assert!(session.accept(letter));
         assert!(quest_marker(&session, letter).contains("Frosthold  N"));
 

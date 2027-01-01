@@ -29,6 +29,9 @@ investigations: question witnesses, search huts, woods and caves, read what you 
 it ends. Decisions lead to different endings, and some of them change who is still around
 afterwards.
 
+- The main story begins in Hearthvale, on the morning after something huge flew over it, and runs
+  on to level 30. Its first quest teaches the game and shows the keys on the way. The
+  quest log and the display in the top right corner say with whom the story goes on.
 - **!** above somebody means a new quest, **?** that a quest needs them. Some people call out to you as
   you pass. Some only trust a hero of a certain level.
 - Long quests wait for heroes from level 12 on. Some of them tell what came of slaying the wyrm.

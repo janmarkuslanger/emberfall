@@ -395,6 +395,7 @@ use tales::{aldermark, cities, country, frosthold, late, saltmere, traitors, wil
 
 catalogue! {
     QuestId: Quest {
+        TheNightItFlewOver => wyrm::THE_NIGHT_IT_FLEW_OVER,
         WolvesAtTheGate => wyrm::WOLVES_AT_THE_GATE,
         FrostBlooms => wyrm::FROST_BLOOMS,
         LetterToTheNorth => wyrm::LETTER_TO_THE_NORTH,
@@ -589,12 +590,13 @@ impl QuestId {
         }
     }
 
-    /// Whether the quest leads up to the wyrm or is the fight itself.
+    /// Whether the quest is part of the story that runs from the night the wyrm flew over to the
+    /// end of what its death set free.
     pub fn is_main_story(self) -> bool {
         fn leads_to(quest: QuestId, goal: QuestId) -> bool {
             quest == goal || goal.info().requires.iter().any(|q| leads_to(quest, *q))
         }
-        leads_to(self, Self::TheBlackWyrm)
+        leads_to(self, Self::TheFirstMourner)
     }
 
     /// How many times as much those foes endure on top of that. By then, heroes carry weapons that

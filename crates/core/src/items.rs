@@ -80,6 +80,7 @@ const fn writing(name: &'static str, icon: Icon, about: &'static str, text: &'st
 
 catalogue! {
     ItemId: Item {
+        BlackScale => thing("Black Scale", Icon::Ash, "As large as your hand, and as warm as a loaf of bread. It does not cool down."),
         JossLetter => writing("Letter to Joren", Icon::Letter, "Found under a floorboard in the woodcutter's cabin. Folded so often that it is falling apart.",
             "Joren,\n\nyou changed your name, your town and your trade. You did not change your walk. I have been behind you since the thaw. In the market. On the stairs. Outside this window.\n\nYou wear something that is not yours. Put it under the oak where they hang thieves, and ask yourself whether you should not hang there with it.\n\nI can wait. I have been waiting since the bridge.\n\nD."),
         ListOfNames => writing("List of Names", Icon::Letter, "Thirteen names, written in a careful hand over many years.",

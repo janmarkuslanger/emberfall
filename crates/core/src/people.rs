@@ -231,7 +231,7 @@ catalogue! {
             gender: Male,
             race: Human,
             home: Hearthvale,
-            offset: (8, -4),
+            offset: (8, -6),
             greeting: "The roads were safer when I was young. Or perhaps I was only faster.",
             ..SOMEONE
         },

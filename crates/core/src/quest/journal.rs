@@ -109,6 +109,18 @@ impl Journal {
             && info.requires.iter().all(|required| self.is_done(*required))
     }
 
+    /// Where the main story goes on, whatever level that takes. `None` while a part of it is under
+    /// way and after its end.
+    pub fn next_chapter(&self) -> Option<QuestId> {
+        if self.active().any(QuestId::is_main_story) {
+            return None;
+        }
+        QuestId::ALL
+            .into_iter()
+            .filter(|quest| quest.is_main_story() && self.is_available(*quest, u32::MAX))
+            .min_by_key(|quest| quest.info().level)
+    }
+
     pub fn active(&self) -> impl Iterator<Item = QuestId> + '_ {
         let quests = self.quests.iter();
         quests
@@ -272,6 +284,11 @@ impl Journal {
                 _ => task.goal(),
             })
             .collect()
+    }
+
+    /// Takes a quest for done without anybody having done it.
+    pub(crate) fn skip(&mut self, quest: QuestId) {
+        self.quests.insert(quest, QuestState::Done);
     }
 
     /// Returns false when the quest is not on offer.

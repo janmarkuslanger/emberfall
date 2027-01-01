@@ -284,6 +284,7 @@ mod tests {
     fn everything_said_has_the_right_speaker() {
         let mut adventure = adventure();
         let quest = QuestId::LetterToTheNorth;
+        adventure.skip_prologue();
         let view = offer(quest, 0, &adventure);
         assert!(
             lines(&view)

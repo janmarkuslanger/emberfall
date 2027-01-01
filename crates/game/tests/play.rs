@@ -103,12 +103,19 @@ impl Game {
         self.wait(1);
     }
 
-    /// Creates the default hero, a swordsman, and enters the world.
+    /// Creates the default hero, a swordsman, and enters the world after the prologue.
     fn begin(&mut self) {
         self.begin_as(Class::Swordsman);
     }
 
     fn begin_as(&mut self, class: Class) {
+        self.create(class);
+        // Nobody is to call out to the hero in the middle of a test.
+        let world = self.app.world_mut();
+        world.resource_mut::<Session>().skip_prologue();
+    }
+
+    fn create(&mut self, class: Class) {
         assert_eq!(self.page(), Some(Page::Title));
         // The title lists the slots; move down to the first empty one.
         let slot = Slot::ALL
@@ -246,6 +253,53 @@ fn a_quest_can_be_played_from_offer_to_reward_and_survives_a_reload() {
     assert_eq!(game.session().journal, saved.journal);
     let position = game.hero_position();
     assert!(position.truncate().distance(saved.position.into()) < 1.0);
+}
+
+#[test]
+fn the_first_quest_finds_the_hero_and_ends_with_the_way_to_the_next() {
+    let quest = QuestId::TheNightItFlewOver;
+    let mut game = Game::start("prologue");
+    game.create(Class::Swordsman);
+    // Maren calls out without being asked.
+    game.wait(90);
+    assert_eq!(game.page(), Some(Page::Offer(quest, 0)));
+    finish_reading(&mut game);
+    assert_eq!(game.session().journal.stage(quest), Some(0));
+
+    travel_to(&mut game, goal_of(PersonId::Tomas));
+    talk_to(&mut game, PersonId::Tomas);
+    let (_, task) = game.session().journal.open_tasks(quest).next().unwrap();
+    let Task::Search(search) = *task else {
+        panic!("something to examine")
+    };
+    travel_to(&mut game, task.goal().unwrap());
+    examine(&mut game, search.spot);
+    assert_eq!(game.session().journal.stage(quest), Some(2));
+
+    // The wolves come by themselves.
+    game.wait(5);
+    let world = game.app.world_mut();
+    let mut foes = world.query::<&Foe>();
+    let wolves = foes
+        .iter(world)
+        .filter(|foe| foe.kind == FoeKind::Wolf)
+        .count();
+    assert!(wolves >= 2, "{wolves} wolves");
+    travel_to(&mut game, task.goal().unwrap());
+    assert_eq!(game.session().journal.stage(quest), Some(3));
+
+    travel_to(&mut game, goal_of(PersonId::Maren));
+    talk_to(&mut game, PersonId::Maren);
+    assert!(game.session().journal.is_done(quest));
+    assert!(game.session().journal.next_chapter().is_some());
+}
+
+fn goal_of(person: PersonId) -> Goal {
+    Goal {
+        place: person.info().home,
+        area: person.area(),
+        tile: person.tile(),
+    }
 }
 
 #[test]
