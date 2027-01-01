@@ -33,6 +33,25 @@ pub struct Look {
 const LEATHER: Rgb = [92, 64, 44];
 const GOLD: Rgb = [222, 180, 84];
 const STEEL: Rgb = [150, 160, 176];
+const GREY: Rgb = [196, 194, 196];
+
+fn is_old(person: PersonId) -> bool {
+    use PersonId::*;
+    matches!(
+        person,
+        Maren
+            | Tomas
+            | Halvar
+            | Joran
+            | Elsbeth
+            | Osric
+            | Hollis
+            | Solveig
+            | Brannoc
+            | Gerda
+            | Aldous
+    )
+}
 
 impl Look {
     fn person(gender: Gender, race: Race) -> Self {
@@ -102,13 +121,30 @@ impl Look {
             PersonId::Nerys => ([44, 110, 116], GOLD, true, Headgear::None),
             PersonId::Joran => ([46, 56, 84], [196, 186, 160], false, Headgear::None),
             PersonId::Kaya => ([150, 92, 50], LEATHER, false, Headgear::None),
+            PersonId::Runa | PersonId::Einar => (STEEL, [120, 48, 44], false, Headgear::Helm),
+            PersonId::Lioba | PersonId::Solveig => ([214, 206, 184], GOLD, true, Headgear::Hood),
+            PersonId::Emmerich | PersonId::Anselm => {
+                ([150, 132, 98], [88, 60, 40], true, Headgear::None)
+            }
+            PersonId::Gardener => ([58, 78, 46], [96, 64, 40], true, Headgear::Hood),
+            PersonId::Tamlin => ([40, 58, 70], [84, 110, 116], false, Headgear::Hood),
+            _ => {
+                const HAIR: [Rgb; 4] = [[88, 58, 38], [58, 42, 34], [150, 72, 40], [168, 130, 76]];
+                let number = person as usize;
+                let commoner = Self::commoner(info.gender, info.race, number);
+                return Self {
+                    hair: if is_old(person) {
+                        GREY
+                    } else {
+                        HAIR[number % HAIR.len()]
+                    },
+                    beard: commoner.beard && !info.is_child,
+                    ..commoner
+                };
+            }
         };
-        let aged = matches!(
-            person,
-            PersonId::Maren | PersonId::Tomas | PersonId::Halvar | PersonId::Joran
-        );
         Self {
-            hair: if aged { [196, 194, 196] } else { base.hair },
+            hair: if is_old(person) { GREY } else { base.hair },
             cloth,
             trim,
             robe,
@@ -117,8 +153,17 @@ impl Look {
         }
     }
 
-    /// Ordinary townsfolk and farmers in plain clothes.
     pub fn of_resident(number: usize) -> Self {
+        let race = if number % 5 == 3 {
+            Race::Elf
+        } else {
+            Race::Human
+        };
+        Self::commoner(Gender::ALL[number % 2], race, number)
+    }
+
+    /// Ordinary townsfolk and farmers in plain clothes.
+    fn commoner(gender: Gender, race: Race, number: usize) -> Self {
         const CLOTHES: [(Rgb, Rgb); 8] = [
             ([112, 84, 62], LEATHER),
             ([84, 98, 84], [60, 52, 44]),
@@ -129,12 +174,6 @@ impl Look {
             ([72, 92, 96], LEATHER),
             ([140, 122, 92], [74, 66, 60]),
         ];
-        let gender = Gender::ALL[number % 2];
-        let race = if number % 5 == 3 {
-            Race::Elf
-        } else {
-            Race::Human
-        };
         let base = Self::person(gender, race);
         let (cloth, trim) = CLOTHES[number % CLOTHES.len()];
         Self {

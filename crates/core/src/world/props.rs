@@ -26,6 +26,8 @@ pub enum Ground {
     Cobble,
     /// Rows of grain around farms.
     Field,
+    /// Bare stone under the earth.
+    CaveFloor,
     /// Floorboards.
     Planks,
     /// The walls of a room.
@@ -65,6 +67,9 @@ pub enum PropKind {
     Tomb,
     StandingStone,
     Column,
+    /// The way into a cave.
+    CaveMouth,
+    Stalagmite,
     // Buildings. Each has a door and a room behind it.
     /// A log house.
     House,
@@ -112,7 +117,7 @@ pub struct Prop {
 }
 
 impl PropKind {
-    pub const ALL: [Self; 47] = [
+    pub const ALL: [Self; 49] = [
         Self::Pine,
         Self::SnowyPine,
         Self::Birch,
@@ -127,6 +132,8 @@ impl PropKind {
         Self::Tomb,
         Self::StandingStone,
         Self::Column,
+        Self::CaveMouth,
+        Self::Stalagmite,
         Self::House,
         Self::TownHouse,
         Self::Barn,
@@ -173,6 +180,7 @@ impl PropKind {
             Self::Temple => (6, 5),
             Self::GreatHall => (9, 5),
             Self::Gate => (3, 1),
+            Self::CaveMouth => (3, 2),
             Self::Stall | Self::Hearth | Self::Table | Self::Forge => (2, 1),
             Self::Bed => (1, 2),
             Self::Rug => (2, 2),

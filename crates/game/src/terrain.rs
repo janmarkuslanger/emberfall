@@ -184,6 +184,7 @@ fn base_colour(ground: Ground) -> Rgb {
         Ground::Flagstone => [72, 74, 82],
         Ground::Cobble => [136, 126, 112],
         Ground::Field => [118, 100, 50],
+        Ground::CaveFloor => [74, 68, 70],
         Ground::Planks => [104, 76, 52],
         Ground::InnerWall => [128, 112, 92],
         Ground::Void => [7, 7, 11],
@@ -297,6 +298,11 @@ fn pixel_colour(land: &Land, x: i32, y: i32) -> Rgb {
             } else {
                 shade(base, 0.85 + 0.35 * patch)
             }
+        }
+        Ground::CaveFloor => {
+            let pebble = hash_unit(seed ^ 43, x.div_euclid(2), y.div_euclid(2));
+            let rough = 0.86 + 0.16 * patch + 0.08 * grain;
+            shade(base, if pebble > 0.97 { 1.3 } else { rough })
         }
         Ground::Cobble => {
             // Every other row of stones is shifted by half a stone.

@@ -430,8 +430,8 @@ fn land_strikes(
         }
         let levels = session.hero.gain_xp(stats.xp);
         toasts.levels(levels, session.hero.level);
-        let ready = session.journal.record(Deed::Killed(foe.kind));
-        toasts.ready(&ready);
+        let progress = session.record(Deed::Killed(foe.kind));
+        toasts.progress(&progress, session.hero.level);
     }
 }
 

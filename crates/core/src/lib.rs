@@ -3,8 +3,10 @@
 //! This crate is pure: no engine, no clock, no filesystem. The `emberfall` crate drives it.
 
 pub mod adventure;
+mod catalogue;
 pub mod foe;
 pub mod hero;
+pub mod items;
 pub mod noise;
 pub mod people;
 pub mod places;

@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::hero::{Attribute, BLESSING_POINTS, Hero};
 use crate::people::{HEALTH_POTION_PRICE, MANA_POTION_PRICE, PersonId};
 use crate::places::{PlaceId, Treasure};
-use crate::quest::{Deed, Journal, QuestId};
+use crate::quest::{Deed, Event, Journal, QuestId};
 use crate::weapon::WeaponId;
 use crate::world::{AreaId, Portal, nearest_village, outdoors_position, refuge, tile_centre};
 
@@ -23,6 +23,14 @@ pub struct Adventure {
     pub clock: f32,
     /// The quest whose destination is shown while travelling.
     pub tracked: Option<QuestId>,
+}
+
+/// What something the hero did changed about their quests.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Progress {
+    pub events: Vec<Event>,
+    /// Levels gained by rewards.
+    pub levels: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,24 +65,57 @@ impl Adventure {
     }
 
     pub fn accept(&mut self, quest: QuestId) -> bool {
-        let accepted = self.journal.accept(quest);
+        let accepted = self.journal.accept(quest, self.hero.level);
         if accepted {
             self.tracked = Some(quest);
+            // What was done before counts as well.
+            self.catch_up();
         }
         accepted
     }
 
-    /// Hands in a quest and moves the marker to another active one.
-    pub fn hand_in(&mut self, quest: QuestId) -> Option<u32> {
-        let levels = self.journal.hand_in(quest, &mut self.hero)?;
-        if self.tracked == Some(quest) {
-            self.tracked = self.journal.active().next();
+    pub fn record(&mut self, deed: Deed) -> Progress {
+        let events = self.journal.record(deed);
+        self.settle(events)
+    }
+
+    /// Finishes a task that is done by talking, searching or fighting at a spot. `reply` is the
+    /// number of the chosen answer.
+    pub fn complete(&mut self, quest: QuestId, task: usize, reply: Option<usize>) -> Progress {
+        let events = self.journal.complete(quest, task, reply);
+        self.settle(events)
+    }
+
+    /// Moves quests on that are further than their saved state says.
+    pub(crate) fn catch_up(&mut self) {
+        let events = self.journal.advance();
+        self.settle(events);
+    }
+
+    /// Pays for finished quests and moves the marker to another active one.
+    fn settle(&mut self, events: Vec<Event>) -> Progress {
+        let mut levels = 0;
+        for event in &events {
+            let Event::Finished(quest) = *event else {
+                continue;
+            };
+            let Some(reward) = self.journal.ending(quest) else {
+                continue;
+            };
+            self.hero.gold += reward.gold;
+            if let Some(weapon) = reward.weapon {
+                self.hero.receive_weapon(weapon);
+            }
+            levels += self.hero.gain_xp(reward.xp);
+            if self.tracked == Some(quest) {
+                self.tracked = self.journal.active().next();
+            }
         }
-        Some(levels)
+        Progress { events, levels }
     }
 
     /// Takes the contents of a place's chest. Returns `None` when there is none or it is empty.
-    pub fn open_chest(&mut self, place: PlaceId) -> Option<(Treasure, Vec<QuestId>)> {
+    pub fn open_chest(&mut self, place: PlaceId) -> Option<(Treasure, Progress)> {
         if self.journal.is_opened(place) {
             return None;
         }
@@ -85,7 +126,7 @@ impl Adventure {
         if treasure.heirloom {
             self.hero.receive_weapon(self.hero.class.heirloom());
         }
-        Some((treasure, self.journal.record(Deed::Opened(place))))
+        Some((treasure, self.record(Deed::Opened(place))))
     }
 
     /// Takes the blessing of a shrine. Returns `None` when there is none left to take.
@@ -94,7 +135,7 @@ impl Adventure {
         if self.journal.is_opened(place) {
             return None;
         }
-        self.journal.record(Deed::Opened(place));
+        self.record(Deed::Opened(place));
         self.hero.improve(attribute, BLESSING_POINTS);
         Some(attribute)
     }
@@ -281,7 +322,12 @@ mod tests {
         adventure.accept(QuestId::FrostBlooms);
         adventure.accept(QuestId::LetterToTheNorth);
         assert_eq!(adventure.tracked, Some(QuestId::LetterToTheNorth));
-        assert!(adventure.hand_in(QuestId::LetterToTheNorth).is_some());
+        assert!(
+            !adventure
+                .complete(QuestId::LetterToTheNorth, 0, None)
+                .events
+                .is_empty()
+        );
         assert_eq!(adventure.tracked, Some(QuestId::FrostBlooms));
     }
 }

@@ -1,0 +1,397 @@
+//! Quests: what they are made of and the list of them. Their texts are in `tales`.
+//!
+//! A quest is a sequence of stages, and a stage is a set of tasks that can be done in any order.
+//! Decisions can lead to different stages and endings.
+
+mod journal;
+mod tales;
+
+pub use journal::{Deed, Event, Journal, QuestState};
+
+use crate::catalogue::catalogue;
+use crate::foe::FoeKind;
+use crate::items::ItemId;
+use crate::people::PersonId;
+use crate::places::PlaceId;
+use crate::weapon::WeaponId;
+use crate::world::{AreaId, BuildingId, PropKind, chamber, settlement_area, settlement_centre};
+
+/// What sort of story to expect.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Genre {
+    Hunt,
+    Bounty,
+    Gathering,
+    Exploration,
+    Treasure,
+    Delivery,
+    Mystery,
+    Rescue,
+    Intrigue,
+}
+
+impl Genre {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Hunt => "Hunt",
+            Self::Bounty => "Bounty",
+            Self::Gathering => "Gathering",
+            Self::Exploration => "Exploration",
+            Self::Treasure => "Treasure",
+            Self::Delivery => "Delivery",
+            Self::Mystery => "Mystery",
+            Self::Rescue => "Rescue",
+            Self::Intrigue => "Intrigue",
+        }
+    }
+}
+
+/// A line of a conversation.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Say {
+    /// The person the hero talks to.
+    Them(&'static str),
+    You(&'static str),
+}
+
+/// A place in the world where something of a quest is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Spot {
+    /// Under the open sky, as a tile offset from the centre of a place.
+    At(PlaceId, (i32, i32)),
+    /// Inside the n-th building of a kind, as a tile offset from the door.
+    Room(PlaceId, PropKind, usize, (i32, i32)),
+    /// In a chamber of a cave. 0 is the entrance, 5 the deepest.
+    Cave(PlaceId, usize),
+}
+
+impl Spot {
+    pub fn place(self) -> PlaceId {
+        match self {
+            Self::At(place, _) | Self::Room(place, ..) | Self::Cave(place, _) => place,
+        }
+    }
+
+    pub fn area(self) -> AreaId {
+        match self {
+            Self::At(place, _) => settlement_area(place),
+            Self::Room(place, kind, number, _) => BuildingId::nth(place, kind, number)
+                .map_or(settlement_area(place), AreaId::Interior),
+            Self::Cave(place, _) => AreaId::Cave(place),
+        }
+    }
+
+    /// The tile in its area. Something may stand there; `AreaMap::free_near` finds room.
+    pub fn tile(self) -> (i32, i32) {
+        let ((x, y), by) = match self {
+            Self::At(place, by) => (settlement_centre(place), by),
+            Self::Room(place, kind, number, by) => (
+                BuildingId::nth(place, kind, number)
+                    .map_or(settlement_centre(place), crate::world::entry),
+                by,
+            ),
+            Self::Cave(place, number) => (chamber(place, number), (0, 0)),
+        };
+        (x + by.0, y + by.1)
+    }
+}
+
+/// What a clue looks like.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Clue {
+    Papers,
+    Body,
+    Bones,
+    Blood,
+    Tracks,
+    Sack,
+    Box,
+    Glint,
+    Plant,
+    Ashes,
+}
+
+impl Clue {
+    pub const ALL: [Self; 10] = [
+        Self::Papers,
+        Self::Body,
+        Self::Bones,
+        Self::Blood,
+        Self::Tracks,
+        Self::Sack,
+        Self::Box,
+        Self::Glint,
+        Self::Plant,
+        Self::Ashes,
+    ];
+}
+
+/// Something to examine.
+#[derive(Clone, Copy, Debug)]
+pub struct Search {
+    /// The task, such as "Search the cabin".
+    pub what: &'static str,
+    pub clue: Clue,
+    pub spot: Spot,
+    /// What the hero finds out.
+    pub text: &'static str,
+    pub item: Option<ItemId>,
+}
+
+/// One possible answer of the hero and what follows from it.
+#[derive(Clone, Copy, Debug)]
+pub struct Reply {
+    pub say: &'static str,
+    pub answer: &'static str,
+    pub to: To,
+}
+
+/// Where a quest goes on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum To {
+    /// The stage after this one, or the first ending after the last stage.
+    Next,
+    Stage(usize),
+    End(usize),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Task {
+    /// Kill a number of common foes anywhere.
+    Kill(FoeKind, u32),
+    /// Kill a unique foe.
+    Defeat(FoeKind),
+    /// Pick frost blooms.
+    Gather(u32),
+    /// Set foot in a place.
+    Visit(PlaceId),
+    /// Open the chest of a place.
+    Loot(PlaceId),
+    Talk(PersonId, &'static [Say]),
+    /// A conversation in which the hero is given something.
+    Receive(PersonId, &'static [Say], ItemId),
+    /// A conversation in which the hero gives something away.
+    Hand(PersonId, &'static [Say], ItemId),
+    /// A conversation that ends with a choice.
+    Decide(PersonId, &'static [Say], &'static [Reply]),
+    Search(Search),
+    /// Defeat foes that wait at a spot for this quest alone.
+    Fight(&'static str, Spot, &'static [FoeKind]),
+}
+
+/// Where a task can be done.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Goal {
+    pub place: PlaceId,
+    pub area: AreaId,
+    pub tile: (i32, i32),
+}
+
+impl Task {
+    /// The person to talk to and what is said.
+    pub fn conversation(&self) -> Option<(PersonId, &'static [Say])> {
+        match *self {
+            Self::Talk(person, says)
+            | Self::Receive(person, says, _)
+            | Self::Hand(person, says, _)
+            | Self::Decide(person, says, _) => Some((person, says)),
+            _ => None,
+        }
+    }
+
+    pub fn replies(&self) -> &'static [Reply] {
+        match *self {
+            Self::Decide(_, _, replies) => replies,
+            _ => &[],
+        }
+    }
+
+    /// Whether only deeds count towards it, and how many.
+    pub fn count(&self) -> Option<u32> {
+        match *self {
+            Self::Kill(_, count) | Self::Gather(count) => Some(count),
+            _ => None,
+        }
+    }
+
+    /// `None` when it can be done anywhere.
+    pub fn goal(&self) -> Option<Goal> {
+        let centre = |place: PlaceId| Goal {
+            place,
+            area: settlement_area(place),
+            tile: settlement_centre(place),
+        };
+        let at = |spot: Spot| Goal {
+            place: spot.place(),
+            area: spot.area(),
+            tile: spot.tile(),
+        };
+        match *self {
+            Self::Kill(foe, _) | Self::Defeat(foe) => PlaceId::lair_of(foe).map(centre),
+            Self::Gather(_) => None,
+            Self::Visit(place) => Some(Goal {
+                area: AreaId::Outdoors,
+                tile: place.info().tile,
+                place,
+            }),
+            Self::Loot(place) => {
+                let (area, tile) = crate::world::chest(place);
+                Some(Goal { place, area, tile })
+            }
+            Self::Search(search) => Some(at(search.spot)),
+            Self::Fight(_, spot, _) => Some(at(spot)),
+            Self::Talk(person, _)
+            | Self::Receive(person, ..)
+            | Self::Hand(person, ..)
+            | Self::Decide(person, ..) => Some(Goal {
+                place: person.info().home,
+                area: person.area(),
+                tile: person.tile(),
+            }),
+        }
+    }
+
+    /// What the hero is given.
+    pub fn gives(&self) -> Option<ItemId> {
+        match *self {
+            Self::Receive(_, _, item) => Some(item),
+            Self::Search(search) => search.item,
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Stage {
+    /// What the quest log says about it.
+    pub log: &'static str,
+    pub tasks: &'static [Task],
+    pub next: To,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Ending {
+    /// What came of it, if there is more to say than that the quest is finished.
+    pub epilogue: &'static str,
+    pub gold: u32,
+    pub xp: u32,
+    pub weapon: Option<WeaponId>,
+}
+
+impl Ending {
+    pub const fn with(self, weapon: WeaponId) -> Self {
+        Self {
+            weapon: Some(weapon),
+            ..self
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Quest {
+    pub title: &'static str,
+    pub genre: Genre,
+    pub giver: PersonId,
+    /// Whether the giver calls out to the hero instead of waiting to be asked.
+    pub hails: bool,
+    pub requires: &'static [QuestId],
+    /// The level a hero needs to be trusted with it.
+    pub level: u32,
+    pub offer: &'static [Say],
+    /// How the hero agrees.
+    pub accept: &'static str,
+    pub stages: &'static [Stage],
+    pub endings: &'static [Ending],
+    /// What can be seen from before the quest is accepted until it is done.
+    pub scene: &'static [(Clue, Spot)],
+}
+
+use tales::{aldermark, country, frosthold, saltmere, wilds, wyrm};
+
+catalogue! {
+    QuestId: Quest {
+        WolvesAtTheGate => wyrm::WOLVES_AT_THE_GATE,
+        FrostBlooms => wyrm::FROST_BLOOMS,
+        LetterToTheNorth => wyrm::LETTER_TO_THE_NORTH,
+        AshhandBounty => wyrm::ASHHAND_BOUNTY,
+        WhisperingStones => wyrm::WHISPERING_STONES,
+        TrollOfThePass => wyrm::TROLL_OF_THE_PASS,
+        CrownOfTheBarrow => wyrm::CROWN_OF_THE_BARROW,
+        TheBlackWyrm => wyrm::THE_BLACK_WYRM,
+        SilkAndVenom => wyrm::SILK_AND_VENOM,
+        WitchOfTheFen => wyrm::WITCH_OF_THE_FEN,
+        SongOfTheDrowned => wyrm::SONG_OF_THE_DROWNED,
+        TheCinderLord => wyrm::THE_CINDER_LORD,
+        TheExilesSignet => wyrm::THE_EXILES_SIGNET,
+        ThePilgrimsWay => wyrm::THE_PILGRIMS_WAY,
+        BloodOnTheCobbles => aldermark::BLOOD_ON_THE_COBBLES,
+        TheQuietPoison => aldermark::THE_QUIET_POISON,
+        TheFalseRelic => aldermark::THE_FALSE_RELIC,
+        TheMoneylendersLedger => aldermark::THE_MONEYLENDERS_LEDGER,
+        TheSleeplessTower => aldermark::THE_SLEEPLESS_TOWER,
+        AnHonestBlade => aldermark::AN_HONEST_BLADE,
+        PipsTreasure => aldermark::PIPS_TREASURE,
+        SpidersInTheWarehouse => aldermark::SPIDERS_IN_THE_WAREHOUSE,
+        RosesForTheDead => aldermark::ROSES_FOR_THE_DEAD,
+        WantedHighwaymen => aldermark::WANTED_HIGHWAYMEN,
+        TheGullsLastVoyage => saltmere::THE_GULLS_LAST_VOYAGE,
+        TheSingerAndTheSea => saltmere::THE_SINGER_AND_THE_SEA,
+        NightCargo => saltmere::NIGHT_CARGO,
+        TheFerrymansToll => saltmere::THE_FERRYMANS_TOLL,
+        NetsFullOfTeeth => saltmere::NETS_FULL_OF_TEETH,
+        SomethingUnderThePier => saltmere::SOMETHING_UNDER_THE_PIER,
+        MedicineForSaltmere => saltmere::MEDICINE_FOR_SALTMERE,
+        TheChildInTheSnow => frosthold::THE_CHILD_IN_THE_SNOW,
+        TheTraitorOfFrosthold => frosthold::THE_TRAITOR_OF_FROSTHOLD,
+        ThawedSecrets => frosthold::THAWED_SECRETS,
+        TheWeaversDebt => frosthold::THE_WEAVERS_DEBT,
+        TheOathStone => frosthold::THE_OATH_STONE,
+        WolvesOfTheNorth => frosthold::WOLVES_OF_THE_NORTH,
+        EmbersForTheForge => frosthold::EMBERS_FOR_THE_FORGE,
+        TheRestlessDead => frosthold::THE_RESTLESS_DEAD,
+        TheWitchOfMillbrook => country::THE_WITCH_OF_MILLBROOK,
+        TheHermitsRiddles => country::THE_HERMITS_RIDDLES,
+        TheScarecrowsEyes => country::THE_SCARECROWS_EYES,
+        TheBitterWell => country::THE_BITTER_WELL,
+        WhatTheFireLeft => country::WHAT_THE_FIRE_LEFT,
+        JonasAndTheWolf => country::JONAS_AND_THE_WOLF,
+        TheSilentMill => country::THE_SILENT_MILL,
+        TheMapWithoutANorth => country::THE_MAP_WITHOUT_A_NORTH,
+        TheQuarrelOfPinehollow => country::THE_QUARREL_OF_PINEHOLLOW,
+        SheepAndTeeth => country::SHEEP_AND_TEETH,
+        WhatLivesInTheHay => country::WHAT_LIVES_IN_THE_HAY,
+        SeedForSouthmead => country::SEED_FOR_SOUTHMEAD,
+        HerbsByMoonlight => country::HERBS_BY_MOONLIGHT,
+        TomasLastRound => country::TOMAS_LAST_ROUND,
+        TheRootThatSpeaks => wilds::THE_ROOT_THAT_SPEAKS,
+        FalseCoins => wilds::FALSE_COINS,
+        TheKingsShadow => wilds::THE_KINGS_SHADOW,
+        DeadMensNames => wilds::DEAD_MENS_NAMES,
+        TheBrickedUpForeman => wilds::THE_BRICKED_UP_FOREMAN,
+        ThePrisonerOfRavenKeep => wilds::THE_PRISONER_OF_RAVEN_KEEP,
+        TheLightInTheHollowTower => wilds::THE_LIGHT_IN_THE_HOLLOW_TOWER,
+        TheHungryCave => wilds::THE_HUNGRY_CAVE,
+        ANestInTheGloom => wilds::A_NEST_IN_THE_GLOOM,
+        GraveGoods => wilds::GRAVE_GOODS,
+        AshesForTheScholar => wilds::ASHES_FOR_THE_SCHOLAR,
+    }
+}
+
+impl QuestId {
+    /// Whether the quest leads up to the wyrm or is the fight itself.
+    pub fn is_main_story(self) -> bool {
+        fn leads_to(quest: QuestId, goal: QuestId) -> bool {
+            quest == goal || goal.info().requires.iter().any(|q| leads_to(quest, *q))
+        }
+        leads_to(self, Self::TheBlackWyrm)
+    }
+
+    /// Everything the hero can be given in the course of it.
+    pub fn items(self) -> impl Iterator<Item = ItemId> {
+        let tasks = self.info().stages.iter().flat_map(|stage| stage.tasks);
+        tasks.filter_map(Task::gives)
+    }
+}
+
+#[cfg(test)]
+mod tests;

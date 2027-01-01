@@ -2,12 +2,16 @@
 
 use emberfall_core::adventure::{Adventure, Ware};
 use emberfall_core::hero::{Attribute, Attributes, Class, Gender, Hero, Race};
+use emberfall_core::items::{Icon, ItemId};
 use emberfall_core::people::PersonId;
-use emberfall_core::quest::{QuestId, QuestState};
+use emberfall_core::quest::{Clue, QuestId, Task};
 use emberfall_core::weapon::WeaponId;
 
+use super::{dialogue, pack, quest_log};
 use crate::controls::{Bindings, Control};
 use crate::storage::Slot;
+
+pub const SLOTS_IN_A_ROW: usize = 9;
 
 /// What was found in a slot: a hero, nothing, or a file that cannot be read.
 pub type Saved = Result<Option<Adventure>, String>;
@@ -24,10 +28,21 @@ pub enum Page {
     Dead,
     Pack,
     Journal,
+    /// One quest of the log in full.
+    Entry(QuestId),
     Map,
     Talk(PersonId),
-    Offer(QuestId),
-    Thanks(QuestId),
+    /// A quest on offer, from a line of the conversation on.
+    Offer(QuestId, usize),
+    /// A conversation about a quest, from a line on.
+    Said(Moment, usize),
+    /// The answer to a reply of the hero.
+    Answer(Moment, usize),
+    /// The result of examining something.
+    Found(Moment),
+    Reward(QuestId),
+    /// Something from the pack, to look at or to read.
+    Item(ItemId),
     Shop(PersonId),
     /// A message that has to be acknowledged, and the page to show after that.
     Notice(String, Option<Box<Page>>),
@@ -35,6 +50,25 @@ pub enum Page {
     Keys,
     /// Waits for the key to assign.
     PressKey(Control),
+}
+
+/// A task of a quest at the stage it belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Moment {
+    pub quest: QuestId,
+    pub stage: usize,
+    pub task: usize,
+}
+
+impl Moment {
+    pub fn task(self) -> Option<&'static Task> {
+        self.quest
+            .info()
+            .stages
+            .get(self.stage)?
+            .tasks
+            .get(self.task)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -55,10 +89,11 @@ pub enum Action {
     Exit,
     Revive,
     Accept(QuestId),
-    HandIn(QuestId),
     Track(QuestId),
     Buy(Ware),
     Equip(WeaponId),
+    DrinkHealth,
+    DrinkMana,
     Raise(Attribute),
     Train(PersonId),
     ToggleMusic,
@@ -89,6 +124,22 @@ impl Default for Draft {
 pub enum Picture {
     Hero(Gender, Race, Class),
     Map,
+    Clue(Clue),
+    Item(Icon),
+}
+
+/// Something said aloud, shown with the face and name of whoever says it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Speech {
+    pub speaker: Speaker,
+    pub name: String,
+    pub text: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Speaker {
+    Person(PersonId),
+    Hero(Gender, Race, Class),
 }
 
 /// One line of a menu. Without an action it is only information.
@@ -96,18 +147,47 @@ pub enum Picture {
 pub struct Row {
     pub text: String,
     pub action: Option<Action>,
+    /// Drawn as a slot of the pack instead of a line. The text is shown while it is selected.
+    pub slot: Option<Slotted>,
+    /// Stands out from other information.
+    pub is_bright: bool,
+}
+
+/// What a slot of the pack holds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Slotted {
+    pub thing: Thing,
+    /// Shown when there can be several.
+    pub count: Option<u32>,
+    /// In use right now.
+    pub is_marked: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Thing {
+    Nothing,
+    Weapon(WeaponId),
+    HealthPotion,
+    ManaPotion,
+    Item(Icon),
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct View {
     pub title: String,
     pub body: String,
+    /// A conversation in the order it is spoken. Rows are aligned to the left below it.
+    pub speeches: Vec<Speech>,
     pub rows: Vec<Row>,
     pub picture: Option<Picture>,
+    /// Something written, shown on paper.
+    pub paper: String,
+    /// Whether rows are text to read, aligned to the left.
+    pub is_prose: bool,
 }
 
 impl View {
-    fn new(title: impl Into<String>, body: impl Into<String>) -> Self {
+    pub(super) fn new(title: impl Into<String>, body: impl Into<String>) -> Self {
         Self {
             title: title.into(),
             body: body.into(),
@@ -115,18 +195,64 @@ impl View {
         }
     }
 
-    fn row(mut self, text: impl Into<String>, action: Action) -> Self {
-        self.rows.push(Row {
+    pub(super) fn person_says(mut self, person: PersonId, text: &str) -> Self {
+        let info = person.info();
+        self.speeches.push(Speech {
+            speaker: Speaker::Person(person),
+            name: format!("{}, {}", info.name, info.role),
             text: text.into(),
-            action: Some(action),
         });
         self
     }
 
-    fn note(mut self, text: impl Into<String>) -> Self {
+    pub(super) fn hero_says(mut self, hero: &Hero, text: &str) -> Self {
+        self.speeches.push(Speech {
+            speaker: Speaker::Hero(hero.gender, hero.race, hero.class),
+            name: format!("{} (you)", hero.name),
+            text: text.into(),
+        });
+        self
+    }
+
+    pub(super) fn row(mut self, text: impl Into<String>, action: Action) -> Self {
+        self.rows.push(Row {
+            text: text.into(),
+            action: Some(action),
+            slot: None,
+            is_bright: false,
+        });
+        self
+    }
+
+    pub(super) fn slot(
+        mut self,
+        text: impl Into<String>,
+        slot: Slotted,
+        action: Option<Action>,
+    ) -> Self {
+        self.rows.push(Row {
+            text: text.into(),
+            action,
+            slot: Some(slot),
+            is_bright: false,
+        });
+        self
+    }
+
+    pub(super) fn highlight(mut self, text: impl Into<String>) -> Self {
+        self = self.note(text);
+        if let Some(row) = self.rows.last_mut() {
+            row.is_bright = true;
+        }
+        self
+    }
+
+    pub(super) fn note(mut self, text: impl Into<String>) -> Self {
         self.rows.push(Row {
             text: text.into(),
             action: None,
+            slot: None,
+            is_bright: false,
         });
         self
     }
@@ -194,7 +320,7 @@ fn hero(slot: Slot, saved: &Saved) -> View {
             let hero = &saved.hero;
             let done = QuestId::ALL
                 .into_iter()
-                .filter(|quest| saved.journal.state(*quest) == Some(QuestState::Done))
+                .filter(|quest| saved.journal.is_done(*quest))
                 .count();
             let body = format!(
                 "{}\n{} gold   {done} / {} quests done",
@@ -297,31 +423,21 @@ pub fn world_page(page: &Page, adventure: &Adventure, bindings: &Bindings) -> Vi
         .row("Wake up in the nearest village", Action::Revive)
         .row("Load the last save", Action::Reload)
         .row("Leave to title", Action::LeaveToTitle),
-        Page::Pack => pack(adventure),
-        Page::Journal => journal(adventure),
+        Page::Pack => pack::page(adventure),
+        Page::Journal => quest_log::list(adventure),
+        Page::Entry(quest) => quest_log::entry(*quest, adventure),
         Page::Map => View {
             picture: Some(Picture::Map),
             ..View::new("Map", "").row("Close", Action::Close)
         },
-        Page::Talk(person) => talk(*person, adventure),
-        Page::Offer(quest) => {
-            let info = quest.info();
-            View::new(info.title, info.offer)
-                .note(info.summary)
-                .row("I will do it", Action::Accept(*quest))
-                .row("Not now", Action::Open(Page::Talk(info.giver)))
-        }
-        Page::Thanks(quest) => {
-            let info = quest.info();
-            let mut reward = format!("Received {} gold and {} experience", info.gold, info.xp);
-            if let Some(weapon) = info.weapon {
-                reward += &format!(" and a {}", weapon.stats().name);
-            }
-            View::new(info.title, info.thanks)
-                .note(reward)
-                .row("Continue", Action::Open(Page::Talk(info.receiver)))
-        }
-        Page::Shop(person) => shop(*person, adventure),
+        Page::Talk(person) => dialogue::talk(*person, adventure),
+        Page::Offer(quest, from) => dialogue::offer(*quest, *from, adventure),
+        Page::Said(moment, from) => dialogue::said(*moment, *from, adventure),
+        Page::Answer(moment, reply) => dialogue::answer(*moment, *reply, adventure),
+        Page::Found(moment) => dialogue::found(*moment, adventure),
+        Page::Reward(quest) => dialogue::reward(*quest, adventure),
+        Page::Item(item) => dialogue::item(*item),
+        Page::Shop(person) => pack::shop(*person, adventure),
         Page::Notice(text, next) => notice(text, next.as_deref()),
         Page::Keys => keys(bindings, Page::Pause),
         Page::PressKey(control) => press_key(*control, bindings),
@@ -340,159 +456,6 @@ pub fn world_page(page: &Page, adventure: &Adventure, bindings: &Bindings) -> Vi
         .row("Music on / off", Action::ToggleMusic)
         .row("Save and leave to title", Action::SaveAndLeave),
     }
-}
-
-fn pack(adventure: &Adventure) -> View {
-    let hero = &adventure.hero;
-    let body = format!(
-        "{} {}, {}\nLevel {}   {} / {} experience   {} gold",
-        hero.race.label(),
-        hero.class.label(),
-        hero.name,
-        hero.level,
-        hero.xp,
-        hero.xp_for_next_level(),
-        hero.gold
-    );
-    let mut view = View::new("Pack", body);
-    if hero.unspent_points > 0 {
-        view = view.note(format!(
-            "Attribute points to spend: {}",
-            hero.unspent_points
-        ));
-    }
-    for attribute in Attribute::ALL {
-        let (name, value) = (attribute.label(), hero.attribute(attribute));
-        let text = format!("{name:<8} {value:>4}   {:<32}", attribute.effect());
-        view = if hero.unspent_points > 0 {
-            view.row(
-                format!("{text}  {:>+4}", attribute.step()),
-                Action::Raise(attribute),
-            )
-        } else {
-            view.note(text)
-        };
-    }
-    for weapon in &hero.weapons {
-        let stats = weapon.stats();
-        let mana = if stats.mana > 0.0 {
-            format!(", {:.0} mana", stats.mana)
-        } else {
-            String::new()
-        };
-        let favoured = if hero.class.favours(stats.kind) {
-            " *"
-        } else {
-            ""
-        };
-        let text = format!(
-            "{}: {}, {:.0} damage{mana}{favoured}",
-            stats.name,
-            stats.kind.label(),
-            hero.strike_damage(*weapon)
-        );
-        view = if *weapon == hero.equipped {
-            view.note(format!("{text}  (equipped)"))
-        } else if weapon.usable_by(hero.class) {
-            view.row(text, Action::Equip(*weapon))
-        } else {
-            view.note(format!("{text}  (samurai only)"))
-        };
-    }
-    view.row("Close", Action::Close)
-}
-
-fn journal(adventure: &Adventure) -> View {
-    let journal = &adventure.journal;
-    let active: Vec<_> = journal.active().collect();
-    let body = match adventure.tracked {
-        Some(quest) if journal.is_ready(quest) => {
-            format!("Return to {}.", quest.info().receiver.info().name)
-        }
-        Some(quest) => quest.info().summary.to_string(),
-        None => "No quest is calling you. Look for people with a ! above them.".into(),
-    };
-    let mut view = View::new("Journal", body);
-    for quest in active {
-        let (have, need) = journal.progress(quest);
-        let text = format!("{}  ({have} / {need})", quest.info().title);
-        view = if adventure.tracked == Some(quest) {
-            view.note(format!("> {text}"))
-        } else {
-            view.row(text, Action::Track(quest))
-        };
-    }
-    for quest in QuestId::ALL {
-        if journal.state(quest) == Some(QuestState::Done) {
-            view = view.note(format!("{}  (done)", quest.info().title));
-        }
-    }
-    view.row("Close", Action::Close)
-}
-
-fn talk(person: PersonId, adventure: &Adventure) -> View {
-    let info = person.info();
-    let mut view = View::new(format!("{}, {}", info.name, info.role), info.greeting);
-    for quest in adventure.journal.ready_for(person) {
-        view = view.row(
-            format!("It is done: {}", quest.info().title),
-            Action::HandIn(quest),
-        );
-    }
-    for quest in adventure.journal.offers_of(person) {
-        view = view.row(
-            format!("Quest: {}", quest.info().title),
-            Action::Open(Page::Offer(quest)),
-        );
-    }
-    if let Some(attribute) = info.teaches {
-        let price = adventure.hero.lesson_price();
-        let text = format!(
-            "Train {} ({} +{})   {price} gold",
-            attribute.label(),
-            adventure.hero.attribute(attribute),
-            attribute.step()
-        );
-        view = if price <= adventure.hero.gold {
-            view.row(text, Action::Train(person))
-        } else {
-            view.note(text)
-        };
-    }
-    if !adventure.wares_of(person).is_empty() {
-        view = view.row("Show me your wares", Action::Open(Page::Shop(person)));
-    }
-    view.row("Farewell", Action::Close)
-}
-
-fn shop(person: PersonId, adventure: &Adventure) -> View {
-    let hero = &adventure.hero;
-    let mut view = View::new(
-        format!("{}'s Wares", person.info().name),
-        format!("You carry {} gold.", hero.gold),
-    );
-    for ware in adventure.wares_of(person) {
-        let name = match ware {
-            Ware::HealthPotion => format!("Health potion (you have {})", hero.health_potions),
-            Ware::ManaPotion => format!("Mana potion (you have {})", hero.mana_potions),
-            Ware::Weapon(weapon) => {
-                let stats = weapon.stats();
-                format!(
-                    "{}: {}, {:.0} damage",
-                    stats.name,
-                    stats.kind.label(),
-                    hero.strike_damage(weapon)
-                )
-            }
-        };
-        let text = format!("{name}   {} gold", ware.price());
-        view = if ware.price() <= hero.gold {
-            view.row(text, Action::Buy(ware))
-        } else {
-            view.note(text)
-        };
-    }
-    view.row("Back", Action::Open(Page::Talk(person)))
 }
 
 #[cfg(test)]
@@ -559,7 +522,7 @@ mod tests {
     fn a_quest_moves_from_offer_to_reward() {
         let mut adventure = adventure();
         let quest = QuestId::WolvesAtTheGate;
-        let offer = Action::Open(Page::Offer(quest));
+        let offer = Action::Open(Page::Offer(quest, 0));
         let page = Page::Talk(PersonId::Maren);
         assert!(offers(
             &world_page(&page, &adventure, &Bindings::default()),
@@ -571,11 +534,18 @@ mod tests {
             &offer
         ));
         for _ in 0..5 {
-            adventure.journal.record(Deed::Killed(FoeKind::Wolf));
+            adventure.record(Deed::Killed(FoeKind::Wolf));
         }
         assert!(offers(
             &world_page(&page, &adventure, &Bindings::default()),
-            &Action::HandIn(quest)
+            &Action::Open(Page::Said(
+                Moment {
+                    quest,
+                    stage: 1,
+                    task: 0
+                },
+                0
+            ))
         ));
     }
 
@@ -618,8 +588,20 @@ mod tests {
         ];
         pages.extend(PersonId::ALL.map(Page::Talk));
         pages.extend(PersonId::ALL.map(Page::Shop));
-        pages.extend(QuestId::ALL.map(Page::Offer));
-        pages.extend(QuestId::ALL.map(Page::Thanks));
+        pages.extend(QuestId::ALL.map(Page::Entry));
+        pages.extend(QuestId::ALL.map(|quest| Page::Offer(quest, 0)));
+        pages.extend(QuestId::ALL.map(Page::Reward));
+        pages.extend(ItemId::ALL.map(Page::Item));
+        for quest in QuestId::ALL {
+            for (stage, info) in quest.info().stages.iter().enumerate() {
+                for task in 0..info.tasks.len() {
+                    let moment = Moment { quest, stage, task };
+                    pages.push(Page::Said(moment, 0));
+                    pages.push(Page::Found(moment));
+                    pages.push(Page::Answer(moment, 1));
+                }
+            }
+        }
         for page in pages {
             let view = world_page(&page, &adventure, &Bindings::default());
             assert!(

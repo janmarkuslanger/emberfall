@@ -2,6 +2,7 @@
 //! only mean something together with the area they are in.
 
 mod area;
+mod cave;
 mod city;
 mod climate;
 mod interior;
@@ -10,6 +11,7 @@ mod outdoors;
 mod props;
 
 pub use area::{AreaId, BuildingId, Portal};
+pub use cave::chamber;
 pub use climate::Region;
 pub use interior::entry;
 pub use props::{Ground, Prop, PropKind};
@@ -84,6 +86,7 @@ impl AreaMap {
             AreaId::Outdoors => outdoors::generate(seed),
             AreaId::City(place) => city::generate(seed, place),
             AreaId::Interior(building) => interior::generate(seed, building),
+            AreaId::Cave(place) => cave::generate(seed, place),
         }
     }
 
@@ -163,7 +166,7 @@ impl AreaMap {
                 let (x, y) = place.info().tile;
                 Some(climate::region(self.seed, x, y))
             }
-            AreaId::Interior(_) => None,
+            AreaId::Interior(_) | AreaId::Cave(_) => None,
         }
     }
 
@@ -264,40 +267,95 @@ impl AreaMap {
         }
     }
 
+    /// The closest tile to a wished one where something can be put without blocking a door.
+    pub fn free_near(&self, (x, y): (i32, i32)) -> (i32, i32) {
+        let around = |reach: i32| {
+            (-reach..=reach).flat_map(move |dy| (-reach..=reach).map(move |dx| (x + dx, y + dy)))
+        };
+        (0..6)
+            .flat_map(around)
+            .find(|tile| self.is_free(*tile))
+            .unwrap_or((x, y))
+    }
+
     /// Whether nothing stands on a tile or needs it to stay clear.
     fn is_free(&self, tile: (i32, i32)) -> bool {
         !self.is_solid(tile.0, tile.1) && self.portals.iter().all(|portal| portal.tile != tile)
     }
 }
 
-/// The centre of a settlement in the area where its people live.
-pub fn settlement_centre(settlement: PlaceId) -> (i32, i32) {
-    match settlement.info().kind {
+/// The centre of a place in the area where its people live, or where one enters a cave.
+pub fn settlement_centre(place: PlaceId) -> (i32, i32) {
+    match place.info().kind {
         PlaceKind::City => city::CENTRE,
-        _ => settlement.info().tile,
+        PlaceKind::Cave => chamber(place, 0),
+        _ => place.info().tile,
+    }
+}
+
+/// The area a place has its life in.
+pub fn settlement_area(place: PlaceId) -> AreaId {
+    match place.info().kind {
+        PlaceKind::City => AreaId::City(place),
+        PlaceKind::Cave => AreaId::Cave(place),
+        _ => AreaId::Outdoors,
     }
 }
 
 /// Where the hero finds refuge in a settlement: the area and the position.
 pub fn refuge(settlement: PlaceId) -> (AreaId, (f32, f32)) {
-    let area = match settlement.info().kind {
-        PlaceKind::City => AreaId::City(settlement),
-        _ => AreaId::Outdoors,
-    };
     let (x, y) = settlement_centre(settlement);
-    (area, tile_centre((x, y - 2)))
+    (settlement_area(settlement), tile_centre((x, y - 2)))
+}
+
+/// Where the chest of a place stands.
+pub fn chest(place: PlaceId) -> (AreaId, (i32, i32)) {
+    let tile = match place.info().kind {
+        PlaceKind::Cave => {
+            let (x, y) = chamber(place, 5);
+            (x, y + 3)
+        }
+        _ => place.chest_tile(),
+    };
+    (settlement_area(place), tile)
+}
+
+/// Where the foes that guard a place stand. In caves, a post is a chamber and a step to the side.
+pub fn garrison(place: PlaceId) -> impl Iterator<Item = (FoeKind, (i32, i32))> {
+    let (cx, cy) = settlement_centre(place);
+    let is_cave = place.info().kind == PlaceKind::Cave;
+    place.garrison().iter().map(move |(foe, (x, y))| {
+        let tile = if is_cave {
+            let (cx, cy) = chamber(place, *x as usize);
+            (cx + y, cy)
+        } else {
+            (cx + x, cy + y)
+        };
+        (*foe, tile)
+    })
 }
 
 /// Where an area lies on the map of the outdoors, seen from a position in it.
 pub fn outdoors_position(area: AreaId, position: (f32, f32)) -> (f32, f32) {
     match area {
         AreaId::Outdoors => position,
-        AreaId::City(place) => tile_centre(place.info().tile),
+        AreaId::City(place) | AreaId::Cave(place) => tile_centre(place.info().tile),
         AreaId::Interior(building) => match building.surroundings() {
             AreaId::Outdoors => tile_centre(building.doorstep()),
             _ => tile_centre(building.place.info().tile),
         },
     }
+}
+
+/// The tile of `from` to head for in order to get to a tile of another area inside of it.
+/// `None` when the way leads out of `from` first.
+pub fn way_in(from: AreaId, goal: AreaId, tile: (i32, i32)) -> Option<(i32, i32)> {
+    let (mut area, mut tile) = (goal, tile);
+    while area != from {
+        tile = area.doorstep();
+        area = area.parent()?;
+    }
+    Some(tile)
 }
 
 /// The village or city closest to a position outdoors.
@@ -312,21 +370,20 @@ pub fn nearest_village(position: (f32, f32)) -> PlaceId {
 
 /// Tiles of an area on which something of interest stands. Each one must be reachable.
 pub fn points_of_interest(area: AreaId) -> Vec<(i32, i32)> {
-    let mut points: Vec<_> = PersonId::ALL
-        .into_iter()
+    let people = PersonId::ALL.into_iter();
+    let mut points: Vec<_> = people
         .filter(|person| person.area() == area)
         .map(PersonId::tile)
         .collect();
-    if area == AreaId::Outdoors {
-        for place in PlaceId::ALL {
-            let info = place.info();
-            if info.kind != PlaceKind::City {
-                points.push(info.tile);
-            }
-            let garrison = place.garrison().iter();
-            points.extend(garrison.map(|(_, by)| (info.tile.0 + by.0, info.tile.1 + by.1)));
-            points.extend(place.treasure().map(|_| place.chest_tile()));
+    for place in PlaceId::ALL {
+        let info = place.info();
+        if area == AreaId::Outdoors {
+            points.extend((info.kind != PlaceKind::City).then_some(info.tile));
             points.extend(place.blessing().map(|_| place.altar_tile()));
+        }
+        if area == settlement_area(place) {
+            points.extend(garrison(place).map(|(_, tile)| tile));
+            points.extend(place.treasure().map(|_| chest(place).1));
         }
     }
     points

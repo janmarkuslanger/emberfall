@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{PropKind, city, interior, layout};
+use super::{PropKind, cave, city, interior, layout, outdoors};
 use crate::places::{PlaceId, PlaceKind};
 
 /// One connected map. Only doors and gates lead from one to another.
@@ -11,6 +11,7 @@ pub enum AreaId {
     Outdoors,
     City(PlaceId),
     Interior(BuildingId),
+    Cave(PlaceId),
 }
 
 /// A building that can be entered: the place it belongs to and its number there.
@@ -36,6 +37,26 @@ impl AreaId {
             Self::Outdoors => true,
             Self::City(place) => place.info().kind == PlaceKind::City,
             Self::Interior(building) => building.site().is_some(),
+            Self::Cave(place) => place.info().kind == PlaceKind::Cave,
+        }
+    }
+
+    /// The area its way out leads to.
+    pub fn parent(self) -> Option<Self> {
+        match self {
+            Self::Outdoors => None,
+            Self::City(_) | Self::Cave(_) => Some(Self::Outdoors),
+            Self::Interior(building) => Some(building.surroundings()),
+        }
+    }
+
+    /// Where one stands outside of its entrance, in the parent area.
+    pub fn doorstep(self) -> (i32, i32) {
+        match self {
+            Self::Outdoors => (0, 0),
+            Self::City(place) => outdoors::approach(place),
+            Self::Cave(place) => cave::mouth(place),
+            Self::Interior(building) => building.doorstep(),
         }
     }
 
@@ -43,14 +64,16 @@ impl AreaId {
     pub fn place(self) -> Option<PlaceId> {
         match self {
             Self::Outdoors => None,
-            Self::City(place) | Self::Interior(BuildingId { place, .. }) => Some(place),
+            Self::City(place) | Self::Cave(place) | Self::Interior(BuildingId { place, .. }) => {
+                Some(place)
+            }
         }
     }
 
     pub fn name(self) -> &'static str {
         match self {
             Self::Outdoors => "the wilds",
-            Self::City(place) => place.info().name,
+            Self::City(place) | Self::Cave(place) => place.info().name,
             Self::Interior(building) => building.kind().label(),
         }
     }
@@ -77,9 +100,15 @@ impl BuildingId {
 
     /// The first building of a kind in a place.
     pub fn find(place: PlaceId, kind: PropKind) -> Option<Self> {
+        Self::nth(place, kind, 0)
+    }
+
+    /// One of several buildings of a kind in a place, counted from 0.
+    pub fn nth(place: PlaceId, kind: PropKind, number: usize) -> Option<Self> {
         Self::all_in(place)
             .into_iter()
-            .find(|(_, other, _)| *other == kind)
+            .filter(|(_, other, _)| *other == kind)
+            .nth(number)
             .map(|(id, ..)| id)
     }
 

@@ -1,0 +1,187 @@
+//! Drawings of things: what lies in the bag and what can be examined in the world.
+
+use emberfall_core::items::Icon;
+use emberfall_core::quest::Clue;
+
+use super::canvas::{Canvas, Rgb, shade};
+
+const PAPER: Rgb = [226, 210, 172];
+const INK: Rgb = [96, 74, 62];
+const WAX: Rgb = [168, 44, 44];
+const WOOD: Rgb = [124, 84, 52];
+const GOLD: Rgb = [232, 188, 84];
+const BONE: Rgb = [214, 208, 190];
+
+/// A 16 by 16 picture for a slot of the bag.
+pub fn icon(icon: Icon) -> Canvas {
+    let mut c = Canvas::new(16, 16);
+    match icon {
+        Icon::Letter => {
+            c.rect(2, 4, 12, 9, PAPER);
+            c.line((2, 4), (8, 9), shade(PAPER, 0.7));
+            c.line((13, 4), (8, 9), shade(PAPER, 0.7));
+            c.ellipse((8.0, 9.5), (2.0, 2.0), WAX);
+        }
+        Icon::Book => {
+            c.rect(3, 2, 10, 12, [104, 52, 48]);
+            c.rect(12, 3, 1, 10, PAPER);
+            c.rect(3, 2, 2, 12, [74, 36, 34]);
+            c.rect(6, 5, 5, 2, GOLD);
+        }
+        Icon::Map => {
+            c.rect(2, 3, 12, 10, PAPER);
+            c.rect(6, 3, 1, 10, shade(PAPER, 0.82));
+            c.rect(10, 3, 1, 10, shade(PAPER, 0.82));
+            for (x, y) in [(3, 11), (5, 9), (7, 9), (8, 7)] {
+                c.set(x, y, INK);
+            }
+            c.line((10, 4), (12, 6), WAX);
+            c.line((12, 4), (10, 6), WAX);
+        }
+        Icon::Coin => {
+            c.ellipse((8.0, 8.0), (5.5, 5.5), shade(GOLD, 0.75));
+            c.ellipse((7.5, 7.5), (4.5, 4.5), GOLD);
+            c.rect(7, 5, 2, 5, shade(GOLD, 0.6));
+        }
+        Icon::Jewel => {
+            c.ellipse((8.0, 10.0), (5.0, 4.5), GOLD);
+            c.ellipse((8.0, 10.0), (3.0, 2.6), [40, 36, 40]);
+            c.ellipse((8.0, 4.0), (2.5, 2.5), [120, 190, 230]);
+            c.set(7, 3, [230, 246, 255]);
+        }
+        Icon::Bottle => flask(&mut c, [150, 96, 48]),
+        Icon::Sack => {
+            c.ellipse((8.0, 10.0), (5.5, 4.8), [158, 128, 84]);
+            c.rect(6, 3, 4, 3, [158, 128, 84]);
+            c.rect(5, 5, 6, 1, [96, 66, 40]);
+        }
+        Icon::Cloth => {
+            c.rect(5, 3, 6, 9, [178, 48, 48]);
+            c.rect(3, 6, 3, 4, [178, 48, 48]);
+            c.rect(5, 12, 6, 2, [224, 210, 196]);
+        }
+        Icon::Herb => {
+            c.line((8, 14), (8, 7), [80, 130, 84]);
+            c.line((8, 11), (5, 9), [80, 130, 84]);
+            c.ellipse((8.0, 5.0), (3.5, 3.0), [96, 110, 214]);
+            c.set(8, 7, [214, 220, 255]);
+        }
+        Icon::Ore => {
+            c.triangle((8.0, 2.0), (2.0, 13.0), (14.0, 13.0), [150, 166, 190]);
+            c.triangle((8.0, 2.0), (8.0, 13.0), (14.0, 13.0), [106, 120, 146]);
+            c.line((6, 8), (4, 11), [226, 240, 255]);
+        }
+        Icon::Light => {
+            c.ellipse((8.0, 8.0), (5.5, 5.5), [176, 120, 50]);
+            c.ellipse((8.0, 8.0), (3.8, 3.8), [250, 196, 96]);
+            c.ellipse((8.0, 8.0), (1.8, 1.8), [255, 246, 214]);
+        }
+        Icon::Tablet => {
+            c.rect(3, 2, 10, 12, [126, 130, 140]);
+            for y in [5, 7, 9, 11] {
+                c.rect(5, y, 6, 1, [74, 78, 90]);
+            }
+        }
+        Icon::Whistle => {
+            c.ellipse((6.0, 9.0), (4.0, 4.0), [170, 176, 188]);
+            c.rect(6, 5, 8, 3, [170, 176, 188]);
+            c.set(6, 9, [40, 42, 50]);
+        }
+        Icon::Ash => {
+            c.rect(3, 7, 10, 7, [96, 92, 98]);
+            c.ellipse((8.0, 7.0), (4.5, 2.5), [150, 146, 150]);
+            c.set(7, 6, [255, 150, 70]);
+            c.set(10, 7, [255, 150, 70]);
+        }
+    }
+    c.outline()
+}
+
+fn flask(c: &mut Canvas, liquid: Rgb) {
+    c.rect(7, 2, 3, 4, [190, 206, 214]);
+    c.rect(7, 1, 3, 2, WOOD);
+    c.ellipse((8.5, 10.0), (4.5, 4.2), [190, 206, 214]);
+    c.ellipse((8.5, 10.5), (3.6, 3.3), liquid);
+    c.set(6, 9, [255, 255, 255]);
+}
+
+pub fn potion(liquid: Rgb) -> Canvas {
+    let mut c = Canvas::new(16, 16);
+    flask(&mut c, liquid);
+    c.outline()
+}
+
+/// Something to examine, as it lies on the ground.
+pub fn clue(clue: Clue) -> Canvas {
+    let mut c = match clue {
+        Clue::Body => Canvas::new(28, 14),
+        _ => Canvas::new(16, 13),
+    };
+    match clue {
+        Clue::Papers => {
+            c.rect(2, 4, 8, 7, shade(PAPER, 0.8));
+            c.rect(5, 2, 8, 8, PAPER);
+            for y in [4, 6, 8] {
+                c.rect(6, y, 6, 1, INK);
+            }
+        }
+        Clue::Body => {
+            c.ellipse((15.0, 9.5), (10.0, 3.5), [96, 24, 26]);
+            c.rect(9, 5, 10, 5, [88, 84, 74]);
+            c.rect(18, 6, 7, 2, [58, 50, 46]);
+            c.rect(18, 9, 7, 2, [58, 50, 46]);
+            c.rect(11, 3, 5, 2, [88, 84, 74]);
+            c.ellipse((6.0, 7.0), (3.0, 3.0), [206, 170, 146]);
+            c.rect(3, 5, 2, 4, [110, 96, 84]);
+        }
+        Clue::Bones => {
+            c.ellipse((5.0, 5.0), (3.2, 3.0), BONE);
+            c.set(4, 5, [30, 26, 30]);
+            c.set(6, 5, [30, 26, 30]);
+            c.line((5, 10), (13, 7), BONE);
+            c.line((6, 7), (13, 10), shade(BONE, 0.85));
+        }
+        Clue::Blood => {
+            c.ellipse((7.0, 7.0), (5.0, 3.0), [110, 22, 26]);
+            c.ellipse((12.0, 4.0), (1.8, 1.2), [110, 22, 26]);
+            c.set(3, 3, [110, 22, 26]);
+            return c;
+        }
+        Clue::Tracks => {
+            for (x, y) in [(3, 8), (7, 4), (10, 9), (13, 3)] {
+                c.rect(x, y, 2, 3, [44, 38, 40]);
+                c.set(x, y - 1, [44, 38, 40]);
+            }
+            return c;
+        }
+        Clue::Sack => {
+            c.ellipse((8.0, 7.5), (5.5, 4.0), [150, 120, 80]);
+            c.rect(6, 2, 4, 3, [150, 120, 80]);
+            c.rect(5, 4, 6, 1, [90, 62, 40]);
+        }
+        Clue::Box => {
+            c.rect(2, 4, 12, 7, WOOD);
+            c.rect(2, 4, 12, 2, shade(WOOD, 1.25));
+            c.rect(7, 5, 2, 3, GOLD);
+        }
+        Clue::Glint => {
+            c.line((8, 1), (8, 11), [255, 236, 170]);
+            c.line((3, 6), (13, 6), [255, 236, 170]);
+            c.ellipse((8.5, 6.5), (2.4, 2.4), [255, 250, 226]);
+            return c;
+        }
+        Clue::Plant => {
+            for x in [4, 8, 12] {
+                c.line((8, 11), (x, 5), [84, 128, 84]);
+                c.ellipse((x as f32 + 0.5, 4.5), (1.8, 1.8), [146, 152, 236]);
+            }
+        }
+        Clue::Ashes => {
+            c.ellipse((8.0, 8.5), (6.5, 3.0), [74, 70, 76]);
+            c.ellipse((8.0, 7.5), (4.0, 1.8), [112, 106, 110]);
+            c.set(6, 7, [255, 140, 60]);
+            c.set(10, 8, [255, 140, 60]);
+        }
+    }
+    c.outline()
+}

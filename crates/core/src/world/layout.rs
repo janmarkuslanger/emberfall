@@ -103,6 +103,29 @@ pub(super) fn furniture(kind: PlaceKind) -> Layout {
             (Column, (-3, -2)),
             (Column, (3, -2)),
         ],
+        PlaceKind::Cabin => &[
+            (House, (-2, 2)),
+            (Campfire, (3, -2)),
+            (Barrel, (3, 2)),
+            (Crate, (-4, 2)),
+            (Fence, (-5, -1)),
+            (Fence, (-4, -1)),
+        ],
+        PlaceKind::Cave => &[
+            (CaveMouth, (-1, 2)),
+            (Boulder, (-3, 2)),
+            (Boulder, (2, 3)),
+            (Boulder, (3, 1)),
+            (DeadTree, (-4, -2)),
+        ],
+        PlaceKind::Glade => &[
+            (DeadTree, (0, 3)),
+            (GlowShroom, (-3, 1)),
+            (GlowShroom, (3, 2)),
+            (GlowShroom, (2, -3)),
+            (Boulder, (-4, -2)),
+            (Boulder, (4, 4)),
+        ],
         PlaceKind::StandingStone => &[(StandingStone, (0, 2))],
     }
 }

@@ -171,3 +171,66 @@ fn the_edge_of_the_world_is_closed() {
     }
     assert!(map.is_solid(-1, 5) && map.is_solid(5, SIZE));
 }
+
+#[test]
+fn everything_quests_need_can_be_reached_on_foot() {
+    use crate::quest::{QuestId, Spot, Task};
+    use std::collections::HashMap;
+
+    let mut spots: HashMap<AreaId, Vec<Spot>> = HashMap::new();
+    for quest in QuestId::ALL {
+        let info = quest.info();
+        let tasks = info.stages.iter().flat_map(|stage| stage.tasks);
+        let of_tasks = tasks.filter_map(|task| match task {
+            Task::Search(search) => Some(search.spot),
+            Task::Fight(_, spot, _) => Some(*spot),
+            _ => None,
+        });
+        for spot in of_tasks.chain(info.scene.iter().map(|(_, spot)| *spot)) {
+            if let Spot::Room(place, kind, number, _) = spot {
+                let room = BuildingId::nth(place, kind, number);
+                assert!(room.is_some(), "{quest:?}: {spot:?}");
+            }
+            spots.entry(spot.area()).or_default().push(spot);
+        }
+    }
+    for seed in [1, 42, 1234] {
+        for (area, spots) in &spots {
+            let map = AreaMap::generate(seed, *area);
+            let start = match area {
+                AreaId::Outdoors => PlaceId::Hearthvale.info().tile,
+                _ => map.portals[0].tile,
+            };
+            let seen = reachable(&map, start);
+            for spot in spots {
+                let tile = map.free_near(spot.tile());
+                let found = map.index(tile.0, tile.1).is_some_and(|i| seen[i]);
+                assert!(found, "seed {seed}: {spot:?} is cut off");
+                let away = distance(tile, spot.tile());
+                assert!(away < 4.0, "seed {seed}: {spot:?} is {away} off");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_way_into_an_area_leads_through_its_doors() {
+    let hall = PersonId::Sigrun.area();
+    let goal = PersonId::Sigrun.tile();
+    let city = AreaId::City(PlaceId::Frosthold);
+    assert_eq!(way_in(hall, hall, goal), Some(goal));
+    assert_eq!(way_in(city, hall, goal), Some(hall.doorstep()));
+    assert_eq!(way_in(AreaId::Outdoors, hall, goal), Some(city.doorstep()));
+    // From another city, one has to leave first.
+    assert_eq!(way_in(AreaId::City(PlaceId::Saltmere), hall, goal), None);
+}
+
+#[test]
+fn people_stand_far_enough_apart_to_be_told_from_each_other() {
+    for (i, a) in PersonId::ALL.into_iter().enumerate() {
+        for b in PersonId::ALL.into_iter().skip(i + 1) {
+            let apart = distance(a.tile(), b.tile());
+            assert!(a.area() != b.area() || apart >= 3.0, "{a:?} and {b:?}");
+        }
+    }
+}

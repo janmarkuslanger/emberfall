@@ -176,7 +176,8 @@ fn furnish(map: &mut AreaMap, place: PlaceId, ways: &Mask) {
     // The buildings of a farm and the stone of a standing stone are the point of their places.
     // Anything else gives way to a road that happens to enter there.
     let stands = |kind: PropKind| {
-        kind == PropKind::StandingStone || (info.kind == PlaceKind::Farm && kind.is_building())
+        matches!(kind, PropKind::StandingStone | PropKind::CaveMouth)
+            || (matches!(info.kind, PlaceKind::Farm | PlaceKind::Cabin) && kind.is_building())
     };
     let mut buildings = BuildingId::all_in(place).into_iter();
     for (kind, offset) in layout::furniture(info.kind) {
@@ -189,6 +190,13 @@ fn furnish(map: &mut AreaMap, place: PlaceId, ways: &Mask) {
         if let Some((building, ..)) = building {
             map.portals.push(building.front_door());
         }
+    }
+    if info.kind == PlaceKind::Cave {
+        map.portals.push(Portal {
+            tile: cave::mouth(place),
+            to: AreaId::Cave(place),
+            arrival: cave::entry(place),
+        });
     }
     if info.kind == PlaceKind::Farm {
         map.residents.push((info.tile.0 - 2, info.tile.1 - 2));

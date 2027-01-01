@@ -1,0 +1,315 @@
+//! Conversations. Whatever is said aloud is a speech; the rows are what the hero can answer.
+
+use emberfall_core::adventure::Adventure;
+use emberfall_core::items::ItemId;
+use emberfall_core::people::PersonId;
+use emberfall_core::quest::{QuestId, Say, Task};
+
+use super::Moment;
+use super::pages::{Action, Page, Picture, View};
+use super::quest_log;
+
+/// Lines of a conversation shown at a time.
+const LINES: usize = 4;
+
+fn answers(view: View, adventure: &Adventure) -> View {
+    view.note(format!("{} answers:", adventure.hero.name))
+}
+
+/// The part of a conversation that begins with a line.
+fn conversation(
+    view: View,
+    adventure: &Adventure,
+    person: PersonId,
+    says: &[Say],
+    from: usize,
+) -> View {
+    let lines = says.iter().skip(from).take(LINES);
+    lines.fold(view, |view, line| match line {
+        Say::Them(text) => view.person_says(person, text),
+        Say::You(text) => view.hero_says(&adventure.hero, text),
+    })
+}
+
+/// The task a page has brought to its end, and the chosen reply.
+pub fn concludes(page: &Page) -> Option<(Moment, Option<usize>)> {
+    match *page {
+        Page::Found(moment) => Some((moment, None)),
+        Page::Answer(moment, reply) => Some((moment, Some(reply))),
+        Page::Said(moment, from) => {
+            let task = moment.task()?;
+            let (_, says) = task.conversation()?;
+            (from + LINES >= says.len() && task.replies().is_empty()).then_some((moment, None))
+        }
+        _ => None,
+    }
+}
+
+/// Goes on after a task is done.
+fn and_then(view: View, moment: Moment, adventure: &Adventure) -> View {
+    let journal = &adventure.journal;
+    let task = moment.task();
+    if let Some(item) = task.and_then(Task::gives) {
+        let verb = if item.info().text.is_some() {
+            "Read"
+        } else {
+            "Look at"
+        };
+        return view
+            .row(
+                format!("{verb}: {}", item.info().name),
+                Action::Open(Page::Item(item)),
+            )
+            .row("Put it in the pack", Action::Close);
+    }
+    if journal.is_done(moment.quest) {
+        return view.row("Continue", Action::Open(Page::Reward(moment.quest)));
+    }
+    let person = task.and_then(Task::conversation).map(|(person, _)| person);
+    match person {
+        Some(person) if !journal.matters_for(person).is_empty() => {
+            view.row("Continue", Action::Open(Page::Talk(person)))
+        }
+        _ => view.row("Continue", Action::Close),
+    }
+}
+
+pub fn talk(person: PersonId, adventure: &Adventure) -> View {
+    let (info, journal, level) = (person.info(), &adventure.journal, adventure.hero.level);
+    let view = View::new("", "").person_says(person, info.greeting);
+    let mut view = answers(view, adventure);
+    for (quest, task) in journal.matters_for(person) {
+        let stage = journal.stage(quest).unwrap_or(0);
+        view = view.row(
+            format!("\"We need to talk.\"  [Quest: {}]", quest.info().title),
+            Action::Open(Page::Said(Moment { quest, stage, task }, 0)),
+        );
+    }
+    for quest in journal.offers_of(person, level) {
+        view = view.row(
+            format!("\"You need help?\"  [New quest: {}]", quest.info().title),
+            Action::Open(Page::Offer(quest, 0)),
+        );
+    }
+    for quest in journal.offers_of(person, u32::MAX) {
+        let needed = quest.info().level;
+        if level < needed {
+            view = view.note(format!(
+                "{} has work for somebody more experienced. [Level {needed}]",
+                info.name
+            ));
+        }
+    }
+    if let Some(attribute) = info.teaches {
+        let price = adventure.hero.lesson_price();
+        let text = format!(
+            "\"Teach me.\"  [{} {} +{}, {price} gold]",
+            attribute.label(),
+            adventure.hero.attribute(attribute),
+            attribute.step()
+        );
+        view = if price <= adventure.hero.gold {
+            view.row(text, Action::Train(person))
+        } else {
+            view.note(text)
+        };
+    }
+    if !adventure.wares_of(person).is_empty() {
+        view = view.row(
+            "\"Show me your wares.\"  [Trade]",
+            Action::Open(Page::Shop(person)),
+        );
+    }
+    view.row("\"Farewell.\"  [Leave]", Action::Close)
+}
+
+pub fn offer(quest: QuestId, from: usize, adventure: &Adventure) -> View {
+    let info = quest.info();
+    let view = View::new(info.title, quest_log::kind(quest));
+    let view = conversation(view, adventure, info.giver, info.offer, from);
+    if from + LINES < info.offer.len() {
+        return view
+            .row("Continue", Action::Open(Page::Offer(quest, from + LINES)))
+            .row("\"Not now.\"  [Leave]", Action::Close);
+    }
+    let view = view
+        .note(format!("Reward: {}", quest_log::reward(quest, None)))
+        .note("");
+    answers(view, adventure)
+        .row(
+            format!("\"{}\"  [Accept the quest]", info.accept),
+            Action::Accept(quest),
+        )
+        .row("\"Not now.\"  [Leave]", Action::Close)
+}
+
+pub fn said(moment: Moment, from: usize, adventure: &Adventure) -> View {
+    let Some((task, (person, says))) = moment
+        .task()
+        .and_then(|task| Some((task, task.conversation()?)))
+    else {
+        return View::new("", "").row("Continue", Action::Close);
+    };
+    let view = View::new(moment.quest.info().title, "");
+    let view = conversation(view, adventure, person, says, from);
+    if from + LINES < says.len() {
+        return view.row("Continue", Action::Open(Page::Said(moment, from + LINES)));
+    }
+    if task.replies().is_empty() {
+        return and_then(view, moment, adventure);
+    }
+    let view = answers(view, adventure);
+    let replies = task.replies().iter().enumerate();
+    replies
+        .fold(view, |view, (i, reply)| {
+            view.row(
+                format!("\"{}\"", reply.say),
+                Action::Open(Page::Answer(moment, i)),
+            )
+        })
+        .row("\"I need to think about it.\"  [Leave]", Action::Close)
+}
+
+/// What the other one says to a decision.
+pub fn answer(moment: Moment, reply: usize, adventure: &Adventure) -> View {
+    let view = View::new(moment.quest.info().title, "");
+    let task = moment.task();
+    let view =
+        match task.and_then(|task| Some((task.conversation()?.0, task.replies().get(reply)?))) {
+            Some((person, reply)) => view
+                .hero_says(&adventure.hero, reply.say)
+                .person_says(person, reply.answer),
+            None => view,
+        };
+    and_then(view, moment, adventure)
+}
+
+/// The result of examining something.
+pub fn found(moment: Moment, adventure: &Adventure) -> View {
+    let title = moment.quest.info().title;
+    let view = match moment.task() {
+        Some(Task::Search(search)) => View {
+            picture: Some(Picture::Clue(search.clue)),
+            ..View::new(title, search.text)
+        },
+        _ => View::new(title, ""),
+    };
+    and_then(view, moment, adventure)
+}
+
+pub fn reward(quest: QuestId, adventure: &Adventure) -> View {
+    let epilogue = adventure.journal.ending(quest);
+    let epilogue = epilogue.map_or("", |ending| ending.epilogue);
+    let received = quest_log::reward(quest, adventure.journal.ending_of(quest));
+    let body = if epilogue.is_empty() {
+        "Quest finished".into()
+    } else {
+        format!("Quest finished\n\n{epilogue}")
+    };
+    View::new(quest.info().title, body)
+        .note(format!("Received: {received}"))
+        .row("Continue", Action::Close)
+}
+
+pub fn item(item: ItemId) -> View {
+    let info = item.info();
+    View {
+        picture: Some(Picture::Item(info.icon)),
+        paper: info.text.unwrap_or_default().into(),
+        ..View::new(info.name, info.about)
+    }
+    .row("Close", Action::Close)
+    .row("Open the pack", Action::Open(Page::Pack))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::pages::Speaker;
+    use super::*;
+    use emberfall_core::hero::{Class, Gender, Hero, Race};
+
+    fn adventure() -> Adventure {
+        let hero = Hero::new("Liv".into(), Gender::Female, Race::Elf, Class::Mage);
+        Adventure::new(1, hero)
+    }
+
+    fn lines(view: &View) -> Vec<(Speaker, String)> {
+        let speeches = view.speeches.iter();
+        speeches
+            .map(|speech| (speech.speaker, speech.text.clone()))
+            .collect()
+    }
+
+    #[test]
+    fn everything_said_has_the_right_speaker() {
+        let mut adventure = adventure();
+        let quest = QuestId::LetterToTheNorth;
+        let view = offer(quest, 0, &adventure);
+        assert!(
+            lines(&view)
+                .iter()
+                .all(|(speaker, _)| *speaker == Speaker::Person(PersonId::Tomas))
+        );
+
+        // The letter is handed to someone other than the giver.
+        adventure.accept(quest);
+        let (stage, task) = (0, 0);
+        let view = said(Moment { quest, stage, task }, 0, &adventure);
+        let hero = Speaker::Hero(Gender::Female, Race::Elf, Class::Mage);
+        let speakers: Vec<_> = lines(&view).into_iter().map(|line| line.0).collect();
+        assert_eq!(speakers, [hero, Speaker::Person(PersonId::Sigrun)]);
+    }
+
+    /// Turns the pages of every conversation and collects what is said.
+    #[test]
+    fn no_line_of_a_conversation_is_lost() {
+        let adventure = adventure();
+        for quest in QuestId::ALL {
+            for (stage, info) in quest.info().stages.iter().enumerate() {
+                for (task, what) in info.tasks.iter().enumerate() {
+                    let Some((_, says)) = what.conversation() else {
+                        continue;
+                    };
+                    let moment = Moment { quest, stage, task };
+                    let (mut heard, mut from) = (0, 0);
+                    loop {
+                        let page = Page::Said(moment, from);
+                        heard += said(moment, from, &adventure).speeches.len();
+                        let is_last = from + LINES >= says.len();
+                        let decides = !what.replies().is_empty();
+                        assert_eq!(concludes(&page).is_some(), is_last && !decides);
+                        if is_last {
+                            break;
+                        }
+                        from += LINES;
+                    }
+                    assert_eq!(heard, says.len(), "{quest:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_decision_offers_every_reply_and_is_only_final_once_given() {
+        let adventure = adventure();
+        let quest = QuestId::BloodOnTheCobbles;
+        let (stage, task) = (4, 0);
+        let moment = Moment { quest, stage, task };
+        let view = said(moment, 0, &adventure);
+        for reply in 0..2 {
+            let page = Page::Answer(moment, reply);
+            assert_eq!(concludes(&page), Some((moment, Some(reply))));
+            let action = Some(Action::Open(page));
+            assert!(view.rows.iter().any(|row| row.action == action));
+        }
+        assert!(view.rows.last().unwrap().action == Some(Action::Close));
+    }
+
+    #[test]
+    fn work_for_experienced_heroes_is_hinted_at_but_not_offered() {
+        let view = talk(PersonId::Aldous, &adventure());
+        assert!(view.rows.iter().any(|row| row.text.contains("[Level 2]")));
+        let offer = Some(Action::Open(Page::Offer(QuestId::TheHermitsRiddles, 0)));
+        assert!(!view.rows.iter().any(|row| row.action == offer));
+    }
+}

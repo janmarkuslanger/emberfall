@@ -1,6 +1,10 @@
 //! Menus: a page is open or the world runs, never both.
 
+mod dialogue;
+mod pack;
 mod pages;
+mod parts;
+mod quest_log;
 mod view;
 
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -11,8 +15,9 @@ use bevy::prelude::*;
 use emberfall_core::adventure::Adventure;
 use emberfall_core::hero::{Class, Gender, Hero, Race};
 
-pub use pages::Page;
 use pages::{Action, Draft};
+pub use pages::{Moment, Page};
+pub use quest_log::task as describe_task;
 
 use crate::controls::{Bindings, Control, Controls};
 use crate::hud::Toasts;
@@ -70,8 +75,10 @@ pub fn plugin(app: &mut App) {
                 // Later than the shortcuts, so that a newly assigned key does nothing yet.
                 assign_key,
                 carry_out,
+                conclude.run_if(resource_changed::<Menu>),
                 view::draw,
                 view::highlight,
+                view::follow,
             )
                 .chain()
                 .after(bevy::input::InputSystems),
@@ -160,7 +167,7 @@ fn shortcuts(
             menu.close();
         } else if matches!(
             menu.page(),
-            None | Some(Page::Pack | Page::Journal | Page::Map)
+            None | Some(Page::Pack | Page::Journal | Page::Entry(_) | Page::Item(_) | Page::Map)
         ) {
             menu.open(page);
         }
@@ -262,18 +269,18 @@ fn carry_out(
                         }
                         menu.close();
                     }
-                    Action::HandIn(quest) => {
-                        if let Some(levels) = session.hand_in(*quest) {
-                            toasts.levels(levels, session.hero.level);
-                            menu.open(Page::Thanks(*quest));
-                        }
-                    }
                     Action::Track(quest) => session.tracked = Some(*quest),
                     Action::Buy(ware) => {
                         session.buy(*ware);
                     }
                     Action::Equip(weapon) => {
                         session.hero.equip(*weapon);
+                    }
+                    Action::DrinkHealth => {
+                        session.hero.drink_health();
+                    }
+                    Action::DrinkMana => {
+                        session.hero.drink_mana();
                     }
                     Action::Train(trainer) => {
                         session.train(*trainer);
@@ -286,6 +293,21 @@ fn carry_out(
             }
         }
     }
+}
+
+/// Finishes a task as soon as the last of it is on screen, so that closing the page early cannot
+/// lose it. Doing that again for a redrawn page changes nothing.
+fn conclude(menu: Res<Menu>, session: Option<ResMut<Session>>, mut toasts: ResMut<Toasts>) {
+    let Some(mut session) = session else { return };
+    let Some((moment, reply)) = menu.page().and_then(dialogue::concludes) else {
+        return;
+    };
+    let Moment { quest, stage, task } = moment;
+    if session.journal.stage(quest) != Some(stage) {
+        return;
+    }
+    let progress = session.complete(quest, task, reply);
+    toasts.progress(&progress, session.hero.level);
 }
 
 fn load(

@@ -4,6 +4,7 @@ mod buildings;
 mod canvas;
 mod creatures;
 mod furniture;
+mod items;
 mod people;
 mod scenery;
 
@@ -11,7 +12,9 @@ use std::collections::HashMap;
 
 use bevy::prelude::*;
 use emberfall_core::foe::FoeKind;
+use emberfall_core::items::Icon;
 use emberfall_core::people::PersonId;
+use emberfall_core::quest::Clue;
 use emberfall_core::weapon::{Element, WeaponId};
 use emberfall_core::world::PropKind;
 
@@ -62,6 +65,10 @@ pub struct Art {
     pub slash: Handle<Image>,
     pub burst: Handle<Image>,
     pub shadow: Handle<Image>,
+    pub clues: HashMap<Clue, Handle<Image>>,
+    pub items: HashMap<Icon, Handle<Image>>,
+    pub health_potion: Handle<Image>,
+    pub mana_potion: Handle<Image>,
 }
 
 impl FromWorld for Art {
@@ -109,6 +116,10 @@ impl FromWorld for Art {
             slash: add(scenery::slash()),
             burst: add(scenery::burst()),
             shadow: add(scenery::shadow()),
+            clues: Clue::ALL.map(|clue| (clue, add(items::clue(clue)))).into(),
+            items: Icon::ALL.map(|icon| (icon, add(items::icon(icon)))).into(),
+            health_potion: add(items::potion([196, 44, 52])),
+            mana_potion: add(items::potion([58, 96, 214])),
         }
     }
 }

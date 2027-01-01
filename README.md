@@ -14,7 +14,22 @@ of a region appears on entering it.
 
 Three walled cities, Aldermark, Saltmere and Frosthold, are maps of their own behind a gate. Every
 building in cities, villages and farms can be entered: stand at the door and press the interact
-key. Shops, taverns and smithies are furnished and inhabited but have no services yet.
+key. Shops, taverns and smithies are furnished and inhabited but have no services yet. Caves are maps
+of their own as well: six chambers in the rock, and the deeper, the worse.
+
+## Quests
+
+There are 64 quests. Some are short: kill, fetch, deliver. Others are investigations: question
+witnesses, search huts, woods and caves, read what you find and decide how it ends. Decisions lead to
+different endings, and some of them change who is still around afterwards.
+
+- **!** above somebody means a new quest, **?** that a quest needs them. Some people call out to you as
+  you pass. Some only trust a hero of a certain level.
+- The display in the top right corner lists the open tasks of the quest you follow and the way to the
+  closest one. Things to examine give off a faint light.
+- The quest log (L) tells the story of each quest so far and lists its tasks.
+- The pack (I) has slots for weapons, potions and quest items. Choose a letter to read it; letters are
+  kept after the quest is over.
 
 ## Run
 
@@ -72,7 +87,7 @@ leave the roads show as gaps between the trees.
 | E                | Talk, open, pick, enter and leave |
 | 1-9              | Switch weapon              |
 | Q / R            | Health / mana potion       |
-| I / L / M        | Pack / journal / map       |
+| I / L / M        | Pack / quest log / map     |
 | P                | Save                       |
 | Esc              | Pause, close               |
 
@@ -93,23 +108,26 @@ exist side by side. A new hero is saved on creation; deleting one asks first.
 
 Every slot is a versioned JSON file, `hero-1.json` to `hero-6.json`, in
 `~/Library/Application Support/emberfall` on macOS, `$XDG_DATA_HOME/emberfall` (or
-`~/.local/share/emberfall`) on Linux and `%APPDATA%\emberfall` on Windows. Saves of another version
-are refused, not converted.
+`~/.local/share/emberfall`) on Linux and `%APPDATA%\emberfall` on Windows. Saves from 0.1.0 on
+can be loaded; older ones are refused.
 
 ## Code
 
 - `crates/core`: the rules, free of engine and I/O. Heroes, weapons, foes, world generation,
   quests and the save schema.
 - `crates/game`: the Bevy side. Rendering, input, real-time combat, menus and the save files. All
-  graphics are drawn (`src/art`) and all music is composed (`src/music`) in code; there are no
-  asset files.
+  graphics are drawn (`src/art`) and all music is composed (`src/music`) in code; the only
+  asset file is the app icon, `scripts/icon.png`.
 
-The world consists of areas (`AreaId`): the outdoors, a map per city and a map per building. Each
+The world consists of areas (`AreaId`): the outdoors and a map per city, building and cave. Each
 is generated from the seed of the hero when entered, and portals connect them. Only the outdoors
 stays in memory. City plans are tables in `world/city.rs`; rooms are drawn as text in
 `world/interior.rs`.
 
-New quests, places, people, weapons and foes are entries in the tables in `crates/core/src`.
+New quests, items, places, people, weapons and foes are entries in the tables in `crates/core/src`.
+The texts of the quests are in `quest/tales`. A quest consists of stages, a stage of tasks that can be
+done in any order; the types are in `quest/mod.rs`. The tests play every quest to each of its endings
+and check that every person and clue can be reached.
 
 ```sh
 cargo test --workspace

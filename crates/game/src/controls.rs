@@ -53,7 +53,7 @@ impl Control {
             Self::HealthPotion => "Health potion",
             Self::ManaPotion => "Mana potion",
             Self::Pack => "Pack",
-            Self::Journal => "Journal",
+            Self::Journal => "Quest log",
             Self::Map => "Map",
             Self::Save => "Save",
         }

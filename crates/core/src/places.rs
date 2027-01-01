@@ -45,6 +45,21 @@ pub enum PlaceId {
     FrostfangDen,
     EmberPit,
     HollowTower,
+    WoodcuttersCabin,
+    FerrymansHut,
+    TrappersCabin,
+    HermitsCabin,
+    HollowrootCave,
+    TidewaterGrotto,
+    OldSilverMine,
+    WeepingCave,
+    FrostveinCavern,
+    BlackrootBurrow,
+    HangmansOak,
+    MoonlitRing,
+    OldBattlefield,
+    WreckOfTheGull,
+    BurntFarm,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,6 +79,12 @@ pub enum PlaceKind {
     /// Strengthens whoever prays there, once.
     Shrine,
     StandingStone,
+    /// A lonely hut in the wilds.
+    Cabin,
+    /// A hole in the rock with a map of its own.
+    Cave,
+    /// A clearing that people tell stories about.
+    Glade,
 }
 
 impl PlaceKind {
@@ -93,11 +114,11 @@ pub struct Treasure {
     pub heirloom: bool,
 }
 
-/// Chests stand this many tiles north of a place's centre.
+/// Outdoors, chests stand this many tiles north of a place's centre.
 pub const CHEST_OFFSET: (i32, i32) = (0, 4);
 
 impl PlaceId {
-    pub const ALL: [Self; 40] = [
+    pub const ALL: [Self; 55] = [
         Self::Hearthvale,
         Self::Pinehollow,
         Self::Frosthold,
@@ -138,6 +159,21 @@ impl PlaceId {
         Self::FrostfangDen,
         Self::EmberPit,
         Self::HollowTower,
+        Self::WoodcuttersCabin,
+        Self::FerrymansHut,
+        Self::TrappersCabin,
+        Self::HermitsCabin,
+        Self::HollowrootCave,
+        Self::TidewaterGrotto,
+        Self::OldSilverMine,
+        Self::WeepingCave,
+        Self::FrostveinCavern,
+        Self::BlackrootBurrow,
+        Self::HangmansOak,
+        Self::MoonlitRing,
+        Self::OldBattlefield,
+        Self::WreckOfTheGull,
+        Self::BurntFarm,
     ];
 
     /// Visible roads between the places people travel to.
@@ -164,7 +200,7 @@ impl PlaceId {
     ];
 
     /// Ways to hidden places. They cross water and rock but leave no road to follow.
-    pub const TRAILS: [(Self, Self); 21] = [
+    pub const TRAILS: [(Self, Self); 36] = [
         (Self::Pinehollow, Self::KingsBarrow),
         (Self::KingsBarrow, Self::NorthStone),
         (Self::Frosthold, Self::WyrmsPeak),
@@ -186,6 +222,21 @@ impl PlaceId {
         (Self::CrowsRest, Self::FrostfangDen),
         (Self::AshenWatch, Self::EmberPit),
         (Self::RavenKeep, Self::HollowTower),
+        (Self::Aldermark, Self::WoodcuttersCabin),
+        (Self::Saltmere, Self::FerrymansHut),
+        (Self::Frosthold, Self::TrappersCabin),
+        (Self::Pinehollow, Self::HermitsCabin),
+        (Self::GoldenfieldFarm, Self::HollowrootCave),
+        (Self::Saltmere, Self::TidewaterGrotto),
+        (Self::Millbrook, Self::OldSilverMine),
+        (Self::RavenKeep, Self::WeepingCave),
+        (Self::Frosthold, Self::FrostveinCavern),
+        (Self::HuntersLodge, Self::BlackrootBurrow),
+        (Self::WoodcuttersCabin, Self::HangmansOak),
+        (Self::Pinehollow, Self::MoonlitRing),
+        (Self::Aldermark, Self::OldBattlefield),
+        (Self::Saltmere, Self::WreckOfTheGull),
+        (Self::Millbrook, Self::BurntFarm),
     ];
 
     pub fn info(self) -> Place {
@@ -237,6 +288,21 @@ impl PlaceId {
             Self::FrostfangDen => place("Frostfang Den", Den, (600, 1180), 7),
             Self::EmberPit => place("Ember Pit", Den, (1240, 260), 7),
             Self::HollowTower => place("Hollow Tower", Ruin, (1280, 1100), 9),
+            Self::WoodcuttersCabin => place("Woodcutter's Cabin", Cabin, (800, 760), 6),
+            Self::FerrymansHut => place("Ferryman's Hut", Cabin, (1250, 860), 6),
+            Self::TrappersCabin => place("Trapper's Cabin", Cabin, (830, 1130), 6),
+            Self::HermitsCabin => place("Hermit's Cabin", Cabin, (300, 780), 6),
+            Self::HollowrootCave => place("Hollowroot Cave", Cave, (860, 560), 6),
+            Self::TidewaterGrotto => place("Tidewater Grotto", Cave, (1400, 890), 6),
+            Self::OldSilverMine => place("Old Silver Mine", Cave, (1060, 450), 6),
+            Self::WeepingCave => place("Weeping Cave", Cave, (960, 1020), 6),
+            Self::FrostveinCavern => place("Frostvein Cavern", Cave, (1040, 1300), 6),
+            Self::BlackrootBurrow => place("Blackroot Burrow", Cave, (330, 600), 6),
+            Self::HangmansOak => place("Hangman's Oak", Glade, (690, 760), 6),
+            Self::MoonlitRing => place("Moonlit Ring", Glade, (520, 890), 6),
+            Self::OldBattlefield => place("Old Battlefield", Glade, (970, 870), 6),
+            Self::WreckOfTheGull => place("Wreck of the Gull", Glade, (1440, 730), 6),
+            Self::BurntFarm => place("Burnt Farm", Glade, (1070, 560), 6),
         }
     }
 
@@ -336,6 +402,51 @@ impl PlaceId {
                 (Wight, (0, 2)),
                 (BanditArcher, (0, 5)),
             ],
+            // In caves, a post is the number of a chamber and a step to the side.
+            Self::HollowrootCave => &[
+                (Wolf, (1, 0)),
+                (Spider, (2, 0)),
+                (Spider, (3, 1)),
+                (Spider, (4, 0)),
+                (Spider, (5, -2)),
+                (Spider, (5, 2)),
+            ],
+            Self::TidewaterGrotto => &[
+                (Drowned, (1, 0)),
+                (Drowned, (2, 0)),
+                (Drowned, (3, 0)),
+                (Drowned, (4, -1)),
+                (Drowned, (5, 2)),
+            ],
+            Self::OldSilverMine => &[
+                (Wight, (1, 0)),
+                (Spider, (2, 0)),
+                (Wight, (3, 0)),
+                (Spider, (4, 0)),
+                (Wight, (5, 2)),
+            ],
+            Self::WeepingCave => &[
+                (Spider, (1, 0)),
+                (Wight, (2, 0)),
+                (Wight, (3, 0)),
+                (Wight, (4, 0)),
+                (Wight, (5, -2)),
+            ],
+            Self::FrostveinCavern => &[
+                (Wolf, (1, 0)),
+                (Wolf, (2, 1)),
+                (Wolf, (2, -1)),
+                (Wight, (3, 0)),
+                (Wight, (4, 0)),
+                (Wight, (5, 2)),
+            ],
+            Self::BlackrootBurrow => &[
+                (Spider, (1, 0)),
+                (Wolf, (2, 0)),
+                (Spider, (3, 0)),
+                (Spider, (4, 1)),
+                (Wight, (5, 2)),
+            ],
             _ => &[],
         }
     }
@@ -365,6 +476,12 @@ impl PlaceId {
             Self::FrostfangDen => chest(150, 2, 1, false),
             Self::EmberPit => chest(170, 2, 2, false),
             Self::HollowTower => chest(220, 3, 2, false),
+            Self::HollowrootCave => chest(80, 1, 1, false),
+            Self::TidewaterGrotto => chest(130, 2, 1, false),
+            Self::OldSilverMine => chest(140, 1, 2, false),
+            Self::WeepingCave => chest(150, 2, 2, false),
+            Self::FrostveinCavern => chest(180, 2, 2, false),
+            Self::BlackrootBurrow => chest(100, 1, 2, false),
             _ => None,
         }
     }

@@ -154,7 +154,8 @@ fn spawn_title(mut commands: Commands) {
 /// The land the hero is in: a city or a region. Rooms have no name worth a title.
 fn land_at(land: &Land, position: (f32, f32)) -> Option<(&'static str, &'static str)> {
     match land.id() {
-        AreaId::City(city) => Some((city.info().name, "")),
+        AreaId::City(place) => Some((place.info().name, "")),
+        AreaId::Cave(place) => Some((place.info().name, "Dangerous depths")),
         AreaId::Outdoors => {
             let region = land.region(tile_at(position.0, position.1))?;
             let note = if region.is_dangerous() {
@@ -180,8 +181,8 @@ fn announce(
     match land_at(&land, session.position) {
         Some((name, note)) if name != announced.name => {
             announced.elsewhere += time.delta_secs();
-            let in_city = matches!(land.id(), AreaId::City(_));
-            if announced.elsewhere > SETTLING || in_city || announced.name.is_empty() {
+            let is_enclosed = land.id() != AreaId::Outdoors;
+            if announced.elsewhere > SETTLING || is_enclosed || announced.name.is_empty() {
                 *announced = Announced {
                     name,
                     note,

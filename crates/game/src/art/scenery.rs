@@ -29,6 +29,8 @@ pub fn prop(kind: PropKind) -> Canvas {
         PropKind::Campfire => campfire(),
         PropKind::Tomb => tomb(),
         PropKind::StandingStone => standing_stone(),
+        PropKind::CaveMouth => cave_mouth(),
+        PropKind::Stalagmite => stalagmite(),
         PropKind::FrostBloom => frost_bloom(),
         PropKind::Gate => buildings::gate(),
         _ => buildings::building(kind, false).unwrap_or_else(|| furniture::furniture(kind)),
@@ -292,6 +294,28 @@ fn standing_stone() -> Canvas {
     ] {
         c.line(a, b, rune);
     }
+    c.outline()
+}
+
+/// A hole in a heap of rock, three tiles wide.
+fn cave_mouth() -> Canvas {
+    let mut c = Canvas::new(50, 42);
+    c.ellipse((25.0, 30.0), (24.0, 28.0), shade(STONE, 0.62));
+    c.ellipse((17.0, 22.0), (12.0, 15.0), shade(STONE, 0.8));
+    c.ellipse((32.0, 18.0), (11.0, 12.0), shade(STONE, 0.72));
+    c.ellipse((25.0, 38.0), (12.0, 19.0), shade(STONE, 0.4));
+    c.ellipse((25.0, 40.0), (10.0, 17.0), [9, 8, 13]);
+    for (x, length) in [(18, 7), (22, 11), (27, 8), (32, 6)] {
+        c.line((x, 22), (x - 1, 22 + length), [58, 74, 50]);
+    }
+    c.outline()
+}
+
+fn stalagmite() -> Canvas {
+    let mut c = Canvas::new(16, 24);
+    c.triangle((6.0, 2.0), (1.0, 22.0), (12.0, 22.0), shade(STONE, 0.75));
+    c.triangle((11.0, 10.0), (8.0, 22.0), (15.0, 22.0), shade(STONE, 0.6));
+    c.line((6, 5), (4, 20), shade(STONE, 1.05));
     c.outline()
 }
 

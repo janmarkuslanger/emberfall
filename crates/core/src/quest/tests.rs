@@ -1,0 +1,284 @@
+use std::collections::BTreeSet;
+
+use super::*;
+use crate::adventure::Adventure;
+use crate::hero::{Class, Gender, Hero, Race};
+use crate::people::Presence;
+
+const EXPERT: u32 = 99;
+
+fn adventure() -> Adventure {
+    let hero = Hero::new("Test".into(), Gender::Male, Race::Human, Class::Swordsman);
+    Adventure::new(1, hero)
+}
+
+/// Does one task the way the game does it.
+fn perform(journal: &mut Journal, quest: QuestId, number: usize, reply: usize) {
+    let task = &quest.info().stages[journal.stage(quest).unwrap()].tasks[number];
+    match *task {
+        Task::Kill(foe, count) => {
+            (0..count).for_each(|_| drop(journal.record(Deed::Killed(foe))));
+        }
+        Task::Gather(count) => (0..count).for_each(|_| drop(journal.record(Deed::Gathered))),
+        Task::Defeat(foe) => drop(journal.record(Deed::Killed(foe))),
+        Task::Visit(place) => drop(journal.record(Deed::Discovered(place))),
+        Task::Loot(place) => drop(journal.record(Deed::Opened(place))),
+        Task::Decide(..) => {
+            assert!(journal.complete(quest, number, None).is_empty());
+            assert!(!journal.complete(quest, number, Some(reply)).is_empty());
+        }
+        _ => {
+            if let Task::Hand(_, _, item) = *task {
+                assert!(journal.items.contains(&item), "{quest:?} needs {item:?}");
+            }
+            journal.complete(quest, number, None);
+        }
+    }
+}
+
+/// Plays a quest in every possible way and collects the endings reached.
+fn explore(journal: Journal, quest: QuestId, endings: &mut BTreeSet<usize>, depth: usize) {
+    assert!(depth < 40, "{quest:?} goes in circles");
+    if let Some(ending) = journal.ending_of(quest) {
+        endings.insert(ending);
+        return;
+    }
+    let (number, task) = journal.open_tasks(quest).next().expect("something to do");
+    if let Some((person, _)) = task.conversation() {
+        assert!(person.is_present(&journal), "{quest:?}: {person:?} is away");
+    }
+    let replies = task.replies().len().max(1);
+    for reply in 0..replies {
+        let mut journal = journal.clone();
+        perform(&mut journal, quest, number, reply);
+        explore(journal, quest, endings, depth + 1);
+    }
+}
+
+/// Everything a quest requires, however far back.
+fn required(quest: QuestId) -> BTreeSet<QuestId> {
+    let direct = quest.info().requires.iter();
+    direct
+        .flat_map(|q| required(*q).into_iter().chain([*q]))
+        .collect()
+}
+
+#[test]
+fn every_quest_can_be_brought_to_each_of_its_endings() {
+    for quest in QuestId::ALL {
+        let mut journal = Journal::default();
+        for earlier in required(quest) {
+            journal.quests.insert(earlier, QuestState::Done);
+        }
+        assert!(journal.accept(quest, EXPERT), "{quest:?}");
+        let mut endings = BTreeSet::new();
+        explore(journal, quest, &mut endings, 0);
+        let all: BTreeSet<_> = (0..quest.info().endings.len()).collect();
+        assert_eq!(endings, all, "{quest:?}");
+    }
+}
+
+#[test]
+fn all_quests_can_be_done_in_one_life() {
+    let mut journal = Journal::default();
+    while let Some(quest) = QuestId::ALL
+        .into_iter()
+        .find(|q| journal.is_available(*q, EXPERT))
+    {
+        assert!(quest.info().giver.is_present(&journal), "{quest:?}");
+        journal.accept(quest, EXPERT);
+        journal.advance();
+        while let Some((number, _)) = journal.open_tasks(quest).next() {
+            perform(&mut journal, quest, number, 0);
+        }
+    }
+    assert!(QuestId::ALL.into_iter().all(|q| journal.is_done(q)));
+    // Only what can be read again is kept.
+    assert!(journal.items().all(|item| item.info().text.is_some()));
+}
+
+#[test]
+fn nobody_leaves_while_another_quest_needs_them() {
+    for quest in QuestId::ALL {
+        let info = quest.info();
+        let tasks = info.stages.iter().flat_map(|stage| stage.tasks);
+        let needed = tasks.filter_map(|task| task.conversation().map(|(person, _)| person));
+        for person in needed.chain([info.giver]) {
+            match person.info().presence {
+                Presence::Always => {}
+                Presence::During(own, ..) => assert_eq!(own, quest, "{person:?}"),
+                Presence::Until(last) | Presence::UntilEnding(last, _) => assert!(
+                    last == quest || required(last).contains(&quest),
+                    "{person:?} may be gone during {quest:?}"
+                ),
+            }
+        }
+    }
+}
+
+#[test]
+fn stages_are_told_completely() {
+    for quest in QuestId::ALL {
+        let info = quest.info();
+        assert!(
+            !info.title.is_empty() && !info.offer.is_empty(),
+            "{quest:?}"
+        );
+        for stage in info.stages {
+            let counted = stage.tasks.iter().filter(|task| task.count().is_some());
+            assert!(counted.count() <= 1, "{quest:?} counts two things at once");
+            let decides = stage.tasks.iter().any(|task| !task.replies().is_empty());
+            assert!(!decides || stage.tasks.len() == 1, "{quest:?}");
+            assert!(!stage.tasks.is_empty() && !stage.log.is_empty());
+            for task in stage.tasks {
+                if let Task::Fight(_, _, foes) = task {
+                    assert!(!foes.is_empty());
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn items_are_only_handed_out_once() {
+    let mut seen = BTreeSet::new();
+    for item in QuestId::ALL.into_iter().flat_map(QuestId::items) {
+        assert!(seen.insert(item), "{item:?}");
+    }
+    assert_eq!(seen.len(), ItemId::ALL.len());
+}
+
+#[test]
+fn texts_only_use_characters_the_font_has() {
+    // `Debug` escapes everything that is not printable ASCII except for other alphabets.
+    for quest in QuestId::ALL {
+        assert!(format!("{:?}", quest.info()).is_ascii(), "{quest:?}");
+    }
+    for item in ItemId::ALL {
+        assert!(format!("{:?}", item.info()).is_ascii(), "{item:?}");
+    }
+    for person in PersonId::ALL {
+        assert!(format!("{:?}", person.info()).is_ascii(), "{person:?}");
+    }
+}
+
+#[test]
+fn deeds_done_before_accepting_still_count() {
+    let mut adventure = adventure();
+    adventure.hero.level = EXPERT;
+    adventure.record(Deed::Killed(FoeKind::BanditChief));
+    assert!(adventure.accept(QuestId::AshhandBounty));
+    let journal = &adventure.journal;
+    assert_eq!(journal.stage(QuestId::AshhandBounty), Some(1));
+    assert_eq!(
+        journal.matters_for(PersonId::Eirik),
+        [(QuestId::AshhandBounty, 0)]
+    );
+}
+
+#[test]
+fn only_matching_deeds_count_and_progress_is_reported_once() {
+    let wolves = QuestId::WolvesAtTheGate;
+    let mut journal = Journal::default();
+    journal.record(Deed::Killed(FoeKind::Wolf));
+    journal.accept(wolves, 1);
+    journal.record(Deed::Killed(FoeKind::Bandit));
+    assert_eq!(journal.count(wolves), 0);
+    for _ in 0..4 {
+        assert!(journal.record(Deed::Killed(FoeKind::Wolf)).is_empty());
+    }
+    let events = journal.record(Deed::Killed(FoeKind::Wolf));
+    assert_eq!(events, [Event::Advanced(wolves)]);
+    assert!(journal.record(Deed::Killed(FoeKind::Wolf)).is_empty());
+}
+
+#[test]
+fn rewards_are_paid_exactly_once() {
+    let wolves = QuestId::WolvesAtTheGate;
+    let mut adventure = adventure();
+    adventure.accept(wolves);
+    assert!(adventure.complete(wolves, 0, None).events.is_empty());
+    for _ in 0..5 {
+        adventure.record(Deed::Killed(FoeKind::Wolf));
+    }
+    let before = adventure.hero.gold;
+    let progress = adventure.complete(wolves, 0, None);
+    assert_eq!(progress.events, [Event::Finished(wolves)]);
+    assert!(adventure.complete(wolves, 0, None).events.is_empty());
+    assert_eq!(adventure.hero.gold, before + 50);
+    assert!(!adventure.accept(wolves));
+}
+
+#[test]
+fn letters_stay_and_other_items_are_given_away() {
+    let quest = QuestId::TheQuietPoison;
+    let mut journal = Journal::default();
+    for earlier in required(quest) {
+        journal.quests.insert(earlier, QuestState::Done);
+    }
+    journal.accept(quest, EXPERT);
+    (0..3).for_each(|task| perform(&mut journal, quest, task, 0));
+    perform(&mut journal, quest, 0, 0);
+    assert!(journal.items().eq([ItemId::GreyPowder]));
+    perform(&mut journal, quest, 1, 0);
+    assert_eq!(journal.items().count(), 0);
+    while let Some((number, _)) = journal.open_tasks(quest).next() {
+        perform(&mut journal, quest, number, 0);
+    }
+    assert!(journal.items().eq([ItemId::LeofricLetter]));
+}
+
+#[test]
+fn a_decision_changes_who_is_left() {
+    let quest = QuestId::TheGullsLastVoyage;
+    for (reply, stays) in [(0, false), (1, true)] {
+        let mut journal = Journal::default();
+        journal.accept(quest, EXPERT);
+        while let Some((number, _)) = journal.open_tasks(quest).next() {
+            perform(&mut journal, quest, number, reply);
+        }
+        assert_eq!(PersonId::Rurik.is_present(&journal), stays);
+    }
+}
+
+#[test]
+fn quests_wait_for_their_prerequisites_and_an_experienced_hero() {
+    let mut journal = Journal::default();
+    assert!(!journal.accept(QuestId::TheBlackWyrm, EXPERT));
+    let riddles = QuestId::TheHermitsRiddles;
+    assert!(!journal.accept(riddles, 1));
+    assert!(journal.accept(riddles, 2));
+}
+
+#[test]
+fn the_main_story_is_what_the_wyrm_requires() {
+    let main = QuestId::ALL.into_iter().filter(|q| q.is_main_story());
+    assert!(main.eq([
+        QuestId::WolvesAtTheGate,
+        QuestId::WhisperingStones,
+        QuestId::TrollOfThePass,
+        QuestId::CrownOfTheBarrow,
+        QuestId::TheBlackWyrm,
+    ]));
+}
+
+#[test]
+fn a_task_says_where_it_can_be_done() {
+    let mut journal = Journal::default();
+    journal.accept(QuestId::LetterToTheNorth, 1);
+    let goals = journal.goals(QuestId::LetterToTheNorth);
+    assert_eq!(goals.len(), 1);
+    assert_eq!(goals[0].place, PlaceId::Frosthold);
+    assert_eq!(goals[0].area, PersonId::Sigrun.area());
+}
+
+#[test]
+fn unique_foes_have_exactly_one_lair() {
+    for foe in FoeKind::ALL.into_iter().filter(|foe| foe.is_unique()) {
+        let spawns = PlaceId::ALL
+            .into_iter()
+            .flat_map(|place| place.garrison())
+            .filter(|(kind, _)| *kind == foe);
+        assert_eq!(spawns.count(), 1, "{foe:?}");
+    }
+}

@@ -1,19 +1,21 @@
 //! Villagers, chests, flowers and everything else the hero can walk up to and use.
 
+use std::collections::HashSet;
+
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use emberfall_core::hero::BLESSING_POINTS;
 use emberfall_core::people::{PersonId, small_talk};
 use emberfall_core::places::{PlaceId, PlaceKind};
-use emberfall_core::quest::Deed;
-use emberfall_core::world::{AreaId, Portal, distance, tile_at, tile_centre};
+use emberfall_core::quest::{Deed, Task};
+use emberfall_core::world::{AreaId, Portal, chest, distance, tile_at, tile_centre};
 
 use crate::actor::{Actor, shadow, standing_at};
 use crate::art::Art;
 use crate::controls::{Control, Controls};
 use crate::hud::Toasts;
 use crate::light::Light;
-use crate::menu::{Menu, Page};
+use crate::menu::{Menu, Moment, Page};
 use crate::player::{HALF_WIDTH, Player};
 use crate::terrain::Picked;
 use crate::travel::Journey;
@@ -33,6 +35,8 @@ pub enum Interactable {
     FrostBloom((i32, i32)),
     Shrine(PlaceId),
     Door(Portal),
+    /// Something to examine for a quest.
+    Trace(Moment),
     /// Someone without a name, and a number that decides what they say.
     Resident(usize),
 }
@@ -58,7 +62,9 @@ pub fn plugin(app: &mut App) {
         .add_systems(OnEnter(Scene::World), settle)
         .add_systems(
             Update,
-            (interact, discover, stroll).chain().in_set(Play::Act),
+            (gather, interact, discover, stroll)
+                .chain()
+                .in_set(Play::Act),
         )
         .add_systems(Update, mark_quests.in_set(Play::Present));
 }
@@ -89,32 +95,23 @@ fn settle(mut commands: Commands, art: Res<Art>, session: Res<Session>, land: Re
             ))
             .with_child(shadow(&art, 14.0));
     }
-    for person in PersonId::ALL {
-        if person.area() != land.id() {
+    for place in PlaceId::ALL {
+        let (area, tile) = chest(place);
+        if place.treasure().is_none() || area != land.id() {
             continue;
         }
-        let (x, y) = tile_centre(person.tile());
-        commands
-            .spawn((
-                DespawnOnExit(Scene::World),
-                Interactable::Person(person),
-                Actor::bundle(art.people[&person].clone()),
-                standing_at(x, y),
-            ))
-            .with_children(|parent| {
-                parent.spawn(shadow(&art, 14.0));
-                parent.spawn((
-                    QuestMark(person),
-                    Text2d::default(),
-                    TextFont {
-                        font_size: FontSize::Px(48.0),
-                        weight: FontWeight::BOLD,
-                        ..default()
-                    },
-                    TextColor(Color::srgb(1.0, 0.82, 0.3)),
-                    Transform::from_xyz(0.0, 33.0, 1.0).with_scale(Vec3::splat(0.3)),
-                ));
-            });
+        let (x, y) = tile_centre(tile);
+        let opened = session.journal.is_opened(place);
+        let image = if opened { &art.open_chest } else { &art.chest };
+        let mut chest = commands.spawn((
+            DespawnOnExit(Scene::World),
+            Sprite::from_image(image.clone()),
+            Anchor::BOTTOM_CENTER,
+            standing_at(x, y),
+        ));
+        if !opened {
+            chest.insert(Interactable::Chest(place));
+        }
     }
     if land.id() != AreaId::Outdoors {
         return;
@@ -139,22 +136,54 @@ fn settle(mut commands: Commands, art: Res<Art>, session: Res<Session>, land: Re
             ));
         }
     }
-    for place in PlaceId::ALL {
-        if place.treasure().is_none() {
+}
+
+/// People come and go with the quests they belong to.
+fn gather(
+    mut commands: Commands,
+    art: Res<Art>,
+    session: Res<Session>,
+    land: Res<Land>,
+    present: Query<(Entity, &Interactable)>,
+) {
+    let wanted =
+        |person: PersonId| person.is_present(&session.journal) && person.area() == land.id();
+    let mut met = HashSet::new();
+    for (entity, thing) in &present {
+        if let Interactable::Person(person) = thing {
+            met.insert(*person);
+            if !wanted(*person) {
+                commands.entity(entity).despawn();
+            }
+        }
+    }
+    for person in PersonId::ALL {
+        if met.contains(&person) || !wanted(person) {
             continue;
         }
-        let (x, y) = tile_centre(place.chest_tile());
-        let opened = session.journal.is_opened(place);
-        let image = if opened { &art.open_chest } else { &art.chest };
-        let mut chest = commands.spawn((
-            DespawnOnExit(Scene::World),
-            Sprite::from_image(image.clone()),
-            Anchor::BOTTOM_CENTER,
-            standing_at(x, y),
-        ));
-        if !opened {
-            chest.insert(Interactable::Chest(place));
-        }
+        let (x, y) = tile_centre(person.tile());
+        let size = if person.info().is_child { 0.78 } else { 1.0 };
+        commands
+            .spawn((
+                DespawnOnExit(Scene::World),
+                Interactable::Person(person),
+                Actor::bundle(art.people[&person].clone()),
+                standing_at(x, y).with_scale(Vec2::splat(size).extend(1.0)),
+            ))
+            .with_children(|parent| {
+                parent.spawn(shadow(&art, 14.0));
+                parent.spawn((
+                    QuestMark(person),
+                    Text2d::default(),
+                    TextFont {
+                        font_size: FontSize::Px(48.0),
+                        weight: FontWeight::BOLD,
+                        ..default()
+                    },
+                    TextColor(Color::srgb(1.0, 0.82, 0.3)),
+                    Transform::from_xyz(0.0, 33.0, 1.0).with_scale(Vec3::splat(0.3)),
+                ));
+            });
     }
 }
 
@@ -179,7 +208,12 @@ fn interact(
             (distance, entity, *thing, sprite)
         })
         .filter(|(distance, ..)| *distance < ARMS_LENGTH)
-        .min_by(|a, b| a.0.total_cmp(&b.0));
+        // Passers-by must not come between the hero and somebody who matters.
+        .min_by(|a, b| {
+            let is_passer_by = |thing: &Interactable| matches!(thing, Interactable::Resident(_));
+            let order = is_passer_by(&a.2).cmp(&is_passer_by(&b.2));
+            order.then(a.0.total_cmp(&b.0))
+        });
     let Some((_, entity, thing, sprite)) = nearest else {
         prompt.0 = None;
         return;
@@ -192,12 +226,16 @@ fn interact(
         Interactable::Chest(_) => "Open chest".into(),
         Interactable::Shrine(_) => "Pray at the altar".into(),
         Interactable::Door(portal) => match (session.area, portal.to) {
-            (_, to @ AreaId::City(_)) if session.area == AreaId::Outdoors => {
+            (AreaId::Outdoors, to @ (AreaId::City(_) | AreaId::Cave(_))) => {
                 format!("Enter {}", to.name())
             }
             (AreaId::Interior(_), _) => "Leave".into(),
             (from, AreaId::Outdoors) => format!("Leave {}", from.name()),
             (_, to) => format!("Enter the {}", to.name()),
+        },
+        Interactable::Trace(moment) => match moment.task() {
+            Some(Task::Search(search)) => search.what.into(),
+            _ => "Examine".into(),
         },
         Interactable::Resident(_) => "Talk".into(),
         Interactable::FrostBloom(_) => "Pick frost bloom".into(),
@@ -214,11 +252,14 @@ fn interact(
     match thing {
         Interactable::Person(person) => menu.open(Page::Talk(person)),
         Interactable::Door(portal) => journey.begin(portal),
-        Interactable::Resident(pick) => toasts.push(small_talk(session.area, pick)),
+        Interactable::Trace(moment) => menu.open(Page::Found(moment)),
+        Interactable::Resident(pick) => {
+            toasts.push(format!("Stranger: \"{}\"", small_talk(session.area, pick)));
+        }
         Interactable::Chest(place) => {
             show(&art.open_chest);
             commands.entity(entity).remove::<Interactable>();
-            if let Some((treasure, ready)) = session.open_chest(place) {
+            if let Some((treasure, progress)) = session.open_chest(place) {
                 toasts.push(format!(
                     "Found {} gold, {} health and {} mana potions",
                     treasure.gold, treasure.health_potions, treasure.mana_potions
@@ -227,7 +268,7 @@ fn interact(
                     let heirloom = session.hero.class.heirloom().stats().name;
                     toasts.push(format!("Found a legendary weapon: {heirloom}"));
                 }
-                toasts.ready(&ready);
+                toasts.progress(&progress, session.hero.level);
             }
         }
         Interactable::Shrine(place) => {
@@ -246,8 +287,8 @@ fn interact(
             picked.0.insert(tile);
             session.hero.heal(BLOOM_HEALS);
             toasts.push("Picked a frost bloom. It soothes your wounds.");
-            let ready = session.journal.record(Deed::Gathered);
-            toasts.ready(&ready);
+            let progress = session.record(Deed::Gathered);
+            toasts.progress(&progress, session.hero.level);
         }
     }
 }
@@ -304,22 +345,27 @@ fn discover(mut session: ResMut<Session>, mut toasts: ResMut<Toasts>) {
         {
             continue;
         }
-        let ready = session.journal.record(Deed::Discovered(place));
+        let progress = session.record(Deed::Discovered(place));
         toasts.push(format!("Discovered: {}", info.name));
         if info.kind == PlaceKind::StandingStone {
             toasts.push("The stone whispers a name: Vharnoth...");
         }
         let levels = session.hero.gain_xp(DISCOVERY_XP);
         toasts.levels(levels, session.hero.level);
-        toasts.ready(&ready);
+        toasts.progress(&progress, session.hero.level);
     }
 }
 
 fn mark_quests(session: Res<Session>, mut marks: Query<(&QuestMark, &mut Text2d)>) {
     for (mark, mut text) in &mut marks {
-        let symbol = if session.journal.ready_for(mark.0).next().is_some() {
+        let symbol = if !session.journal.matters_for(mark.0).is_empty() {
             "?"
-        } else if session.journal.offers_of(mark.0).next().is_some() {
+        } else if session
+            .journal
+            .offers_of(mark.0, session.hero.level)
+            .next()
+            .is_some()
+        {
             "!"
         } else {
             ""

@@ -1,16 +1,21 @@
 //! Bars, the quest marker, prompts and short messages during play.
 
 use bevy::prelude::*;
-use emberfall_core::quest::QuestId;
+use emberfall_core::adventure::Progress;
+use emberfall_core::places::PlaceId;
+use emberfall_core::quest::{Event, Goal, QuestId};
 use emberfall_core::weapon::WeaponId;
-use emberfall_core::world::{AreaId, TILE, tile_centre};
+use emberfall_core::world::{AreaId, TILE, tile_centre, way_in};
 
 use crate::controls::{Control, Controls};
 use crate::folk::Prompt;
+use crate::menu::describe_task;
 use crate::{Play, Scene, Session};
 
 const TOAST_SECONDS: f32 = 4.5;
 const MAX_TOASTS: usize = 5;
+/// Tasks of the followed quest shown at once.
+const MAX_TASKS: usize = 4;
 const BAR_WIDTH: f32 = 240.0;
 
 /// Short messages, newest last.
@@ -34,15 +39,14 @@ impl Toasts {
         }
     }
 
-    pub fn ready(&mut self, quests: &[QuestId]) {
-        for quest in quests {
-            let quest = quest.info();
-            self.push(format!(
-                "{} complete. Return to {}",
-                quest.title,
-                quest.receiver.info().name
-            ));
+    pub fn progress(&mut self, progress: &Progress, level: u32) {
+        for event in &progress.events {
+            self.push(match event {
+                Event::Advanced(quest) => format!("Quest updated: {}", quest.info().title),
+                Event::Finished(quest) => format!("Quest finished: {}", quest.info().title),
+            });
         }
+        self.levels(progress.levels, level);
     }
 }
 
@@ -292,53 +296,52 @@ fn weapon_keys(weapons: &[WeaponId], equipped: WeaponId) -> String {
     keys.collect()
 }
 
+/// What is left to do for a quest and the way to the closest of it.
 fn quest_marker(session: &Session, quest: QuestId) -> String {
-    let info = quest.info();
-    let (have, need) = session.journal.progress(quest);
-    let mut lines = vec![info.title.to_string()];
-    if session.journal.is_ready(quest) {
-        let receiver = info.receiver.info().name;
-        lines.push(match info.receiver.building() {
-            Some(building) => format!("Return to {receiver}, {}", building.kind().label()),
-            None => format!("Return to {receiver}"),
-        });
-    } else if need > 1 {
-        lines.push(format!("{have} / {need}"));
-    }
-    if let Some(goal) = receiver_nearby(session, quest) {
-        let way = Vec2::from(tile_centre(goal)) - Vec2::from(session.position);
-        lines.push(format!("{} {:.0}", heading(way), way.length() / TILE));
-        return lines.join("\n");
-    }
-    let hero = Vec2::from(session.outdoors_position());
-    let nearest = session
-        .journal
-        .destinations(quest)
+    let journal = &session.journal;
+    let mut lines = vec![quest.info().title.to_string()];
+    let tasks = journal.open_tasks(quest).take(MAX_TASKS);
+    lines.extend(tasks.map(|(_, task)| describe_task(task, journal.count(quest))));
+    let nearest = journal
+        .goals(quest)
         .into_iter()
-        .map(|place| (place, Vec2::from(tile_centre(place.info().tile)) - hero))
-        .min_by(|a, b| a.1.length().total_cmp(&b.1.length()));
+        .map(|goal| {
+            // What can be done without leaving comes first.
+            let is_away = way_in(session.area, goal.area, goal.tile).is_none();
+            (is_away, route(session, goal))
+        })
+        .min_by(|(a_away, a), (b_away, b)| {
+            let closer = a.1.length().total_cmp(&b.1.length());
+            a_away.cmp(b_away).then(closer)
+        })
+        .map(|(_, route)| route);
     if let Some((place, way)) = nearest {
         let paces = way.length() / TILE;
-        lines.push(if paces < place.info().radius as f32 {
-            place.info().name.to_string()
-        } else {
-            format!("{}  {} {paces:.0}", place.info().name, heading(way))
+        let name = place.map(|place| place.info().name);
+        lines.push(match name {
+            Some(name) if paces < 3.0 => name.to_string(),
+            Some(name) => format!("{name}  {} {paces:.0}", heading(way)),
+            None => format!("{} {paces:.0}", heading(way)),
         });
     }
     lines.join("\n")
 }
 
-/// Inside a city or building, the tile to go to for the reward: the person, or their door.
-fn receiver_nearby(session: &Session, quest: QuestId) -> Option<(i32, i32)> {
-    if session.area == AreaId::Outdoors || !session.journal.is_ready(quest) {
-        return None;
+/// The way to a goal, or to the door that leads there. The place is named under the open sky, and
+/// when it is somewhere else entirely.
+fn route(session: &Session, goal: Goal) -> (Option<PlaceId>, Vec2) {
+    if let Some(tile) = way_in(session.area, goal.area, goal.tile) {
+        let way = Vec2::from(tile_centre(tile)) - Vec2::from(session.position);
+        return (
+            (session.area == AreaId::Outdoors).then_some(goal.place),
+            way,
+        );
     }
-    let receiver = quest.info().receiver;
-    if receiver.area() == session.area {
-        return Some(receiver.tile());
-    }
-    let building = receiver.building()?;
-    (building.surroundings() == session.area).then(|| building.doorstep())
+    let there = Vec2::from(tile_centre(goal.place.info().tile));
+    (
+        Some(goal.place),
+        there - Vec2::from(session.outdoors_position()),
+    )
 }
 
 /// Compass direction of a vector.
@@ -378,7 +381,7 @@ mod tests {
             slot: crate::Slot::ALL[0],
         };
         let letter = QuestId::LetterToTheNorth;
-        assert!(session.journal.accept(letter));
+        assert!(session.accept(letter));
         assert!(quest_marker(&session, letter).contains("Frosthold  N"));
 
         let hall = PersonId::Sigrun.building().unwrap();
@@ -392,6 +395,33 @@ mod tests {
         let (x, y) = PersonId::Sigrun.tile();
         session.position = tile_centre((x - 5, y));
         assert!(quest_marker(&session, letter).ends_with("\nE 5"));
+    }
+
+    #[test]
+    fn what_is_in_the_room_comes_before_what_is_outside() {
+        use emberfall_core::adventure::Adventure;
+        use emberfall_core::hero::{Class, Gender, Hero, Race};
+        use emberfall_core::quest::Spot;
+
+        let hero = Hero::new("Liv".into(), Gender::Female, Race::Elf, Class::Mage);
+        let mut session = Session {
+            adventure: Adventure::new(1, hero),
+            slot: crate::Slot::ALL[0],
+        };
+        let murder = QuestId::BloodOnTheCobbles;
+        session.accept(murder);
+        for task in 0..4 {
+            session.complete(murder, task, None);
+        }
+        let cabin = Spot::Room(
+            PlaceId::WoodcuttersCabin,
+            emberfall_core::world::PropKind::House,
+            0,
+            (1, 0),
+        );
+        session.area = cabin.area();
+        session.position = tile_centre(cabin.tile());
+        assert!(quest_marker(&session, murder).ends_with("\nN 3"));
     }
 
     #[test]

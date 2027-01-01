@@ -2,29 +2,28 @@
 
 use bevy::input::ButtonState;
 use bevy::input::keyboard::KeyboardInput;
+use bevy::input::mouse::MouseWheel;
 use bevy::prelude::*;
+use bevy::ui::{ComputedNode, ScrollPosition, UiGlobalTransform};
 use emberfall_core::hero::MAX_NAME_LENGTH;
-use emberfall_core::places::{PlaceId, PlaceKind};
-use emberfall_core::world::{SIZE, TILE};
 
-use super::pages::{Page, Picture, View, front_page, world_page};
+use super::pages::{Page, Picture, SLOTS_IN_A_ROW, View, front_page, world_page};
+use super::parts::{
+    Caption, Choice, GOLD, PALE, grid, hero_picture, line, map_picture, paper, speech_bubble, text,
+    thing_picture,
+};
 use super::{Chosen, CreatedHero, Menu};
-use crate::art::{Look, Poses};
+use crate::art::{Art, Look};
 use crate::controls::Bindings;
 use crate::terrain::Chart;
 use crate::{Saves, Session};
 
-const MAP_SIZE: f32 = 540.0;
-const PALE: Color = Color::srgb(0.88, 0.88, 0.84);
-const DIM: Color = Color::srgb(0.56, 0.57, 0.6);
-const GOLD: Color = Color::srgb(0.93, 0.79, 0.47);
-
 #[derive(Component)]
 pub(super) struct MenuRoot;
 
-/// A selectable line and its position among the rows of the page.
+/// Holds the rows and scrolls when there are more than fit.
 #[derive(Component)]
-pub(super) struct Choice(usize);
+pub(super) struct Rows;
 
 /// The rows of the page on screen and the highlighted one.
 #[derive(Resource, Default)]
@@ -52,6 +51,35 @@ impl Shown {
         let next = if forward { now + 1 } else { now + count - 1 };
         self.cursor = rows[next % count];
     }
+
+    /// Up or down: by a whole row within the slots of the pack, otherwise to the next line.
+    fn step_line(&mut self, down: bool) {
+        let rows = &self.view.rows;
+        let is_slot = |i: usize| rows.get(i).is_some_and(|row| row.slot.is_some());
+        if !is_slot(self.cursor) {
+            return self.step(down);
+        }
+        let choosable = self.choosable();
+        let below = self.cursor + SLOTS_IN_A_ROW;
+        let wanted = if down {
+            // The row below may be filled only in part.
+            let in_slots =
+                |i: &&usize| is_slot(**i) && **i / SLOTS_IN_A_ROW == below / SLOTS_IN_A_ROW;
+            let same_column = choosable.iter().filter(in_slots).rfind(|i| **i <= below);
+            let same_row = choosable.iter().rfind(in_slots);
+            let after = choosable.iter().find(|i| !is_slot(**i));
+            same_column.or(same_row).or(after)
+        } else if self.cursor >= SLOTS_IN_A_ROW {
+            choosable
+                .iter()
+                .rfind(|i| **i <= self.cursor - SLOTS_IN_A_ROW)
+        } else {
+            choosable.last()
+        };
+        if let Some(wanted) = wanted {
+            self.cursor = *wanted;
+        }
+    }
 }
 
 pub(super) fn draw(
@@ -65,6 +93,7 @@ pub(super) fn draw(
     mut shown: ResMut<Shown>,
     mut last_page: Local<Option<Page>>,
     roots: Query<Entity, With<MenuRoot>>,
+    art: Res<Art>,
     mut images: ResMut<Assets<Image>>,
 ) {
     if !menu.is_changed() && !draft.is_changed() {
@@ -134,7 +163,12 @@ pub(super) fn draw(
             .with_children(|panel| {
                 let big = *page == Page::Title;
                 panel.spawn((
-                    text(&view.title, if big { 52.0 } else { 27.0 }, GOLD),
+                    text(
+                        &view.title,
+                        if big { 52.0 } else { 27.0 },
+                        GOLD,
+                        Justify::Center,
+                    ),
                     Node {
                         margin: UiRect::bottom(px(6)),
                         ..default()
@@ -147,11 +181,13 @@ pub(super) fn draw(
                     (Some(Picture::Map), Some(session), Some(chart)) => {
                         map_picture(panel, session, chart);
                     }
+                    (Some(Picture::Clue(clue)), ..) => thing_picture(panel, &art.clues[&clue]),
+                    (Some(Picture::Item(icon)), ..) => thing_picture(panel, &art.items[&icon]),
                     _ => {}
                 }
                 if !view.body.is_empty() {
                     panel.spawn((
-                        text(&view.body, 15.0, PALE),
+                        text(&view.body, 15.0, PALE, Justify::Center),
                         Node {
                             max_width: percent(100),
                             margin: UiRect::bottom(px(10)),
@@ -159,131 +195,78 @@ pub(super) fn draw(
                         },
                     ));
                 }
-                for (i, row) in view.rows.iter().enumerate() {
-                    let colour = if row.action.is_some() { PALE } else { DIM };
-                    let mut line = panel.spawn((
+                for speech in &view.speeches {
+                    speech_bubble(panel, speech, &art, &mut images);
+                }
+                if !view.paper.is_empty() {
+                    paper(panel, &view.paper);
+                }
+                let is_prose = view.is_prose || !view.speeches.is_empty();
+                panel
+                    .spawn((
+                        Rows,
                         Node {
                             width: percent(100),
-                            justify_content: JustifyContent::Center,
-                            padding: UiRect::axes(px(12), px(3)),
+                            min_height: px(0),
+                            flex_direction: FlexDirection::Column,
+                            row_gap: px(2),
+                            overflow: Overflow::scroll_y(),
                             ..default()
                         },
-                        BackgroundColor(Color::NONE),
-                    ));
-                    if row.action.is_some() {
-                        line.insert(Choice(i));
-                    }
-                    line.with_child((text(&row.text, 15.0, colour), Pickable::IGNORE));
-                }
+                    ))
+                    .with_children(|rows| {
+                        let slots = view.rows.iter().filter(|row| row.slot.is_some()).count();
+                        if slots > 0 {
+                            grid(rows, &view.rows[..slots], &art);
+                        }
+                        for (i, row) in view.rows.iter().enumerate().skip(slots) {
+                            line(rows, i, row, is_prose);
+                        }
+                    });
             });
         });
 }
 
-fn text(content: &str, size: f32, colour: Color) -> impl Bundle {
-    (
-        Text::new(content),
-        TextFont {
-            font_size: FontSize::Px(size),
-            ..default()
-        },
-        TextColor(colour),
-        TextLayout {
-            justify: Justify::Center,
-            ..default()
-        },
-    )
-}
-
-fn hero_picture(panel: &mut ChildSpawnerCommands, look: &Look, images: &mut Assets<Image>) {
-    let poses = Poses::of(look, images);
-    panel.spawn((
-        ImageNode::new(poses.pose(false, 0)),
-        Node {
-            width: px(18 * 8),
-            height: px(25 * 8),
-            margin: UiRect::bottom(px(8)),
-            ..default()
-        },
-    ));
-}
-
-fn map_picture(panel: &mut ChildSpawnerCommands, session: &Session, chart: &Chart) {
-    let goals = session
-        .tracked
-        .map(|quest| session.journal.destinations(quest))
-        .unwrap_or_default();
-    panel
-        .spawn((
-            ImageNode::new(chart.0.clone()),
-            Node {
-                width: px(MAP_SIZE),
-                height: px(MAP_SIZE),
-                margin: UiRect::bottom(px(8)),
-                ..default()
-            },
-        ))
-        .with_children(|map| {
-            let mut pin = |tile: Vec2, size: f32, colour: Color, name: Option<&str>| {
-                let at = tile / SIZE as f32 * MAP_SIZE;
-                map.spawn((
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: px(at.x - size / 2.0),
-                        bottom: px(at.y - size / 2.0),
-                        width: px(size),
-                        height: px(size),
-                        border: UiRect::all(px(1)),
-                        ..default()
-                    },
-                    BackgroundColor(colour),
-                    BorderColor::from(Color::BLACK),
-                ));
-                if let Some(name) = name {
-                    map.spawn((
-                        Node {
-                            position_type: PositionType::Absolute,
-                            left: px(at.x + size / 2.0 + 3.0),
-                            bottom: px(at.y - 8.0),
-                            ..default()
-                        },
-                        text(name, 12.0, Color::WHITE),
-                        TextShadow {
-                            offset: Vec2::splat(1.0),
-                            color: Color::BLACK,
-                        },
-                    ));
-                }
-            };
-            for place in PlaceId::ALL {
-                let info = place.info();
-                let goal = goals.contains(&place);
-                let known = session.journal.is_discovered(place);
-                // Cities and villages are common knowledge; other places must be found or asked about.
-                let famous = matches!(info.kind, PlaceKind::City | PlaceKind::Village);
-                if !goal && !known && !famous {
-                    continue;
-                }
-                let colour = if goal {
-                    GOLD
-                } else {
-                    Color::srgb(0.75, 0.75, 0.78)
-                };
-                let size = if goal { 11.0 } else { 7.0 };
-                let tile = Vec2::new(info.tile.0 as f32, info.tile.1 as f32);
-                pin(tile, size, colour, Some(info.name));
-            }
-            let hero = Vec2::from(session.outdoors_position()) / TILE;
-            pin(hero, 9.0, Color::srgb(0.9, 0.2, 0.2), None);
-        });
-}
-
-pub(super) fn highlight(shown: Res<Shown>, mut lines: Query<(&Choice, &mut BackgroundColor)>) {
+pub(super) fn highlight(
+    shown: Res<Shown>,
+    mut lines: Query<(&Choice, &mut BackgroundColor)>,
+    mut captions: Query<&mut Text, With<Caption>>,
+) {
     for (line, mut background) in &mut lines {
         background.set_if_neq(BackgroundColor(if line.0 == shown.cursor {
             Color::srgba(0.93, 0.79, 0.47, 0.17)
         } else {
             Color::NONE
         }));
+    }
+    let row = shown.view.rows.get(shown.cursor);
+    let about = row.filter(|row| row.slot.is_some());
+    let about = about.map_or("", |row| row.text.as_str());
+    for mut caption in &mut captions {
+        if caption.0 != about {
+            caption.0 = about.into();
+        }
+    }
+}
+
+/// Scrolls until the highlighted row is in view.
+pub(super) fn follow(
+    shown: Res<Shown>,
+    lines: Query<(&Choice, &ComputedNode, &UiGlobalTransform)>,
+    mut lists: Query<(&mut ScrollPosition, &ComputedNode, &UiGlobalTransform), With<Rows>>,
+) {
+    let Some((_, line, place)) = lines.iter().find(|(line, ..)| line.0 == shown.cursor) else {
+        return;
+    };
+    for (mut scroll, list, frame) in &mut lists {
+        let reach = (list.size().y - line.size().y) / 2.0;
+        let off = place.translation.y - frame.translation.y;
+        let beyond = off - off.clamp(-reach.max(0.0), reach.max(0.0));
+        if beyond.abs() > 0.5 {
+            let furthest = (list.content_size().y - list.size().y).max(0.0);
+            let scale = list.inverse_scale_factor();
+            scroll.0.y = (scroll.0.y + beyond * scale).clamp(0.0, furthest * scale);
+        }
     }
 }
 
@@ -313,13 +296,21 @@ fn choose(shown: &Shown, row: usize, chosen: &mut MessageWriter<Chosen>) {
 pub(super) fn navigate(
     keys: Res<ButtonInput<KeyCode>>,
     mut shown: ResMut<Shown>,
+    mut wheel: MessageReader<MouseWheel>,
     mut chosen: MessageWriter<Chosen>,
 ) {
-    if keys.just_pressed(KeyCode::ArrowDown) {
-        shown.step(true);
+    for turn in wheel.read().filter(|turn| turn.y != 0.0) {
+        shown.step_line(turn.y < 0.0);
     }
-    if keys.just_pressed(KeyCode::ArrowUp) {
-        shown.step(false);
+    for (key, down) in [(KeyCode::ArrowDown, true), (KeyCode::ArrowUp, false)] {
+        if keys.just_pressed(key) {
+            shown.step_line(down);
+        }
+    }
+    for (key, forward) in [(KeyCode::ArrowRight, true), (KeyCode::ArrowLeft, false)] {
+        if keys.just_pressed(key) {
+            shown.step(forward);
+        }
     }
     if keys.any_just_pressed([KeyCode::Enter, KeyCode::NumpadEnter]) {
         choose(&shown, shown.cursor, &mut chosen);

@@ -5,9 +5,10 @@ use std::collections::HashSet;
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use emberfall_core::foe::{FoeKind, Tactic};
-use emberfall_core::places::PlaceId;
+use emberfall_core::places::{PlaceId, PlaceKind};
+use emberfall_core::quest::QuestId;
 use emberfall_core::weapon::Element;
-use emberfall_core::world::{AreaId, TILE, tile_at, tile_centre};
+use emberfall_core::world::{TILE, garrison, settlement_area, tile_at, tile_centre};
 
 use crate::actor::{Actor, shadow, standing_at};
 use crate::art::Art;
@@ -71,9 +72,11 @@ impl Foe {
 
 /// What brought a foe into the world, and hence what removes it.
 #[derive(Component, Clone, Copy, PartialEq)]
-enum Origin {
+pub enum Origin {
     Garrison(PlaceId),
     Roaming,
+    /// Waits for the hero because of a task of a quest.
+    Quest(QuestId, usize),
 }
 
 /// Places whose garrison is currently in the world.
@@ -97,7 +100,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, show_health.in_set(Play::Present));
 }
 
-fn spawn_foe(commands: &mut Commands, art: &Art, kind: FoeKind, at: Vec2, origin: Origin) {
+pub fn spawn_foe(commands: &mut Commands, art: &Art, kind: FoeKind, at: Vec2, origin: Origin) {
     let stats = kind.stats();
     // Chieftains and kings are drawn like their followers, only larger.
     let scale = match kind {
@@ -152,13 +155,16 @@ fn man_garrisons(
     mut manned: ResMut<Manned>,
     foes: Query<(Entity, &Origin)>,
 ) {
-    if session.area != AreaId::Outdoors {
-        return;
-    }
     let hero = Vec2::from(session.position);
     for place in PlaceId::ALL {
-        let centre = place.info().tile;
-        let distance = hero.distance(tile_centre(centre).into());
+        if settlement_area(place) != session.area {
+            continue;
+        }
+        let distance = match place.info().kind {
+            // A cave is small enough to be manned as a whole.
+            PlaceKind::Cave => 0.0,
+            _ => hero.distance(tile_centre(place.info().tile).into()),
+        };
         if distance > GARRISON_LEAVES && manned.0.remove(&place) {
             for (entity, origin) in &foes {
                 if *origin == Origin::Garrison(place) {
@@ -166,16 +172,15 @@ fn man_garrisons(
                 }
             }
         } else if distance < GARRISON_ARRIVES && manned.0.insert(place) {
-            for (kind, offset) in place.garrison() {
-                if session.journal.is_slain(*kind) {
+            for (kind, post) in garrison(place) {
+                if session.journal.is_slain(kind) {
                     continue;
                 }
-                let at = tile_centre((centre.0 + offset.0, centre.1 + offset.1));
                 spawn_foe(
                     &mut commands,
                     &art,
-                    *kind,
-                    at.into(),
+                    kind,
+                    tile_centre(post).into(),
                     Origin::Garrison(place),
                 );
             }

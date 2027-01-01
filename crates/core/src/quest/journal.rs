@@ -1,0 +1,333 @@
+//! How far every quest has come.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+
+use super::{Ending, Goal, QuestId, Stage, Task, To};
+use crate::foe::FoeKind;
+use crate::items::ItemId;
+use crate::people::PersonId;
+use crate::places::PlaceId;
+
+/// Something that happened in the world and may matter to a quest.
+#[derive(Clone, Copy, Debug)]
+pub enum Deed {
+    Killed(FoeKind),
+    Gathered,
+    Opened(PlaceId),
+    Discovered(PlaceId),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum QuestState {
+    /// `count` only matters to the task of the current stage that counts deeds.
+    Active {
+        count: u32,
+    },
+    Done,
+}
+
+/// What a deed or conversation changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Event {
+    Advanced(QuestId),
+    Finished(QuestId),
+}
+
+/// The way taken through a quest.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct Trail {
+    /// Every stage so far. The last one is the current one.
+    stages: Vec<usize>,
+    /// Finished tasks of the current stage.
+    done: BTreeSet<usize>,
+    ending: usize,
+}
+
+impl Default for Trail {
+    fn default() -> Self {
+        Self {
+            stages: vec![0],
+            done: BTreeSet::new(),
+            ending: 0,
+        }
+    }
+}
+
+/// Lasting facts about the world plus the state of every accepted quest.
+///
+/// Tasks about unique events are answered from the facts, so a foe slain or a chest opened before
+/// the quest was accepted can never leave that quest impossible to finish.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Journal {
+    pub(super) quests: BTreeMap<QuestId, QuestState>,
+    slain: BTreeSet<FoeKind>,
+    opened: BTreeSet<PlaceId>,
+    discovered: BTreeSet<PlaceId>,
+    // Saves from before quests had stages lack these.
+    #[serde(default)]
+    trails: BTreeMap<QuestId, Trail>,
+    /// Quest items the hero carries.
+    #[serde(default)]
+    pub(super) items: BTreeSet<ItemId>,
+}
+
+impl Journal {
+    pub fn state(&self, quest: QuestId) -> Option<QuestState> {
+        self.quests.get(&quest).copied()
+    }
+
+    pub fn is_done(&self, quest: QuestId) -> bool {
+        self.state(quest) == Some(QuestState::Done)
+    }
+
+    pub fn is_slain(&self, unique: FoeKind) -> bool {
+        self.slain.contains(&unique)
+    }
+
+    pub fn is_opened(&self, place: PlaceId) -> bool {
+        self.opened.contains(&place)
+    }
+
+    pub fn is_discovered(&self, place: PlaceId) -> bool {
+        self.discovered.contains(&place)
+    }
+
+    pub fn items(&self) -> impl Iterator<Item = ItemId> + '_ {
+        self.items.iter().copied()
+    }
+
+    pub fn is_available(&self, quest: QuestId, level: u32) -> bool {
+        let info = quest.info();
+        self.state(quest).is_none()
+            && level >= info.level
+            && info.requires.iter().all(|required| self.is_done(*required))
+    }
+
+    pub fn active(&self) -> impl Iterator<Item = QuestId> + '_ {
+        let quests = self.quests.iter();
+        quests
+            .filter(|(_, state)| matches!(state, QuestState::Active { .. }))
+            .map(|(quest, _)| *quest)
+    }
+
+    pub fn offers_of(&self, person: PersonId, level: u32) -> impl Iterator<Item = QuestId> + '_ {
+        QuestId::ALL
+            .into_iter()
+            .filter(move |q| q.info().giver == person && self.is_available(*q, level))
+    }
+
+    /// The number of the current stage of an active quest.
+    pub fn stage(&self, quest: QuestId) -> Option<usize> {
+        let Some(QuestState::Active { .. }) = self.state(quest) else {
+            return None;
+        };
+        let trail = self.trails.get(&quest);
+        Some(trail.and_then(|t| t.stages.last()).copied().unwrap_or(0))
+    }
+
+    /// Every stage the quest has come through, the current or last one at the end.
+    pub fn stages(&self, quest: QuestId) -> Vec<&'static Stage> {
+        let all = quest.info().stages;
+        match self.trails.get(&quest) {
+            Some(trail) => trail.stages.iter().filter_map(|i| all.get(*i)).collect(),
+            // Done before quests had stages.
+            None if self.is_done(quest) => all.iter().collect(),
+            None => all.iter().take(1).collect(),
+        }
+    }
+
+    /// The number of the ending a quest was brought to. `None` while it is not done.
+    pub fn ending_of(&self, quest: QuestId) -> Option<usize> {
+        let ending = self.trails.get(&quest).map_or(0, |trail| trail.ending);
+        self.is_done(quest).then_some(ending)
+    }
+
+    pub fn ending(&self, quest: QuestId) -> Option<Ending> {
+        self.ending_of(quest).map(|i| quest.info().endings[i])
+    }
+
+    /// The tasks of the current stage with their numbers and whether each is done.
+    pub fn tasks(&self, quest: QuestId) -> Vec<(usize, &'static Task, bool)> {
+        let Some(stage) = self.stage(quest) else {
+            return vec![];
+        };
+        let tasks = quest.info().stages[stage].tasks.iter().enumerate();
+        tasks
+            .map(|(i, task)| (i, task, self.is_fulfilled(quest, i, task)))
+            .collect()
+    }
+
+    pub fn open_tasks(
+        &self,
+        quest: QuestId,
+    ) -> impl Iterator<Item = (usize, &'static Task)> + use<> {
+        let tasks = self.tasks(quest).into_iter();
+        tasks
+            .filter(|(.., done)| !done)
+            .map(|(i, task, _)| (i, task))
+    }
+
+    /// How many deeds were done for the task of the current stage that counts them.
+    pub fn count(&self, quest: QuestId) -> u32 {
+        match self.state(quest) {
+            Some(QuestState::Active { count }) => count,
+            _ => 0,
+        }
+    }
+
+    fn is_fulfilled(&self, quest: QuestId, number: usize, task: &Task) -> bool {
+        match *task {
+            Task::Kill(_, need) | Task::Gather(need) => self.count(quest) >= need,
+            Task::Defeat(foe) => self.is_slain(foe),
+            Task::Visit(place) => self.is_discovered(place),
+            Task::Loot(place) => self.is_opened(place),
+            _ => self
+                .trails
+                .get(&quest)
+                .is_some_and(|trail| trail.done.contains(&number)),
+        }
+    }
+
+    /// Conversations a person is waiting for, as quest and number of the task.
+    pub fn matters_for(&self, person: PersonId) -> Vec<(QuestId, usize)> {
+        let waits = |task: &Task| task.conversation().is_some_and(|(who, _)| who == person);
+        self.active()
+            .flat_map(|quest| {
+                let tasks = self.open_tasks(quest);
+                tasks
+                    .filter(|(_, task)| waits(task))
+                    .map(move |(number, _)| (quest, number))
+            })
+            .collect()
+    }
+
+    /// Where the open tasks of a quest can be done.
+    pub fn goals(&self, quest: QuestId) -> Vec<Goal> {
+        let tasks = self.open_tasks(quest);
+        tasks.filter_map(|(_, task)| task.goal()).collect()
+    }
+
+    /// Returns false when the quest is not on offer.
+    pub(crate) fn accept(&mut self, quest: QuestId, level: u32) -> bool {
+        let available = self.is_available(quest, level);
+        if available {
+            self.quests.insert(quest, QuestState::Active { count: 0 });
+            self.trails.insert(quest, Trail::default());
+        }
+        available
+    }
+
+    pub(crate) fn record(&mut self, deed: Deed) -> Vec<Event> {
+        match deed {
+            Deed::Killed(foe) if foe.is_unique() => {
+                self.slain.insert(foe);
+            }
+            Deed::Opened(place) => {
+                self.opened.insert(place);
+            }
+            Deed::Discovered(place) => {
+                self.discovered.insert(place);
+            }
+            Deed::Killed(_) | Deed::Gathered => {}
+        }
+        let active: Vec<_> = self.active().collect();
+        for quest in active {
+            let counts = self.open_tasks(quest).any(|(_, task)| match (task, deed) {
+                (Task::Kill(wanted, _), Deed::Killed(foe)) => *wanted == foe,
+                (Task::Gather(_), Deed::Gathered) => true,
+                _ => false,
+            });
+            if counts && let Some(QuestState::Active { count }) = self.quests.get_mut(&quest) {
+                *count += 1;
+            }
+        }
+        self.advance()
+    }
+
+    /// Finishes a task that is done by talking, searching or fighting at a spot. `reply` is the
+    /// number of the chosen answer. Returns nothing when there is no such task to do.
+    pub(crate) fn complete(
+        &mut self,
+        quest: QuestId,
+        number: usize,
+        reply: Option<usize>,
+    ) -> Vec<Event> {
+        let Some((_, task)) = self.open_tasks(quest).find(|(i, _)| *i == number) else {
+            return vec![];
+        };
+        let to = match (task, reply) {
+            (Task::Decide(_, _, replies), Some(reply)) => match replies.get(reply) {
+                Some(reply) => reply.to,
+                None => return vec![],
+            },
+            (Task::Decide(..), None) | (_, Some(_)) => return vec![],
+            (Task::Kill(..) | Task::Gather(_) | Task::Defeat(_), _)
+            | (Task::Visit(_) | Task::Loot(_), _) => return vec![],
+            _ => To::Next,
+        };
+        self.items.extend(task.gives());
+        if let Task::Hand(_, _, item) = task {
+            self.items.remove(item);
+        }
+        self.trails.entry(quest).or_default().done.insert(number);
+        if to == To::Next {
+            return self.advance();
+        }
+        let mut events = vec![self.go(quest, to)];
+        events.extend(self.advance());
+        events
+    }
+
+    /// Moves every quest on whose current stage is complete.
+    pub(crate) fn advance(&mut self) -> Vec<Event> {
+        let mut events = vec![];
+        let active: Vec<_> = self.active().collect();
+        for quest in active {
+            while let Some(stage) = self.stage(quest)
+                && self.open_tasks(quest).next().is_none()
+            {
+                events.push(self.go(quest, quest.info().stages[stage].next));
+            }
+        }
+        events
+    }
+
+    fn go(&mut self, quest: QuestId, to: To) -> Event {
+        let info = quest.info();
+        let now = self.stage(quest).unwrap_or(0);
+        let trail = self.trails.entry(quest).or_default();
+        let (next, ending) = match to {
+            To::Next if now + 1 < info.stages.len() => (Some(now + 1), 0),
+            To::Next => (None, 0),
+            To::Stage(stage) => (Some(stage), 0),
+            To::End(ending) => (None, ending),
+        };
+        trail.done.clear();
+        if let Some(stage) = next {
+            trail.stages.push(stage);
+            self.quests.insert(quest, QuestState::Active { count: 0 });
+            return Event::Advanced(quest);
+        }
+        trail.ending = ending;
+        self.quests.insert(quest, QuestState::Done);
+        // Letters are kept to be read again; everything else has served its purpose.
+        for item in quest.items() {
+            if item.info().text.is_none() {
+                self.items.remove(&item);
+            }
+        }
+        Event::Finished(quest)
+    }
+
+    /// Whether every recorded stage exists, which an edited save file cannot be trusted with.
+    pub(crate) fn is_valid(&self) -> bool {
+        self.trails.iter().all(|(quest, trail)| {
+            let info = quest.info();
+            !trail.stages.is_empty()
+                && trail.stages.iter().all(|stage| *stage < info.stages.len())
+                && trail.ending < info.endings.len()
+        })
+    }
+}

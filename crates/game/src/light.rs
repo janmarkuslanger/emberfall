@@ -138,6 +138,7 @@ fn gloom(clock: f32, area: AreaId, ground: Ground, at: Vec2) -> f32 {
         AreaId::City(_) => return open * (1.0 - city_relief(open)),
         // Rooms are lit by their own fires at any hour.
         AreaId::Interior(_) => return 0.5,
+        AreaId::Cave(_) => return 0.86,
     }
     let region = match ground {
         Ground::Gloom => 0.16,

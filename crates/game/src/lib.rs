@@ -8,6 +8,7 @@ mod combat;
 mod controls;
 mod foes;
 mod folk;
+mod happenings;
 mod hud;
 mod light;
 mod menu;
@@ -27,7 +28,7 @@ use emberfall_core::world::{AreaId, AreaMap};
 pub use combat::Strike;
 pub use controls::Control;
 pub use foes::Foe;
-pub use menu::{Menu, Page};
+pub use menu::{Menu, Moment, Page};
 pub use music::MusicPlugin;
 pub use player::Player;
 pub use storage::{Saves, Slot};
@@ -96,6 +97,7 @@ impl Plugin for EmberfallPlugin {
                 combat::plugin,
                 folk::plugin,
                 foes::plugin,
+                happenings::plugin,
                 hud::plugin,
                 light::plugin,
                 menu::plugin,

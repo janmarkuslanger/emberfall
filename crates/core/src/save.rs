@@ -6,7 +6,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::adventure::{Adventure, DAY_LENGTH};
 
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
+/// Version 4 added stages and items to the journal; what older files lack is filled in.
+const OLDEST: u32 = 3;
 
 #[derive(Serialize)]
 struct SaveFile<'a> {
@@ -38,7 +40,7 @@ impl fmt::Display for SaveError {
             Self::Json(error) => write!(f, "the save file is damaged ({error})"),
             Self::UnsupportedVersion(version) => write!(
                 f,
-                "the save file has version {version}, but this game reads version {VERSION}"
+                "the save file has version {version}, but this game reads versions {OLDEST} to {VERSION}"
             ),
             Self::Inconsistent(reason) => write!(f, "the save file is invalid: {reason}"),
         }
@@ -65,11 +67,12 @@ pub fn to_json(adventure: &Adventure) -> Result<String, SaveError> {
 pub fn from_json(text: &str) -> Result<Adventure, SaveError> {
     // The version is read on its own first: a newer body may not parse at all.
     let header: Header = serde_json::from_str(text).map_err(SaveError::Json)?;
-    if header.version != VERSION {
+    if !(OLDEST..=VERSION).contains(&header.version) {
         return Err(SaveError::UnsupportedVersion(header.version));
     }
-    let body: Body = serde_json::from_str(text).map_err(SaveError::Json)?;
+    let mut body: Body = serde_json::from_str(text).map_err(SaveError::Json)?;
     validate(&body.adventure).map_err(SaveError::Inconsistent)?;
+    body.adventure.catch_up();
     Ok(body.adventure)
 }
 
@@ -93,6 +96,9 @@ fn validate(adventure: &Adventure) -> Result<(), &'static str> {
     if !(0.0..DAY_LENGTH).contains(&adventure.clock) {
         return Err("the time of day is out of range");
     }
+    if !adventure.journal.is_valid() {
+        return Err("a quest is at a stage that does not exist");
+    }
     if !adventure.area.is_valid() {
         return Err("the hero is in a place that does not exist");
     }
@@ -115,9 +121,7 @@ mod tests {
         let hero = Hero::new("Astrid".into(), Gender::Female, Race::Elf, Class::Samurai);
         let mut adventure = Adventure::new(u64::MAX, hero);
         adventure.accept(QuestId::WolvesAtTheGate);
-        adventure
-            .journal
-            .record(Deed::Killed(crate::foe::FoeKind::Wolf));
+        adventure.record(Deed::Killed(crate::foe::FoeKind::Wolf));
         adventure.open_chest(PlaceId::KingsBarrow);
         adventure
     }
@@ -165,5 +169,33 @@ mod tests {
             let json = to_json(&adventure).unwrap();
             assert!(matches!(from_json(&json), Err(SaveError::Inconsistent(_))));
         }
+    }
+
+    #[test]
+    fn a_file_from_before_quests_had_stages_is_brought_up_to_date() {
+        use crate::quest::QuestId;
+        let wolves = QuestId::WolvesAtTheGate;
+        let mut old = adventure();
+        old.accept(wolves);
+        let mut file: serde_json::Value = serde_json::from_str(&to_json(&old).unwrap()).unwrap();
+        file["version"] = 3.into();
+        let journal = &mut file["adventure"]["journal"];
+        journal.as_object_mut().unwrap().remove("trails");
+        journal.as_object_mut().unwrap().remove("items");
+        journal["quests"]["WolvesAtTheGate"]["Active"]["count"] = 5.into();
+        let mut loaded = from_json(&file.to_string()).unwrap();
+        // The wolves are dead, so Maren is waiting.
+        assert_eq!(loaded.journal.stage(wolves), Some(1));
+        assert!(!loaded.complete(wolves, 0, None).events.is_empty());
+    }
+
+    #[test]
+    fn a_stage_that_does_not_exist_is_refused() {
+        let mut adventure = adventure();
+        adventure.accept(crate::quest::QuestId::WolvesAtTheGate);
+        let text = to_json(&adventure).unwrap();
+        let mut file: serde_json::Value = serde_json::from_str(&text).unwrap();
+        file["adventure"]["journal"]["trails"]["WolvesAtTheGate"]["stages"] = vec![9].into();
+        assert!(from_json(&file.to_string()).is_err());
     }
 }

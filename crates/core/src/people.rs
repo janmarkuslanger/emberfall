@@ -1,31 +1,27 @@
+use crate::catalogue::catalogue;
 use crate::hero::{Attribute, Gender, Race};
-use crate::places::PlaceId;
+use crate::places::{PlaceId, PlaceKind};
+use crate::quest::{Journal, QuestId};
 use crate::weapon::WeaponId;
-use crate::world::{AreaId, BuildingId, PropKind, entry, refuge, settlement_centre};
+use crate::world::{
+    AreaId, BuildingId, PropKind, chamber, entry, settlement_area, settlement_centre,
+};
+use Gender::{Female, Male};
+use PlaceId::*;
+use PropKind::{Barn, GreatHall, House, Smithy, Tavern, Temple, Warehouse};
+use Race::{Elf, Human};
+use WeaponId::*;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum PersonId {
-    Maren,
-    Ysolde,
-    Tomas,
-    Bram,
-    Eirik,
-    Liora,
-    Fenn,
-    Sigrun,
-    Torvald,
-    Greta,
-    Hedda,
-    Corvin,
-    Ilvane,
-    Aurel,
-    Odric,
-    Halvar,
-    Varro,
-    Brynja,
-    Nerys,
-    Joran,
-    Kaya,
+/// When someone can be met.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Presence {
+    Always,
+    /// Only while a quest is between two of its stages, both included.
+    During(QuestId, usize, usize),
+    /// Until a quest is done.
+    Until(QuestId),
+    /// Until a quest is done in a certain way.
+    UntilEnding(QuestId, usize),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -39,6 +35,10 @@ pub struct Person {
     pub indoors: Option<PropKind>,
     /// Tile offset from the centre of the home, or from the door when indoors.
     pub offset: (i32, i32),
+    /// Which of several buildings of that kind, counted from 0.
+    pub door: usize,
+    pub presence: Presence,
+    pub is_child: bool,
     pub greeting: &'static str,
     /// Weapons for sale. Anyone with wares also sells potions.
     pub wares: &'static [WeaponId],
@@ -76,320 +76,411 @@ pub fn small_talk(area: AreaId, pick: usize) -> &'static str {
     let lines: &[&str] = match area {
         AreaId::City(_) => &CITY,
         AreaId::Interior(_) => &INDOORS,
-        AreaId::Outdoors => &FARM,
+        AreaId::Outdoors | AreaId::Cave(_) => &FARM,
     };
     lines[pick % lines.len()]
 }
 
-impl PersonId {
-    pub const ALL: [Self; 21] = [
-        Self::Maren,
-        Self::Ysolde,
-        Self::Tomas,
-        Self::Bram,
-        Self::Eirik,
-        Self::Liora,
-        Self::Fenn,
-        Self::Sigrun,
-        Self::Torvald,
-        Self::Greta,
-        Self::Hedda,
-        Self::Corvin,
-        Self::Ilvane,
-        Self::Aurel,
-        Self::Odric,
-        Self::Halvar,
-        Self::Varro,
-        Self::Brynja,
-        Self::Nerys,
-        Self::Joran,
-        Self::Kaya,
-    ];
+/// Shorthand for people without a trade that matters.
+const fn soul(
+    name: &'static str,
+    role: &'static str,
+    gender: Gender,
+    race: Race,
+    home: PlaceId,
+    offset: (i32, i32),
+    greeting: &'static str,
+) -> Person {
+    Person {
+        name,
+        role,
+        gender,
+        race,
+        home,
+        offset,
+        greeting,
+        ..SOMEONE
+    }
+}
 
-    pub fn info(self) -> Person {
-        use Gender::*;
-        use PlaceId::*;
-        use Race::*;
-        use WeaponId::*;
-        let someone = Person {
-            name: "",
-            role: "",
-            gender: Male,
-            race: Human,
-            home: Hearthvale,
-            indoors: None,
-            offset: (0, 0),
-            greeting: "",
-            wares: &[],
-            potions: false,
-            teaches: None,
-        };
-        match self {
-            Self::Maren => Person {
-                name: "Maren",
-                role: "Village elder",
-                gender: Female,
-                race: Human,
-                home: Hearthvale,
-                offset: (-2, 3),
-                greeting: "The fires of Hearthvale burn for every traveller. Sit, and tell me what you have seen.",
-                ..someone
-            },
-            Self::Ysolde => Person {
-                name: "Ysolde",
-                role: "Healer",
-                gender: Female,
-                race: Elf,
-                home: FenHut,
-                offset: (-3, 0),
-                greeting: "Mind your wounds. Snow hides many things, but not blood.",
-                ..someone
-            },
-            Self::Tomas => Person {
-                name: "Tomas",
-                role: "Courier",
-                gender: Male,
-                race: Human,
-                home: Hearthvale,
-                offset: (8, -4),
-                greeting: "The roads were safer when I was young. Or perhaps I was only faster.",
-                ..someone
-            },
-            Self::Bram => Person {
-                name: "Bram",
-                role: "Trader",
-                gender: Male,
-                race: Human,
-                home: Aldermark,
-                offset: (-4, 2),
-                greeting: "Steel, strings and sparks. If it keeps you alive, I sell it.",
-                wares: &[
-                    IronSword, Greatsword, HuntingBow, EmberStaff, SparkStaff, GaleStaff,
-                ],
-                ..someone
-            },
-            Self::Eirik => Person {
-                name: "Eirik",
-                role: "Hunter",
-                gender: Male,
-                race: Human,
-                home: HuntersLodge,
-                offset: (3, 0),
-                greeting: "Walk softly. In these woods something is always listening.",
-                ..someone
-            },
-            Self::Liora => Person {
-                name: "Liora",
-                role: "Scholar of the old stones",
-                gender: Female,
-                race: Elf,
-                home: Pinehollow,
-                offset: (3, 3),
-                greeting: "My people raised stones here before yours raised walls. Few still care to read them.",
-                ..someone
-            },
-            Self::Fenn => Person {
-                name: "Fenn",
-                role: "Fletcher and staff carver",
-                gender: Male,
-                race: Elf,
-                home: Pinehollow,
-                offset: (-5, -3),
-                greeting: "Good wood remembers the wind. Hold this one. Feel it?",
-                wares: &[HuntingBow, FrostwoodBow, StormStaff, TempestStaff],
-                ..someone
-            },
-            Self::Sigrun => Person {
-                name: "Sigrun",
-                role: "Thane of Frosthold",
-                gender: Female,
-                race: Human,
-                home: Frosthold,
-                indoors: Some(PropKind::GreatHall),
-                offset: (0, 10),
-                greeting: "You came this far north and still have all your fingers. Good. I can use you.",
-                ..someone
-            },
-            Self::Torvald => Person {
-                name: "Torvald",
-                role: "Blacksmith",
-                gender: Male,
-                race: Human,
-                home: Frosthold,
-                indoors: Some(PropKind::Smithy),
-                offset: (-3, 4),
-                greeting: "Cold makes honest steel. Look all you like, but pay before you swing.",
-                wares: &[
-                    SteelSword,
-                    Greatsword,
-                    DragonboneGreatsword,
-                    MoonlitKatanas,
-                    InfernoStaff,
-                ],
-                ..someone
-            },
-            Self::Greta => Person {
-                name: "Greta",
-                role: "Miller",
-                gender: Female,
-                race: Human,
-                home: Millbrook,
-                offset: (3, 0),
-                greeting: "The wheel turns, the flour falls, and every night something scratches at the door.",
-                ..someone
-            },
-            Self::Hedda => Person {
-                name: "Hedda",
-                role: "Innkeeper and brewer",
-                gender: Female,
-                race: Human,
-                home: Aldermark,
-                indoors: Some(PropKind::Tavern),
-                offset: (-5, 9),
-                greeting: "Warm soup, cold ale and something stronger for the road. What will it be?",
-                potions: true,
-                ..someone
-            },
-            Self::Corvin => Person {
-                name: "Corvin",
-                role: "Master-at-arms",
-                gender: Male,
-                race: Human,
-                home: Aldermark,
-                indoors: Some(PropKind::Barracks),
-                offset: (0, 5),
-                greeting: "Your stance is a mess. I can fix that. It will hurt, and it will cost you.",
-                teaches: Some(Attribute::Strength),
-                ..someone
-            },
-            Self::Ilvane => Person {
-                name: "Ilvane",
-                role: "Archmage of the Lantern Tower",
-                gender: Female,
-                race: Elf,
-                home: Aldermark,
-                indoors: Some(PropKind::Tower),
-                offset: (1, 3),
-                greeting: "Most people are cups. I teach them to become wells.",
-                teaches: Some(Attribute::Mana),
-                ..someone
-            },
-            Self::Aurel => Person {
-                name: "Aurel",
-                role: "Keeper of silence",
-                gender: Male,
-                race: Elf,
-                home: Pinehollow,
-                offset: (0, -6),
-                greeting: "Breathe. What you spend will return to you, if you learn to be still.",
-                teaches: Some(Attribute::Spirit),
-                ..someone
-            },
-            Self::Odric => Person {
-                name: "Odric",
-                role: "Castellan of Aldermark",
-                gender: Male,
-                race: Human,
-                home: Aldermark,
-                indoors: Some(PropKind::GreatHall),
-                offset: (0, 10),
-                greeting: "These walls keep the dark out. Lately the dark has started to knock.",
-                ..someone
-            },
-            Self::Halvar => Person {
-                name: "Halvar",
-                role: "Hermit",
-                gender: Male,
-                race: Human,
-                home: CrowsRest,
-                offset: (3, 0),
-                greeting: "Forty winters with nobody but the crows. They told me you were coming.",
-                ..someone
-            },
-            Self::Varro => Person {
-                name: "Varro",
-                role: "Exile",
-                gender: Male,
-                race: Human,
-                home: AshenWatch,
-                offset: (3, 0),
-                greeting: "Ash in the bread, ash in the water. You grow used to it. You do not grow fond of it.",
-                ..someone
-            },
-            Self::Brynja => Person {
-                name: "Brynja",
-                role: "Shield-maiden",
-                gender: Female,
-                race: Human,
-                home: Frosthold,
-                indoors: Some(PropKind::Barracks),
-                offset: (0, 5),
-                greeting: "Stand in the snow until you stop shivering. Then we begin.",
-                teaches: Some(Attribute::Health),
-                ..someone
-            },
-            Self::Nerys => Person {
-                name: "Nerys",
-                role: "Harbour merchant",
-                gender: Female,
-                race: Human,
-                home: Saltmere,
-                offset: (-4, 1),
-                greeting: "Everything here came by ship, and some of it was even paid for.",
-                wares: &[
-                    SteelSword,
-                    MoonlitKatanas,
-                    FrostwoodBow,
-                    TempestStaff,
-                    InfernoStaff,
-                ],
-                ..someone
-            },
-            Self::Joran => Person {
-                name: "Joran",
-                role: "Captain without a ship",
-                gender: Male,
-                race: Human,
-                home: Saltmere,
-                indoors: Some(PropKind::Tavern),
-                offset: (2, 5),
-                greeting: "I had a crew of twelve. I still hear them singing when the fog is thick.",
-                ..someone
-            },
-            Self::Kaya => Person {
-                name: "Kaya",
-                role: "Courier of the Long Coast",
-                gender: Female,
-                race: Elf,
-                home: Saltmere,
-                offset: (6, 0),
-                greeting: "You walk like someone carrying a house. Let me show you how to run.",
-                teaches: Some(Attribute::Speed),
-                ..someone
-            },
+impl Person {
+    const fn inside(self, building: PropKind, door: usize) -> Self {
+        Self {
+            indoors: Some(building),
+            door,
+            ..self
         }
     }
 
+    const fn young(self) -> Self {
+        Self {
+            is_child: true,
+            ..self
+        }
+    }
+
+    const fn present(self, presence: Presence) -> Self {
+        Self { presence, ..self }
+    }
+}
+
+/// Someone ordinary: in the open, always there, with nothing to sell.
+const SOMEONE: Person = Person {
+    name: "",
+    role: "",
+    gender: Male,
+    race: Human,
+    home: Hearthvale,
+    indoors: None,
+    offset: (0, 0),
+    door: 0,
+    presence: Presence::Always,
+    is_child: false,
+    greeting: "",
+    wares: &[],
+    potions: false,
+    teaches: None,
+};
+
+catalogue! {
+    PersonId: Person {
+        Maren => Person {
+            name: "Maren",
+            role: "Village elder",
+            gender: Female,
+            race: Human,
+            home: Hearthvale,
+            offset: (-2, 3),
+            greeting: "The fires of Hearthvale burn for every traveller. Sit, and tell me what you have seen.",
+            ..SOMEONE
+        },
+    Ysolde => Person {
+            name: "Ysolde",
+            role: "Healer",
+            gender: Female,
+            race: Elf,
+            home: FenHut,
+            offset: (-3, 0),
+            greeting: "Mind your wounds. Snow hides many things, but not blood.",
+            ..SOMEONE
+        },
+    Tomas => Person {
+            name: "Tomas",
+            role: "Courier",
+            gender: Male,
+            race: Human,
+            home: Hearthvale,
+            offset: (8, -4),
+            greeting: "The roads were safer when I was young. Or perhaps I was only faster.",
+            ..SOMEONE
+        },
+    Bram => Person {
+            name: "Bram",
+            role: "Trader",
+            gender: Male,
+            race: Human,
+            home: Aldermark,
+            offset: (-4, 2),
+            greeting: "Steel, strings and sparks. If it keeps you alive, I sell it.",
+            wares: &[
+                IronSword, Greatsword, HuntingBow, EmberStaff, SparkStaff, GaleStaff,
+            ],
+            ..SOMEONE
+        },
+    Eirik => Person {
+            name: "Eirik",
+            role: "Hunter",
+            gender: Male,
+            race: Human,
+            home: HuntersLodge,
+            offset: (3, 0),
+            greeting: "Walk softly. In these woods something is always listening.",
+            ..SOMEONE
+        },
+    Liora => Person {
+            name: "Liora",
+            role: "Scholar of the old stones",
+            gender: Female,
+            race: Elf,
+            home: Pinehollow,
+            offset: (3, 3),
+            greeting: "My people raised stones here before yours raised walls. Few still care to read them.",
+            ..SOMEONE
+        },
+    Fenn => Person {
+            name: "Fenn",
+            role: "Fletcher and staff carver",
+            gender: Male,
+            race: Elf,
+            home: Pinehollow,
+            offset: (-5, -3),
+            greeting: "Good wood remembers the wind. Hold this one. Feel it?",
+            wares: &[HuntingBow, FrostwoodBow, StormStaff, TempestStaff],
+            ..SOMEONE
+        },
+    Sigrun => Person {
+            name: "Sigrun",
+            role: "Thane of Frosthold",
+            gender: Female,
+            race: Human,
+            home: Frosthold,
+            indoors: Some(GreatHall),
+            offset: (0, 10),
+            greeting: "You came this far north and still have all your fingers. Good. I can use you.",
+            ..SOMEONE
+        },
+    Torvald => Person {
+            name: "Torvald",
+            role: "Blacksmith",
+            gender: Male,
+            race: Human,
+            home: Frosthold,
+            indoors: Some(Smithy),
+            offset: (-3, 4),
+            greeting: "Cold makes honest steel. Look all you like, but pay before you swing.",
+            wares: &[
+                SteelSword,
+                Greatsword,
+                DragonboneGreatsword,
+                MoonlitKatanas,
+                InfernoStaff,
+            ],
+            ..SOMEONE
+        },
+    Greta => Person {
+            name: "Greta",
+            role: "Miller",
+            gender: Female,
+            race: Human,
+            home: Millbrook,
+            offset: (3, 0),
+            greeting: "The wheel turns, the flour falls, and every night something scratches at the door.",
+            ..SOMEONE
+        },
+    Hedda => Person {
+            name: "Hedda",
+            role: "Innkeeper and brewer",
+            gender: Female,
+            race: Human,
+            home: Aldermark,
+            indoors: Some(Tavern),
+            offset: (-5, 9),
+            greeting: "Warm soup, cold ale and something stronger for the road. What will it be?",
+            potions: true,
+            ..SOMEONE
+        },
+    Corvin => Person {
+            name: "Corvin",
+            role: "Master-at-arms",
+            gender: Male,
+            race: Human,
+            home: Aldermark,
+            indoors: Some(PropKind::Barracks),
+            offset: (0, 5),
+            greeting: "Your stance is a mess. I can fix that. It will hurt, and it will cost you.",
+            teaches: Some(Attribute::Strength),
+            ..SOMEONE
+        },
+    Ilvane => Person {
+            name: "Ilvane",
+            role: "Archmage of the Lantern Tower",
+            gender: Female,
+            race: Elf,
+            home: Aldermark,
+            indoors: Some(PropKind::Tower),
+            offset: (1, 3),
+            greeting: "Most people are cups. I teach them to become wells.",
+            teaches: Some(Attribute::Mana),
+            ..SOMEONE
+        },
+    Aurel => Person {
+            name: "Aurel",
+            role: "Keeper of silence",
+            gender: Male,
+            race: Elf,
+            home: Pinehollow,
+            offset: (0, -6),
+            greeting: "Breathe. What you spend will return to you, if you learn to be still.",
+            teaches: Some(Attribute::Spirit),
+            ..SOMEONE
+        },
+    Odric => Person {
+            name: "Odric",
+            role: "Castellan of Aldermark",
+            gender: Male,
+            race: Human,
+            home: Aldermark,
+            indoors: Some(GreatHall),
+            offset: (0, 10),
+            greeting: "These walls keep the dark out. Lately the dark has started to knock.",
+            ..SOMEONE
+        },
+    Halvar => Person {
+            name: "Halvar",
+            role: "Hermit",
+            gender: Male,
+            race: Human,
+            home: CrowsRest,
+            offset: (3, 0),
+            greeting: "Forty winters with nobody but the crows. They told me you were coming.",
+            ..SOMEONE
+        },
+    Varro => Person {
+            name: "Varro",
+            role: "Exile",
+            gender: Male,
+            race: Human,
+            home: AshenWatch,
+            offset: (3, 0),
+            greeting: "Ash in the bread, ash in the water. You grow used to it. You do not grow fond of it.",
+            ..SOMEONE
+        },
+    Brynja => Person {
+            name: "Brynja",
+            role: "Shield-maiden",
+            gender: Female,
+            race: Human,
+            home: Frosthold,
+            indoors: Some(PropKind::Barracks),
+            offset: (0, 5),
+            greeting: "Stand in the snow until you stop shivering. Then we begin.",
+            teaches: Some(Attribute::Health),
+            ..SOMEONE
+        },
+    Nerys => Person {
+            name: "Nerys",
+            role: "Harbour merchant",
+            gender: Female,
+            race: Human,
+            home: Saltmere,
+            offset: (-4, 1),
+            greeting: "Everything here came by ship, and some of it was even paid for.",
+            wares: &[
+                SteelSword,
+                MoonlitKatanas,
+                FrostwoodBow,
+                TempestStaff,
+                InfernoStaff,
+            ],
+            ..SOMEONE
+        },
+    Joran => Person {
+            name: "Joran",
+            role: "Captain without a ship",
+            gender: Male,
+            race: Human,
+            home: Saltmere,
+            indoors: Some(Tavern),
+            offset: (2, 5),
+            greeting: "I had a crew of twelve. I still hear them singing when the fog is thick.",
+            ..SOMEONE
+        },
+    Kaya => Person {
+            name: "Kaya",
+            role: "Courier of the Long Coast",
+            gender: Female,
+            race: Elf,
+            home: Saltmere,
+            offset: (6, 0),
+            greeting: "You walk like someone carrying a house. Let me show you how to run.",
+            teaches: Some(Attribute::Speed),
+            ..SOMEONE
+        },
+        // Aldermark
+        Runa => soul("Runa", "Sergeant of the gate", Female, Human, Aldermark, (-2, -20), "Keep your weapon in its sheath and your eyes open. In that order."),
+        Elsbeth => soul("Elsbeth", "Flower seller", Female, Human, Aldermark, (3, -16), "White for the dead, red for the living. Most people buy white."),
+        Pip => soul("Pip", "Street child", Male, Human, Aldermark, (-3, -13), "I did not take it. What is it, anyway?").young(),
+        Matthis => soul("Matthis", "Baker", Male, Human, Aldermark, (4, -13), "Fresh bread! Well. Bread."),
+        Dagny => soul("Dagny", "Leatherworker", Female, Human, Aldermark, (7, -1), "Good leather remembers every cut.").present(Presence::Until(QuestId::BloodOnTheCobbles)),
+        Leofric => soul("Leofric", "Physician", Male, Human, Aldermark, (-4, 8), "You look pale. Everybody does, in this light.").inside(GreatHall, 0).present(Presence::Until(QuestId::TheQuietPoison)),
+        Adela => soul("Adela", "Niece of the castellan", Female, Human, Aldermark, (4, 8), "If you are looking for my uncle, follow the sighing.").inside(GreatHall, 0),
+        Osric => soul("Osric", "Moneylender", Male, Human, Aldermark, (-7, -1), "Money is only trust that one can count.").present(Presence::UntilEnding(QuestId::TheQuietPoison, 0)),
+        Lioba => soul("Lioba", "High priestess", Female, Elf, Aldermark, (0, 6), "The lantern burns for everybody. Wipe your feet.").inside(Temple, 0),
+        Emmerich => soul("Emmerich", "Acolyte", Male, Human, Aldermark, (5, 0), "I was. I was just about to sweep.").inside(Temple, 0),
+        Hollis => soul("Hollis", "Beggar", Male, Human, Aldermark, (-9, 6), "A coin for an old man? I shall give you an opinion in return."),
+        Dagmar => soul("Dagmar", "Smith", Female, Human, Aldermark, (-2, 2), "Speak up. Thirty years of hammering.").inside(Smithy, 0),
+        // Saltmere
+        Marisol => soul("Marisol", "Harbourmaster", Female, Human, Saltmere, (1, -20), "Every ship, every wind, every lie. It is all in my book."),
+        Rurik => soul("Rurik", "Captain of the Gull", Male, Human, Saltmere, (-2, 3), "Leave me alone with my glass.").inside(Tavern, 0).present(Presence::UntilEnding(QuestId::TheGullsLastVoyage, 0)),
+        Nils => soul("Nils", "Dock boy", Male, Human, Saltmere, (21, -9), "I am carrying something. I am always carrying something.").young(),
+        Isolde => soul("Isolde", "Singer", Female, Elf, Saltmere, (6, 9), "The next song is a sad one. They all are.").inside(Tavern, 0),
+        Odo => soul("Odo", "Fishmonger", Male, Human, Saltmere, (-3, -4), "Fresh this morning! Some morning."),
+        Tamsin => soul("Tamsin", "Merchant without a sign", Female, Human, Saltmere, (-3, 4), "We are closed. Unless you have been recommended.").inside(Warehouse, 1),
+        Anselm => soul("Anselm", "Temple brother", Male, Human, Saltmere, (0, 6), "The collection box is on your left.").inside(Temple, 0),
+        Brannoc => soul("Brannoc", "Ferryman", Male, Human, FerrymansHut, (2, -1), "One coin. No matter which direction."),
+        // Frosthold
+        Asta => soul("Asta", "Yrsa's mother", Female, Human, Frosthold, (1, -20), "May your fire never go out."),
+        Einar => soul("Einar", "Gate guard", Male, Human, Frosthold, (-2, -22), "Nobody goes out after dark. Nobody should."),
+        Gunnar => soul("Gunnar", "Quartermaster", Male, Human, Frosthold, (-4, 3), "Everything is on a list. Even you.").inside(Warehouse, 0).present(Presence::Until(QuestId::TheTraitorOfFrosthold)),
+        Halla => soul("Halla", "Weaver", Female, Human, Frosthold, (6, -5), "Mind the yarn. And the other yarn."),
+        Solveig => soul("Solveig", "Mother of the temple", Female, Human, Frosthold, (0, 6), "Quietly, please. Some of them are light sleepers.").inside(Temple, 0),
+        Kettil => soul("Kettil", "Trapper", Male, Human, TrappersCabin, (-1, 4), "The snow writes everything down. You only have to read it.").inside(House, 0),
+        // The country
+        Gerda => soul("Gerda", "Old woman", Female, Human, Millbrook, (4, -4), "If you are going to stare, you may as well carry something."),
+        Tilda => soul("Tilda", "Girl with a loose tongue", Female, Human, Millbrook, (-5, -4), "I know something that you do not know!").young(),
+        Wystan => soul("Wystan", "Owner of the lower mill", Male, Human, Millbrook, (-3, 0), "Flour, flour, nothing but flour."),
+        Jonas => soul("Jonas", "Farmer's boy", Male, Human, Hearthvale, (-3, -3), "When I grow up, I shall have a sword as well.").young(),
+        Berta => soul("Berta", "Farmer", Female, Human, OakhillFarm, (-1, 1), "Wipe your feet, even if we are outside."),
+        Alric => soul("Alric", "Shepherd", Male, Human, GoldenfieldFarm, (0, 0), "Seven, eight. Now I have lost count."),
+        Hanno => soul("Hanno", "Farmer", Male, Human, SaltmeadowFarm, (0, 0), "The salt is in everything here. Even in the jokes."),
+        Pell => soul("Pell", "Farmer", Female, Human, SouthmeadFarm, (0, 0), "The soil is good. The rest is difficult."),
+        Ingmar => soul("Ingmar", "Farmer", Male, Human, HighcroftFarm, (0, 0), "If you are thirsty, drink from the brook."),
+        Sorrel => soul("Sorrel", "Herbalist", Female, Elf, Pinehollow, (5, -2), "Do not step on that! Or that. Just hover, if you can."),
+        Aldous => soul("Aldous", "Hermit of the Gloomwood", Male, Human, HermitsCabin, (1, -1), "I have been expecting you. I expect everybody, it saves time."),
+        // People who can only be met in the course of a quest
+        Wenna => soul("Wenna", "Runaway clerk", Female, Human, OakhillFarm, (2, 3), "Not so loud.").inside(Barn, 0).present(Presence::During(QuestId::TheMoneylendersLedger, 1, 1)),
+        Corin => soul("Corin", "Apprentice of the Lantern Tower", Male, Elf, WeepingCave, (5, 2), "Shh.").present(Presence::During(QuestId::TheSleeplessTower, 1, 1)),
+        Lis => soul("Lis", "Emmerich's sister", Female, Human, TidewaterGrotto, (5, -2), "I can breathe.").present(Presence::During(QuestId::TheFalseRelic, 3, 3)),
+        Tamlin => soul("Tamlin", "The drowned man", Male, Human, TidewaterGrotto, (3, 2), "Not with the light, please.").present(Presence::During(QuestId::TheSingerAndTheSea, 3, 3)),
+        Yrsa => soul("Yrsa", "Girl in the snow", Female, Human, FrostfangDen, (-2, 2), "Shh.").young().present(Presence::During(QuestId::TheChildInTheSnow, 2, 2)),
+        LittleEirik => soul("Eirik Gunnarson", "Gunnar's son", Male, Human, RavenKeep, (0, 3), "I am not crying.").young().present(Presence::During(QuestId::TheTraitorOfFrosthold, 3, 3)),
+        Skarde => soul("Skarde", "Moss gatherer", Male, Human, FrostveinCavern, (3, 2), "Hm. Hm hm.").present(Presence::During(QuestId::TheWeaversDebt, 0, 0)),
+        Hob => soul("Hob", "Man for odd jobs", Male, Human, BurntFarm, (-2, 0), "I was never here.").present(Presence::During(QuestId::TheWitchOfMillbrook, 2, 2)),
+        Torben => soul("Torben", "Scarecrow", Male, Human, OakhillFarm, (7, -5), "...").present(Presence::During(QuestId::TheScarecrowsEyes, 1, 2)),
+        Gardener => soul("The Gardener", "Voice of the root", Female, Elf, BlackrootBurrow, (5, 0), "Deeper.").present(Presence::During(QuestId::TheRootThatSpeaks, 2, 2)),
+        Sable => soul("Sable", "Former master of the mint", Male, Human, EmberPit, (0, -3), "Do not touch that. It is hot, and it is illegal.").present(Presence::During(QuestId::FalseCoins, 3, 3)),
+        Ottilie => soul("Ottilie", "Captive of good family", Female, Human, RavenKeep, (4, 0), "Finally!").present(Presence::During(QuestId::ThePrisonerOfRavenKeep, 1, 2)),
+    }
+}
+
+impl PersonId {
     /// The building they stay in, if any.
     pub fn building(self) -> Option<BuildingId> {
         let person = self.info();
-        BuildingId::find(person.home, person.indoors?)
+        BuildingId::nth(person.home, person.indoors?, person.door)
     }
 
     pub fn area(self) -> AreaId {
         match self.building() {
             Some(building) => AreaId::Interior(building),
-            None => refuge(self.info().home).0,
+            None => settlement_area(self.info().home),
         }
     }
 
     /// Where they stand in their area.
     pub fn tile(self) -> (i32, i32) {
         let person = self.info();
+        let (dx, dy) = person.offset;
+        if person.home.info().kind == PlaceKind::Cave {
+            let (x, y) = chamber(person.home, dx as usize);
+            return (x + dy, y);
+        }
         let (x, y) = match self.building() {
             Some(building) => entry(building),
             None => settlement_centre(person.home),
         };
-        (x + person.offset.0, y + person.offset.1)
+        (x + dx, y + dy)
+    }
+
+    /// Whether they can be met right now.
+    pub fn is_present(self, journal: &Journal) -> bool {
+        match self.info().presence {
+            Presence::Always => true,
+            Presence::During(quest, from, to) => journal
+                .stage(quest)
+                .is_some_and(|stage| (from..=to).contains(&stage)),
+            Presence::Until(quest) => !journal.is_done(quest),
+            Presence::UntilEnding(quest, ending) => journal.ending_of(quest) != Some(ending),
+        }
     }
 }
