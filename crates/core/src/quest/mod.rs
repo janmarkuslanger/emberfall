@@ -306,7 +306,7 @@ pub struct Quest {
     pub scene: &'static [(Clue, Spot)],
 }
 
-use tales::{aldermark, country, frosthold, saltmere, wilds, wyrm};
+use tales::{aldermark, cities, country, frosthold, saltmere, wilds, wyrm};
 
 catalogue! {
     QuestId: Quest {
@@ -381,6 +381,16 @@ catalogue! {
         // Greywater.
         // Qaresh.
         // Ironmoor.
+        BearSoup => cities::ironmoor::BEAR_SOUP,
+        TheDarkHeKnows => cities::ironmoor::THE_DARK_HE_KNOWS,
+        WhatTheSeaSays => cities::ironmoor::WHAT_THE_SEA_SAYS,
+        TheNeatDead => cities::ironmoor::THE_NEAT_DEAD,
+        BellsInTheSlag => cities::ironmoor::BELLS_IN_THE_SLAG,
+        TheStrikeChest => cities::ironmoor::THE_STRIKE_CHEST,
+        TheUnsignedSword => cities::ironmoor::THE_UNSIGNED_SWORD,
+        TwoYearsOfKnocking => cities::ironmoor::TWO_YEARS_OF_KNOCKING,
+        WagesForTheDead => cities::ironmoor::WAGES_FOR_THE_DEAD,
+        TheWhiteGrass => cities::ironmoor::THE_WHITE_GRASS,
         // Highspire.
         // End of the cities.
     }

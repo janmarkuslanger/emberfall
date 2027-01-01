@@ -503,6 +503,32 @@ catalogue! {
         // Greywater.
         // Qaresh.
         // Ironmoor.
+        Ortrun => ironmoor::ORTRUN,
+        OldWick => ironmoor::OLD_WICK,
+        Volkhard => ironmoor::VOLKHARD,
+        Irmela => ironmoor::IRMELA,
+        Pankraz => ironmoor::PANKRAZ,
+        Walburga => ironmoor::WALBURGA,
+        Ekkehart => ironmoor::EKKEHART,
+        Humbert => ironmoor::HUMBERT,
+        Kunhild => ironmoor::KUNHILD,
+        Ruland => ironmoor::RULAND,
+        Gesa => ironmoor::GESA,
+        Dankmar => ironmoor::DANKMAR,
+        Ewert => ironmoor::EWERT,
+        Radomir => ironmoor::RADOMIR,
+        Wendelin => ironmoor::WENDELIN,
+        Jockel => ironmoor::JOCKEL,
+        Falko => ironmoor::FALKO,
+        Mechthild => ironmoor::MECHTHILD,
+        Rask => ironmoor::RASK,
+        Egidius => ironmoor::EGIDIUS,
+        Veit => ironmoor::VEIT,
+        Togan => ironmoor::TOGAN,
+        Oyun => ironmoor::OYUN,
+        Naran => ironmoor::NARAN,
+        Swantje => ironmoor::SWANTJE,
+        MotherQuill => ironmoor::MOTHER_QUILL,
         // Highspire.
         // End of the cities.
     }
