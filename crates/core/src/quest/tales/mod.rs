@@ -12,8 +12,8 @@ pub mod wyrm;
 /// Everything a tale needs, and shorthand that keeps the tables readable.
 mod prelude {
     pub use super::super::{
-        Clue, Ending, Genre, Quest, QuestId, Reply, Say::*, Search, Spot, Spot::*, Stage, Task,
-        Task::*, To,
+        Clue, Companion, Encounter, Ending, Genre, Meeting, Meeting::*, Outcome::*, Quest, QuestId,
+        Reply, Say::*, Search, Spot, Spot::*, Stage, Task, Task::*, To,
     };
     pub use crate::foe::FoeKind::*;
     pub use crate::items::ItemId::*;
@@ -40,6 +40,8 @@ mod prelude {
         stages: &[],
         endings: &[],
         scene: &[],
+        company: &[],
+        road: &[],
     };
 
     pub const fn stage(log: &'static str, tasks: &'static [Task]) -> Stage {
@@ -65,6 +67,39 @@ mod prelude {
 
     pub const fn reply(say: &'static str, answer: &'static str, to: To) -> Reply {
         Reply { say, answer, to }
+    }
+
+    /// Somebody who travels with the hero and helps in fights.
+    pub const fn ally(
+        person: PersonId,
+        from: usize,
+        to: usize,
+        lines: &'static [&'static str],
+    ) -> Companion {
+        Companion {
+            person,
+            from,
+            to,
+            fights: true,
+            lines,
+        }
+    }
+
+    /// Somebody who only comes along.
+    pub const fn fellow(
+        person: PersonId,
+        from: usize,
+        to: usize,
+        lines: &'static [&'static str],
+    ) -> Companion {
+        Companion {
+            fights: false,
+            ..ally(person, from, to, lines)
+        }
+    }
+
+    pub const fn meet(stage: usize, meeting: Meeting) -> Encounter {
+        Encounter { stage, meeting }
     }
 
     /// Something to examine.

@@ -7,7 +7,7 @@ use bevy::sprite::Anchor;
 use emberfall_core::foe::{FoeKind, Tactic};
 use emberfall_core::people::PersonId;
 use emberfall_core::places::{PlaceId, PlaceKind};
-use emberfall_core::quest::QuestId;
+use emberfall_core::quest::{Outcome, QuestId};
 use emberfall_core::weapon::Element;
 use emberfall_core::world::peril;
 use emberfall_core::world::{TILE, garrison, settlement_area, tile_at, tile_centre};
@@ -32,6 +32,10 @@ pub struct Foe {
     pub kind: FoeKind,
     /// Who it was before it turned on the hero.
     pub person: Option<PersonId>,
+    /// How the fight against it ends.
+    pub outcome: Outcome,
+    /// Seconds until somebody who runs is out of reach.
+    pub running: Option<f32>,
     pub health: f32,
     /// How much stronger it is than others of its kind.
     pub peril: f32,
@@ -39,11 +43,13 @@ pub struct Foe {
     pub burning: f32,
     pub push: Vec2,
     pub flinch: f32,
+    /// Whether it was sent after the hero and does not lose track of them.
+    pub hunting: bool,
     /// Whether it is after the hero.
     pub alert: bool,
     home: Vec2,
     cooldown: f32,
-    windup: Option<f32>,
+    pub windup: Option<f32>,
     /// Aimless walking while nothing is going on.
     stroll: Vec2,
     stroll_left: f32,
@@ -56,11 +62,14 @@ impl Foe {
         Self {
             kind,
             person: None,
+            outcome: Outcome::Death,
+            running: None,
             health: kind.stats().health * peril,
             peril,
             burning: 0.0,
             push: Vec2::ZERO,
             flinch: 0.0,
+            hunting: false,
             alert: false,
             home,
             cooldown: 0.5,
@@ -124,14 +133,14 @@ pub fn spawn_foe(
     kind: FoeKind,
     at: Vec2,
     origin: Origin,
-    person: Option<PersonId>,
-) {
+    person: Option<(PersonId, Outcome)>,
+) -> Entity {
     // Somebody who has watched the hero fight is a match for them, whatever the land is like.
     let peril = match person {
         Some(_) => 1.0 + 0.08 * (session.hero.level - 1) as f32,
         None => peril(session.seed, session.area, at.into()),
     };
-    let poses = person.map_or(&art.foes[&kind], |person| &art.people[&person]);
+    let poses = person.map_or(&art.foes[&kind], |(person, _)| &art.people[&person]);
     let stats = kind.stats();
     // Chieftains and kings are drawn like their followers, only larger.
     let scale = match kind {
@@ -145,7 +154,8 @@ pub fn spawn_foe(
         .spawn((
             DespawnOnExit(Scene::World),
             Foe {
-                person,
+                person: person.map(|(person, _)| person),
+                outcome: person.map_or(Outcome::Death, |(_, outcome)| outcome),
                 ..Foe::new(kind, at, peril)
             },
             origin,
@@ -180,7 +190,8 @@ pub fn spawn_foe(
                     bar.insert(HealthBar);
                 }
             }
-        });
+        })
+        .id()
 }
 
 fn man_garrisons(
@@ -298,7 +309,7 @@ fn fight(
         foe.cooldown -= dt;
         foe.flinch -= dt;
 
-        if distance < stats.sight {
+        if distance < stats.sight || foe.hunting {
             foe.alert = true;
         } else if foe.alert && distance > stats.sight * 2.2 {
             // Lost track of the hero: back to the post, and recover.
@@ -308,7 +319,13 @@ fn fight(
         }
 
         let mut velocity = Vec2::ZERO;
-        if let Some(left) = foe.windup {
+        if let Some(left) = &mut foe.running {
+            *left -= dt;
+            if *left <= 0.0 {
+                commands.entity(entity).despawn();
+            }
+            velocity = -direction * stats.speed * 1.8;
+        } else if let Some(left) = foe.windup {
             foe.windup = Some(left - dt);
             if left - dt <= 0.0 {
                 foe.windup = None;
@@ -365,7 +382,7 @@ fn fight(
         transform.translation.y = y;
 
         actor.velocity = velocity;
-        actor.gaze = foe.alert.then_some(direction);
+        actor.gaze = (foe.alert && foe.running.is_none()).then_some(direction);
         sprite.color = if foe.flinch > 0.0 {
             Color::srgb(1.0, 0.4, 0.35)
         } else if foe.windup.is_some() {

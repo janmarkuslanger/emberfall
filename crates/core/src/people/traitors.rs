@@ -2,7 +2,7 @@
 
 use super::prelude::*;
 use crate::places::PlaceId;
-use Presence::{Away, Before, During};
+use Presence::{At, Away, Before, During};
 use QuestId::*;
 
 const fn elsewhere(
@@ -31,12 +31,12 @@ pub const VOSS: Person = soul(
     (12, -24),
     "Have you eaten? One always has to ask that first.",
 )
-.present(Away(SixBadges, 1, 6));
+.present(Away(SixBadges, &[1, 2, 3, 4, 5, 6, 9, 10, 11]));
 pub const VOSS_AT_FIELD: Person = elsewhere(VOSS, OldBattlefield, (-3, 4), "Careful, it is hot.")
     .present(During(SixBadges, 1, 1));
 pub const VOSS_IN_CAVE: Person =
     elsewhere(VOSS, WeepingCave, (1, -3), "I have saved some for you.")
-        .present(During(SixBadges, 4, 5));
+        .present(At(SixBadges, &[4, 5, 10, 11]));
 pub const HESSE: Person = soul(
     "Hesse",
     "Widow",
@@ -57,7 +57,7 @@ pub const ISGRIM: Person = soul(
     (9, -26),
     "Look me in the face, please. Thank you. I like to remember people.",
 )
-.present(Away(TheManWithTheWhiteDog, 4, 8));
+.present(Before(TheManWithTheWhiteDog, 4));
 pub const ISGRIM_IN_CAVE: Person = elsewhere(
     ISGRIM,
     FrostveinCavern,
@@ -65,6 +65,13 @@ pub const ISGRIM_IN_CAVE: Person = elsewhere(
     "What a good nose you have.",
 )
 .present(During(TheManWithTheWhiteDog, 4, 8));
+pub const ISGRIM_AT_CROWS_REST: Person = elsewhere(
+    ISGRIM,
+    CrowsRest,
+    (-1, -5),
+    "Stand still. She is standing still, too.",
+)
+.present(During(TheManWithTheWhiteDog, 10, 11));
 pub const ASHILD: Person = soul(
     "Ashild",
     "Baker",
@@ -83,7 +90,15 @@ pub const RUNOLF: Person = soul(
     (3, -1),
     "You walk loudly for somebody who wants to kill me.",
 )
-.present(During(TheManWithTheWhiteDog, 2, 6));
+.present(During(TheManWithTheWhiteDog, 2, 5));
+
+pub const RUNOLF_AT_CROWS_REST: Person = elsewhere(
+    RUNOLF,
+    CrowsRest,
+    (4, -3),
+    "She sells good bread. I have never seen it by daylight.",
+)
+.present(At(TheManWithTheWhiteDog, &[6]));
 
 // The seal and the candle
 pub const ERHARD: Person = soul(
@@ -96,13 +111,10 @@ pub const ERHARD: Person = soul(
     "Good morning. And how are you? No, really, I would like to know.",
 )
 .old()
-.present(Away(TheSealAndTheCandle, 5, 7));
+.present(Away(TheSealAndTheCandle, &[5, 6, 7, 8]));
 pub const ERHARD_AT_OAK: Person =
-    elsewhere(ERHARD, HangmansOak, (3, 4), "Sit, sit. It is getting cold.").present(During(
-        TheSealAndTheCandle,
-        5,
-        6,
-    ));
+    elsewhere(ERHARD, HangmansOak, (3, 4), "Sit, sit. It is getting cold.")
+        .present(At(TheSealAndTheCandle, &[5, 6, 8]));
 pub const MATHILDA: Person = soul(
     "Mathilda",
     "Clerk of the council",
@@ -120,7 +132,7 @@ pub const MATHILDA_IN_CELL: Person = elsewhere(
     "It is quite dry in here. One must be fair.",
 )
 .inside(Barracks, 0)
-.present(During(TheSealAndTheCandle, 3, 7));
+.present(During(TheSealAndTheCandle, 3, 8));
 pub const NICKEL: Person = soul(
     "Nickel",
     "Messenger",
@@ -142,14 +154,14 @@ pub const ILMARIN: Person = soul(
     "Shoulders down. Good. And now breathe.",
 )
 .old()
-.present(Away(TheLastPupil, 5, 8));
+.present(Away(TheLastPupil, &[5, 6, 7, 8, 9]));
 pub const ILMARIN_AT_SANCTUM: Person = elsewhere(
     ILMARIN,
     FallenSanctum,
     (0, 7),
     "You have come. I did not sleep.",
 )
-.present(During(TheLastPupil, 5, 7));
+.present(At(TheLastPupil, &[5, 6, 7, 9]));
 pub const SIRAEL: Person = soul(
     "Sirael",
     "Weaver",
@@ -159,7 +171,7 @@ pub const SIRAEL: Person = soul(
     (-4, -4),
     "The firewood? A friend brings it. Every autumn.",
 )
-.present(Away(TheLastPupil, 7, 7));
+.present(Away(TheLastPupil, &[7]));
 pub const SIRAEL_AT_SANCTUM: Person =
     elsewhere(SIRAEL, FallenSanctum, (5, 2), "So this is where he lies.").present(During(
         TheLastPupil,
@@ -177,7 +189,7 @@ pub const CLEMENCE: Person = soul(
     (7, -6),
     "Come closer. You are a little pale. Are you sleeping well?",
 )
-.present(Away(TheHandsOfSisterClemence, 4, 7));
+.present(Away(TheHandsOfSisterClemence, &[4, 5, 6, 7]));
 pub const CLEMENCE_AT_ABBEY: Person =
     elsewhere(CLEMENCE, SunkenAbbey, (0, 7), "I have prayed for you, too.").present(During(
         TheHandsOfSisterClemence,
@@ -223,14 +235,14 @@ pub const CARROW: Person = soul(
     (12, -26),
     "Always room for one more, love!",
 )
-.present(Away(ABerthOnTheMarigold, 6, 7));
+.present(Before(ABerthOnTheMarigold, 6));
 pub const CARROW_AT_STONES: Person = elsewhere(
     CARROW,
     LeaningStones,
     (-2, 1),
     "Is it not a lovely evening?",
 )
-.present(During(ABerthOnTheMarigold, 6, 7));
+.present(At(ABerthOnTheMarigold, &[6, 7, 9, 10]));
 pub const JENNET: Person = soul(
     "Jennet",
     "Widow",
@@ -240,7 +252,7 @@ pub const JENNET: Person = soul(
     (0, 10),
     "I mend things. Nets, shirts. Not people.",
 )
-.present(Away(ABerthOnTheMarigold, 1, 7));
+.present(Away(ABerthOnTheMarigold, &[1, 2, 3, 4, 5, 6, 7, 9, 10]));
 pub const PIRAN: Person = soul(
     "Piran",
     "Smith without a forge",
@@ -250,7 +262,7 @@ pub const PIRAN: Person = soul(
     (-4, -4),
     "Do you need a candle holder? Nobody ever says yes.",
 )
-.present(Away(ABerthOnTheMarigold, 1, 8));
+.present(Away(ABerthOnTheMarigold, &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]));
 pub const PIRAN_IN_CHAINS: Person = elsewhere(
     PIRAN,
     SmugglersHole,
@@ -295,7 +307,7 @@ pub const YASMIN_AT_TEMPLE: Person = elsewhere(
     (-3, 5),
     "You did come back. People usually do, for me.",
 )
-.present(During(AKeyForYasmin, 4, 6));
+.present(At(AKeyForYasmin, &[4, 5, 6, 9]));
 
 // Three keys
 pub const QUIRIN: Person = soul(
@@ -366,7 +378,7 @@ pub const POLDI: Person = soul(
     "Wipe your boots, please. She likes it tidy.",
 )
 .old()
-.present(Away(SupperAtTheLastLantern, 4, 9));
+.present(Away(SupperAtTheLastLantern, &[4, 5, 6, 7, 8, 9]));
 pub const POLDI_AT_CELLAR: Person = elsewhere(
     POLDI,
     LastLantern,
@@ -394,9 +406,9 @@ pub const THEKLA: Person = soul(
     (9, -26),
     "State your business. Briefly.",
 )
-.present(Away(OneOfThemIsLying, 3, 8));
+.present(Away(OneOfThemIsLying, &[3, 4, 5, 6, 7, 8, 9]));
 pub const THEKLA_AT_HUT: Person =
-    elsewhere(THEKLA, HerdersHut, (4, -4), "Well?").present(During(OneOfThemIsLying, 3, 8));
+    elsewhere(THEKLA, HerdersHut, (4, -4), "Well?").present(During(OneOfThemIsLying, 3, 9));
 pub const LORCAN: Person = soul(
     "Lorcan Reed",
     "Prisoner",
@@ -407,6 +419,13 @@ pub const LORCAN: Person = soul(
     "I would get up, but there is this rope.",
 )
 .present(During(OneOfThemIsLying, 0, 6));
+pub const LORCAN_AT_CAMP: Person = elsewhere(
+    LORCAN,
+    DesertersCamp,
+    (4, 2),
+    "You do look closely. Just always too late.",
+)
+.present(At(OneOfThemIsLying, &[9]));
 pub const WOB: Person = soul(
     "Wob",
     "Former cook",

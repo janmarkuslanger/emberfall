@@ -3,7 +3,7 @@
 use emberfall_core::adventure::Adventure;
 use emberfall_core::items::ItemId;
 use emberfall_core::people::PersonId;
-use emberfall_core::quest::{QuestId, Say, Task};
+use emberfall_core::quest::{Meeting, QuestId, Say, Task};
 
 use super::Moment;
 use super::pages::{Action, Page, Picture, View};
@@ -175,6 +175,26 @@ pub fn said(moment: Moment, from: usize, adventure: &Adventure) -> View {
             )
         })
         .row("\"I need to think about it.\"  [Leave]", Action::Close)
+}
+
+/// What somebody has run after the hero to say.
+pub fn runner(quest: QuestId, number: usize, from: usize, adventure: &Adventure) -> View {
+    let view = View::new(quest.info().title, "");
+    let Some(Meeting::Runner(person, says)) = quest.info().road.get(number).map(|e| e.meeting)
+    else {
+        return view.row("Continue", Action::Close);
+    };
+    let view = conversation(view, adventure, person, says, from);
+    let next = Page::Runner(quest, number, from + LINES);
+    let is_over = from + LINES >= says.len();
+    view.row(
+        "Continue",
+        if is_over {
+            Action::Close
+        } else {
+            Action::Open(next)
+        },
+    )
 }
 
 /// What the other one says to a decision.

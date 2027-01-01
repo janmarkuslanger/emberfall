@@ -1,0 +1,333 @@
+//! Who travels with the hero, and what happens on the way because of a quest.
+
+use std::collections::HashMap;
+
+use bevy::prelude::*;
+use emberfall_core::people::PersonId;
+use emberfall_core::quest::{Meeting, Outcome, QuestId};
+use emberfall_core::world::{AreaId, TILE, tile_at, tile_centre};
+
+use crate::actor::{Actor, shadow, standing_at};
+use crate::art::Art;
+use crate::combat::Strike;
+use crate::foes::{Foe, Origin, spawn_foe};
+use crate::hud::Toasts;
+use crate::menu::{Menu, Page};
+use crate::player::HALF_WIDTH;
+use crate::{Dice, Land, Play, Scene, Session};
+
+/// How close companions stay, and from where on they have lost the way and catch up unseen.
+const CLOSE: f32 = 2.2 * TILE;
+const LOST: f32 = 18.0 * TILE;
+/// How far companions go for a foe, how close they have to get, and how often they strike.
+const EAGER: f32 = 8.0 * TILE;
+const REACH: f32 = 22.0;
+const INTERVAL: f32 = 0.9;
+/// Damage of a companion's blow, and what every level of the hero adds to it.
+const BLOW: f32 = 4.0;
+const BLOW_PER_LEVEL: f32 = 1.2;
+/// Seconds between two remarks.
+const SILENCE: f32 = 14.0;
+/// How far the hero walks in a stage before something happens on the road.
+const UNEVENTFUL: f32 = 45.0 * TILE;
+/// Where whatever happens on the road comes from.
+const HORIZON: f32 = 13.0 * TILE;
+const RUNNING: f32 = 150.0;
+
+#[derive(Component)]
+struct Fellow {
+    person: PersonId,
+    cooldown: f32,
+}
+
+/// Somebody with a message. After it, they go back to where they came from.
+#[derive(Component)]
+struct Runner {
+    quest: QuestId,
+    number: usize,
+    leaving: Option<f32>,
+}
+
+/// What companions have said so far, and the seconds until the next remark.
+#[derive(Resource, Default)]
+struct Chatter {
+    said: HashMap<(QuestId, PersonId), usize>,
+    silence: f32,
+}
+
+/// How far the hero has walked in the current stage of a quest with something on the road.
+#[derive(Resource, Default)]
+struct Walked {
+    stage: Option<(QuestId, usize)>,
+    distance: f32,
+    last: Vec2,
+}
+
+pub fn plugin(app: &mut App) {
+    app.init_resource::<Chatter>()
+        .init_resource::<Walked>()
+        .add_systems(
+            OnEnter(Scene::Title),
+            |mut chatter: ResMut<Chatter>, mut walked: ResMut<Walked>| {
+                *chatter = default();
+                *walked = default();
+            },
+        )
+        .add_systems(
+            Update,
+            (gather_company, accompany, remark, meet_on_the_road, run)
+                .chain()
+                .in_set(Play::Act),
+        );
+}
+
+/// Lets companions appear beside the hero, and go when their part of the way is over.
+fn gather_company(
+    mut commands: Commands,
+    art: Res<Art>,
+    land: Res<Land>,
+    session: Res<Session>,
+    fellows: Query<(Entity, &Fellow)>,
+) {
+    let wanted: Vec<_> = session.journal.company().map(|(_, c)| c.person).collect();
+    for (entity, fellow) in &fellows {
+        if !wanted.contains(&fellow.person) {
+            commands.entity(entity).despawn();
+        }
+    }
+    let (x, y) = tile_at(session.position.0, session.position.1);
+    for (i, person) in wanted.into_iter().enumerate() {
+        if fellows.iter().any(|(_, fellow)| fellow.person == person) {
+            continue;
+        }
+        let at = tile_centre(land.free_near((x + [-1, 1, 0][i % 3], y)));
+        commands
+            .spawn((
+                DespawnOnExit(Scene::World),
+                Fellow {
+                    person,
+                    cooldown: 0.0,
+                },
+                Actor::bundle(art.people[&person].clone()),
+                standing_at(at.0, at.1),
+            ))
+            .with_child(shadow(&art, 14.0));
+    }
+}
+
+/// Companions stay close to the hero and, if they can fight, go for foes nearby.
+fn accompany(
+    time: Res<Time>,
+    land: Res<Land>,
+    session: Res<Session>,
+    foes: Query<(Entity, &Foe, &Transform), Without<Fellow>>,
+    mut fellows: Query<(&mut Fellow, &mut Actor, &mut Transform)>,
+    mut strikes: MessageWriter<Strike>,
+) {
+    let dt = time.delta_secs();
+    let hero = Vec2::from(session.position);
+    let fighters: Vec<_> = session
+        .journal
+        .company()
+        .filter(|(_, companion)| companion.fights)
+        .map(|(_, companion)| companion.person)
+        .collect();
+    let mut places: Vec<Vec2> = vec![];
+    for (mut fellow, mut actor, mut transform) in &mut fellows {
+        let at = transform.translation.truncate();
+        fellow.cooldown -= dt;
+        if at.distance(hero) > LOST {
+            let (x, y) = tile_at(hero.x, hero.y);
+            let (x, y) = tile_centre(land.free_near((x - 1, y)));
+            transform.translation = standing_at(x, y).translation;
+            continue;
+        }
+        let foe = foes
+            .iter()
+            .filter(|(_, foe, _)| foe.alert && foe.running.is_none())
+            .map(|(entity, _, place)| (entity, place.translation.truncate()))
+            .filter(|(_, place)| fighters.contains(&fellow.person) && place.distance(hero) < EAGER)
+            .min_by(|a, b| at.distance(a.1).total_cmp(&at.distance(b.1)));
+        let (goal, near) = foe.map_or((hero, CLOSE), |(_, place)| (place, REACH * 0.8));
+        let towards = goal - at;
+        let mut velocity = if towards.length() > near {
+            towards.normalize_or_zero() * (session.hero.walk_speed() * 1.15)
+        } else {
+            Vec2::ZERO
+        };
+        if let Some((target, place)) = foe
+            && at.distance(place) < REACH
+            && fellow.cooldown <= 0.0
+        {
+            fellow.cooldown = INTERVAL;
+            strikes.write(Strike {
+                target,
+                damage: BLOW + BLOW_PER_LEVEL * session.hero.level as f32,
+                push: towards.normalize_or_zero() * 40.0,
+                burns: false,
+            });
+        }
+        // Two companions do not stand inside each other.
+        for other in &places {
+            if at.distance(*other) < TILE {
+                velocity += (at - *other).normalize_or(Vec2::X) * 40.0;
+            }
+        }
+        let (x, y) = land.slide((at.x, at.y), (velocity.x * dt, velocity.y * dt), HALF_WIDTH);
+        transform.translation.x = x;
+        transform.translation.y = y;
+        actor.velocity = velocity;
+        actor.gaze = foe.map(|(_, place)| place - at);
+        places.push(Vec2::new(x, y));
+    }
+}
+
+/// Companions talk while nothing else is going on.
+fn remark(
+    time: Res<Time>,
+    session: Res<Session>,
+    foes: Query<&Foe>,
+    mut chatter: ResMut<Chatter>,
+    mut toasts: ResMut<Toasts>,
+) {
+    chatter.silence -= time.delta_secs();
+    if chatter.silence > 0.0 || foes.iter().any(|foe| foe.alert) {
+        return;
+    }
+    let next = session
+        .journal
+        .company()
+        .filter_map(|(quest, companion)| {
+            let key = (quest, companion.person);
+            let said = chatter.said.get(&key).copied().unwrap_or(0);
+            companion.lines.get(said).map(|line| (said, key, *line))
+        })
+        .min_by_key(|(said, ..)| *said);
+    if let Some((said, key, line)) = next {
+        toasts.push(format!("{}: \"{line}\"", key.1.info().name));
+        chatter.said.insert(key, said + 1);
+        chatter.silence = SILENCE;
+    }
+}
+
+/// Once the hero has walked for a while, whatever waits for this stage comes over the horizon.
+#[allow(clippy::too_many_arguments)]
+fn meet_on_the_road(
+    mut commands: Commands,
+    art: Res<Art>,
+    land: Res<Land>,
+    mut session: ResMut<Session>,
+    mut walked: ResMut<Walked>,
+    mut dice: ResMut<Dice>,
+    mut toasts: ResMut<Toasts>,
+    foes: Query<&Foe>,
+    runners: Query<&Runner>,
+) {
+    let hero = Vec2::from(session.position);
+    let step = hero.distance(walked.last);
+    walked.last = hero;
+    if session.area != AreaId::Outdoors {
+        return;
+    }
+    let Some((quest, number, meeting)) = session.journal.encounters().next() else {
+        return;
+    };
+    let stage = session.journal.stage(quest).map(|stage| (quest, stage));
+    if walked.stage != stage {
+        walked.stage = stage;
+        walked.distance = 0.0;
+    }
+    // Stepping out of a door is not walking.
+    if step < 2.0 * TILE {
+        walked.distance += step;
+    }
+    let (x, y) = tile_at(hero.x, hero.y);
+    let is_busy = foes.iter().any(|foe| foe.alert) || !runners.is_empty();
+    if walked.distance < UNEVENTFUL || is_busy || land.roaming_foe((x, y), 0.5).is_none() {
+        return;
+    }
+    let mut arrive = |turn: f32| {
+        let angle = dice.range(0.0, std::f32::consts::TAU) + turn;
+        let at = hero + Vec2::from_angle(angle) * HORIZON;
+        Vec2::from(tile_centre(land.free_near(tile_at(at.x, at.y))))
+    };
+    match meeting {
+        Meeting::Attack(notice, kinds) => {
+            session.journal.meet(quest, number);
+            toasts.push(notice);
+            for (i, kind) in kinds.iter().enumerate() {
+                let at = arrive(i as f32);
+                let foe = spawn_foe(
+                    &mut commands,
+                    &art,
+                    &session,
+                    *kind,
+                    at,
+                    Origin::Roaming,
+                    None::<(PersonId, Outcome)>,
+                );
+                // They have come for the hero.
+                commands
+                    .entity(foe)
+                    .entry::<Foe>()
+                    .and_modify(|mut foe| foe.hunting = true);
+            }
+        }
+        Meeting::Runner(person, _) => {
+            let at = arrive(0.0);
+            toasts.push("Somebody is calling after you");
+            commands
+                .spawn((
+                    DespawnOnExit(Scene::World),
+                    Runner {
+                        quest,
+                        number,
+                        leaving: None,
+                    },
+                    Actor::bundle(art.people[&person].clone()),
+                    standing_at(at.x, at.y),
+                ))
+                .with_child(shadow(&art, 14.0));
+        }
+    }
+}
+
+/// Messengers run up to the hero, say what they have to say and leave.
+fn run(
+    mut commands: Commands,
+    time: Res<Time>,
+    land: Res<Land>,
+    mut session: ResMut<Session>,
+    mut menu: ResMut<Menu>,
+    mut runners: Query<(Entity, &mut Runner, &mut Actor, &mut Transform)>,
+) {
+    let dt = time.delta_secs();
+    let hero = Vec2::from(session.position);
+    for (entity, mut runner, mut actor, mut transform) in &mut runners {
+        let at = transform.translation.truncate();
+        let towards = (hero - at).normalize_or_zero();
+        let velocity = if let Some(left) = &mut runner.leaving {
+            *left -= dt;
+            if *left <= 0.0 {
+                commands.entity(entity).despawn();
+            }
+            towards * -RUNNING
+        } else {
+            if at.distance(hero) < CLOSE {
+                session.journal.meet(runner.quest, runner.number);
+                menu.open(Page::Runner(runner.quest, runner.number, 0));
+                runner.leaving = Some(3.0);
+            }
+            towards * RUNNING
+        };
+        let by = (velocity.x * dt, velocity.y * dt);
+        // Nobody who has run this far is stopped by a tree.
+        let (x, y) = match land.slide((at.x, at.y), by, HALF_WIDTH) {
+            there if Vec2::from(there).distance(at) > 0.3 * RUNNING * dt => there,
+            _ => (at.x + by.0, at.y + by.1),
+        };
+        transform.translation.x = x;
+        transform.translation.y = y;
+        actor.velocity = velocity;
+    }
+}

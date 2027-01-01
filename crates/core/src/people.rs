@@ -28,8 +28,10 @@ pub enum Presence {
     Always,
     /// Only while a quest is between two of its stages, both included.
     During(QuestId, usize, usize),
-    /// Except while a quest is between two of its stages, both included.
-    Away(QuestId, usize, usize),
+    /// Only while a quest is at one of these stages.
+    At(QuestId, &'static [usize]),
+    /// Except while a quest is at one of these stages.
+    Away(QuestId, &'static [usize]),
     /// Until a quest reaches a stage.
     Before(QuestId, usize),
     /// Until a quest is done.
@@ -717,8 +719,10 @@ catalogue! {
         Hesse => traitors::HESSE,
         Isgrim => traitors::ISGRIM,
         IsgrimInCave => traitors::ISGRIM_IN_CAVE,
+        IsgrimAtCrowsRest => traitors::ISGRIM_AT_CROWS_REST,
         Ashild => traitors::ASHILD,
         Runolf => traitors::RUNOLF,
+        RunolfAtCrowsRest => traitors::RUNOLF_AT_CROWS_REST,
         Erhard => traitors::ERHARD,
         ErhardAtOak => traitors::ERHARD_AT_OAK,
         Mathilda => traitors::MATHILDA,
@@ -757,6 +761,7 @@ catalogue! {
         Thekla => traitors::THEKLA,
         TheklaAtHut => traitors::THEKLA_AT_HUT,
         Lorcan => traitors::LORCAN,
+        LorcanAtCamp => traitors::LORCAN_AT_CAMP,
         Wob => traitors::WOB,
 
     }
@@ -805,15 +810,22 @@ impl PersonId {
             Presence::During(quest, from, to) => journal
                 .stage(quest)
                 .is_some_and(|stage| (from..=to).contains(&stage)),
-            Presence::Away(quest, from, to) => !journal
+            Presence::At(quest, stages) => journal
                 .stage(quest)
-                .is_some_and(|stage| (from..=to).contains(&stage)),
+                .is_some_and(|stage| stages.contains(&stage)),
+            Presence::Away(quest, stages) => !journal
+                .stage(quest)
+                .is_some_and(|stage| stages.contains(&stage)),
             Presence::Before(quest, end) => {
                 !journal.is_done(quest) && journal.stage(quest).is_none_or(|stage| stage < end)
             }
             Presence::Until(quest) => !journal.is_done(quest),
             Presence::UntilEnding(quest, ending) => journal.ending_of(quest) != Some(ending),
         };
-        is_around && !journal.has_turned(self)
+        let travels = |journal: &Journal| {
+            let mut company = journal.company();
+            company.any(|(_, companion)| companion.person.identity() == self.identity())
+        };
+        is_around && !travels(journal) && !journal.has_turned(self)
     }
 }

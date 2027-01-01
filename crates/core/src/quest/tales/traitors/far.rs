@@ -69,7 +69,7 @@ pub const A_BERTH_ON_THE_MARIGOLD: Quest = Quest {
             )],
         ),
         stage(
-            "The silver thimble that Captain Carrow gave you bears the letters J. T. Jennet only wanted to take her sewing box. The Wreckers' Camp, south-west of Greywater, sells what the sea brings in. Search it.",
+            "The silver thimble that Captain Carrow gave you bears the letters J. T. The Wreckers' Camp, south-west of Greywater, sells what the sea brings in. Search it.",
             &[
                 Fight(
                     "Get past the wreckers",
@@ -92,7 +92,7 @@ pub const A_BERTH_ON_THE_MARIGOLD: Quest = Quest {
             ],
         ),
         stage(
-            "The Marigold never sails anywhere. Her passengers are sold as slaves for the salt pits and are held in the Smugglers' Hole, west of Greywater, until the buyers come. You sent Jennet and Piran there.",
+            "The ledger has an entry from today. Read it. It leads to the Smugglers' Hole, west of Greywater.",
             &[
                 Fight(
                     "Defeat the guards",
@@ -115,7 +115,7 @@ pub const A_BERTH_ON_THE_MARIGOLD: Quest = Quest {
             ],
         ),
         stage(
-            "Captain Carrow has sold two hundred and six people, and you vouched for her. She is standing on the quay of Greywater, as friendly as ever.",
+            "Two hundred and six people are in the ledger, and you have spoken for the ship yourself. Captain Carrow is standing on the quay of Greywater, as friendly as ever. Decide how much you let her know.",
             &[Decide(
                 Carrow,
                 &[
@@ -143,8 +143,8 @@ pub const A_BERTH_ON_THE_MARIGOLD: Quest = Quest {
         ),
         stage_to(
             "Captain Carrow has let go of the rope and drawn her cutlass, in the middle of the city.",
-            &[Betrayal(Carrow, TurnedBlade, &[])],
-            To::Stage(8),
+            &[Betrayal(Carrow, TurnedBlade, &[], Flight)],
+            To::Stage(9),
         ),
         stage(
             "Captain Carrow is waiting at the Leaning Stones, north of Greywater, with chains under a blanket. Go there. She believes that you believe her.",
@@ -163,9 +163,14 @@ pub const A_BERTH_ON_THE_MARIGOLD: Quest = Quest {
         ),
         stage(
             "Captain Carrow and her men want to take you alive.",
-            &[Betrayal(CarrowAtStones, TurnedBlade, &[Bandit, Bandit])],
+            &[Betrayal(
+                CarrowAtStones,
+                TurnedBlade,
+                &[Bandit, Bandit],
+                Death,
+            )],
         ),
-        stage(
+        stage_to(
             "Carrow is dead. Jennet has gone back to Reedham. Visit her.",
             &[Talk(
                 Jennet,
@@ -180,13 +185,72 @@ pub const A_BERTH_ON_THE_MARIGOLD: Quest = Quest {
                     ),
                 ],
             )],
+            To::End(0),
+        ),
+        stage(
+            "Captain Carrow has run from the quay, and not alone. A boat is waiting for her at the Leaning Stones, north of Greywater. Piran has seen whom she took with her.",
+            &[Decide(
+                CarrowAtStones,
+                &[
+                    Them(
+                        "That is close enough, love! Jennet does not swim. None of them do, it is the first thing I ask. She has a stone tied to her foot, and I have got one hand on the rope.",
+                    ),
+                    You("It is over, Carrow. Everybody in the city has seen you."),
+                    Them(
+                        "Then I need a new city. They all need somebody who takes people along. I will row out, and when I am past the sandbank, I will let her go. My word on it. You have always believed me.",
+                    ),
+                ],
+                &[
+                    reply(
+                        "Row. But she stays here, on the stones.",
+                        "See? You can be reasoned with. There you are, Jennet, back on your pier. Tell them that I looked down.",
+                        To::End(1),
+                    ),
+                    reply(
+                        "Jennet! Your scissors!",
+                        "What scissors? She has only got that silly sewing... You little witch, that was my good rope!",
+                        To::Stage(10),
+                    ),
+                ],
+            )],
+        ),
+        stage_to(
+            "Jennet has cut the rope and is out of reach. Captain Carrow is standing with her back to the water.",
+            &[Betrayal(CarrowAtStones, TurnedBlade, &[], Death)],
+            To::Stage(8),
         ),
     ],
-    endings: &[ending(
-        "The Marigold sails again, under a smith who gets seasick and a widow who keeps the book. She writes down who has come home. They are at forty-one.",
-        280,
-        460,
-    )],
+    endings: &[
+        ending(
+            "The Marigold sails again, under a smith who gets seasick and a widow who keeps the book. She writes down who has come home. They are at forty-one.",
+            280,
+            460,
+        ),
+        ending(
+            "Jennet is mending nets in Reedham again, and Piran has raised the Marigold's anchor to go and look for the others. Far down the coast, a friendly captain has three empty berths and a bad conscience.",
+            200,
+            340,
+        ),
+    ],
+    company: &[
+        ally(PiranInChains, 5, 5, &["That is for the candle holders!"]),
+        ally(
+            PiranInChains,
+            7,
+            7,
+            &["I was behind the third stone. I am with you!"],
+        ),
+        ally(
+            PiranInChains,
+            9,
+            10,
+            &[
+                "She has got Jennet. I saw them go through the north gate.",
+                "Jennet has her sewing box with her. She would not let go of it.",
+                "I want to write only one letter in my life, and it is going to be a good one.",
+            ],
+        ),
+    ],
     ..SIMPLE
 };
 
@@ -327,15 +391,17 @@ pub const A_KEY_FOR_YASMIN: Quest = Quest {
                 YasminAtTemple,
                 TurnedArcher,
                 &[Bandit, Bandit, BanditArcher],
+                Surrender,
             )],
-            To::Stage(7),
+            To::Stage(9),
         ),
-        stage(
+        stage_to(
             "Yasmin had hoped that she would not need the bow. Her raiders are not here yet.",
-            &[Betrayal(YasminAtTemple, TurnedArcher, &[Bandit])],
+            &[Betrayal(YasminAtTemple, TurnedArcher, &[Bandit], Surrender)],
+            To::Stage(9),
         ),
         stage(
-            "Yasmin planned her own abduction and died for it. Her father Firouz is waiting in Qaresh, with a lamp in the window.",
+            "Firouz is waiting in Qaresh, with a lamp in the window. Decide what he should know about his daughter.",
             &[Decide(
                 Firouz,
                 &[Them(
@@ -356,7 +422,7 @@ pub const A_KEY_FOR_YASMIN: Quest = Quest {
             )],
         ),
         stage_to(
-            "You have sold a father's grief for a third of his vault. Tell Firouz in Qaresh what Yasmin wants him to hear.",
+            "You have made a bargain. Tell Firouz in Qaresh what Yasmin wants him to hear.",
             &[Talk(
                 Firouz,
                 &[
@@ -369,6 +435,36 @@ pub const A_KEY_FOR_YASMIN: Quest = Quest {
                 ],
             )],
             To::End(2),
+        ),
+        stage(
+            "Yasmin has dropped her bow. She is kneeling in the sand and has turned her face to the light. Decide what happens to her.",
+            &[Decide(
+                YasminAtTemple,
+                &[
+                    Them(
+                        "All right. All right! You have won. Do whatever you like, but do not bring me back to that house. Nine nights I slept under the sky. Without a lamp. I was not afraid for a single moment.",
+                    ),
+                    You("He would have given you everything."),
+                    Them("He did. Everything except the door."),
+                ],
+                &[
+                    reply(
+                        "Then tell him that. To his face. I will stand next to you.",
+                        "He will cry. And he will offer me a bigger house. And then... I have never got further than that, in my head. Good. But I walk in front.",
+                        To::End(3),
+                    ),
+                    reply(
+                        "Go. Leave the key here, and do not come back.",
+                        "You are letting me... There. The key. What will you tell him? No. Do not say it. He will believe whatever you say, he is like that.",
+                        To::Stage(7),
+                    ),
+                    reply(
+                        "Too many people are dead for that.",
+                        "I never counted them. I see. That is what he always said about the business: one has to count everything.",
+                        To::Stage(7),
+                    ),
+                ],
+            )],
         ),
     ],
     endings: &[
@@ -387,7 +483,19 @@ pub const A_KEY_FOR_YASMIN: Quest = Quest {
             700,
             200,
         ),
+        ending(
+            "Firouz cried. Then he listened, for a whole night, and the lamp burned down without anybody noticing. The sign above the shop in Qaresh bears two names now. Hers comes first.",
+            340,
+            600,
+        ),
     ],
+    road: &[meet(
+        1,
+        Attack(
+            "Raiders! One of them shouts: 'The left one first!'",
+            &[Bandit, Bandit],
+        ),
+    )],
     ..SIMPLE
 };
 
@@ -508,7 +616,7 @@ pub const THREE_KEYS: Quest = Quest {
             ],
         ),
         stage(
-            "Quirin had been afraid of one of his companions. Tilly is waiting at the Monks' Ossuary, south-east of Cloudrest, with the third key.",
+            "You have two keys and a letter from a dead man. Read it, and think of everything that you have seen in the tent. Tilly is waiting at the Monks' Ossuary, south-east of Cloudrest, with the third key.",
             &[Decide(
                 TillyAtOssuary,
                 &[
@@ -536,12 +644,12 @@ pub const THREE_KEYS: Quest = Quest {
         ),
         stage_to(
             "Tilly rang the dead out of their niches with her ladle, and Hark is lying between them with his hands tied.",
-            &[Betrayal(TillyAtOssuary, TurnedMage, &[Wight, Wight])],
+            &[Betrayal(TillyAtOssuary, TurnedMage, &[Wight, Wight], Death)],
             To::Stage(7),
         ),
         stage_to(
             "Tilly has put down the ladle and wiped her hands on her apron. She does not look like a cook any more.",
-            &[Betrayal(TillyAtOssuary, TurnedMage, &[])],
+            &[Betrayal(TillyAtOssuary, TurnedMage, &[], Death)],
             To::Stage(8),
         ),
         stage_to(
@@ -585,6 +693,43 @@ pub const THREE_KEYS: Quest = Quest {
             560,
         ),
     ],
+    company: &[
+        ally(
+            Hark,
+            1,
+            1,
+            &[
+                "Hm.",
+                "My knife is gone. Since yesterday. I am only saying it.",
+                "You walk well. Quirin walks like a cupboard.",
+            ],
+        ),
+        fellow(
+            Tilly,
+            1,
+            1,
+            &[
+                "Is it far? I have packed dumplings for everybody!",
+                "Thirty kitchens I have worked in. They were all so sad when I left. Well, those who still could be.",
+                "Hark is looking at me again. Do you not think that he looks at people strangely?",
+            ],
+        ),
+    ],
+    road: &[meet(
+        3,
+        Runner(
+            HarkAtFalls,
+            &[
+                Them("Hm. Wait. You walk fast."),
+                You("Did you follow me?"),
+                Them(
+                    "Yes. I am no good at talking. So. There was a cup. Somebody washed it. I do not wash cups. That is all.",
+                ),
+                You("Why did you not say so at the camp?"),
+                Them("You did not ask about the cup. You asked about the knife. Everybody does."),
+            ],
+        ),
+    )],
     ..SIMPLE
 };
 
@@ -671,7 +816,7 @@ pub const SUPPER_AT_THE_LAST_LANTERN: Quest = Quest {
             ],
         ),
         stage(
-            "Forty pairs of boots, and next to every name in the guest book somebody has noted a weight. Poldi has seen you dig. Talk to him.",
+            "Forty pairs of boots, and a guest book in two different hands. Read it. Poldi has seen you dig. Talk to him.",
             &[Talk(
                 Poldi,
                 &[
@@ -716,12 +861,12 @@ pub const SUPPER_AT_THE_LAST_LANTERN: Quest = Quest {
         ),
         stage_to(
             "Poldi has blown out the lamp. He has done this forty times.",
-            &[Betrayal(PoldiAtCellar, TurnedBlade, &[])],
+            &[Betrayal(PoldiAtCellar, TurnedBlade, &[], Death)],
             To::Stage(7),
         ),
         stage(
             "Poldi has struck at you from behind and missed by a hand's breadth. What he threw into the cellar has heard the noise, and is climbing up.",
-            &[Betrayal(PoldiAtCellar, TurnedBlade, &[Wight, Wight])],
+            &[Betrayal(PoldiAtCellar, TurnedBlade, &[Wight, Wight], Death)],
         ),
         stage(
             "Poldi is dead. Adelind is standing at the door of Last Lantern and listens into the dark.",
@@ -790,6 +935,17 @@ pub const SUPPER_AT_THE_LAST_LANTERN: Quest = Quest {
             640,
         ),
     ],
+    company: &[fellow(
+        Gils,
+        2,
+        2,
+        &[
+            "I am only coming along because it is worse alone. I will show you where, and then I am gone.",
+            "If anybody offers us soup, I shall scream.",
+            "Our dog will not go near that house. He eats everything. Everything.",
+            "There, the last lamp. Somebody lights it every evening. For whom, if nobody ever comes through?",
+        ],
+    )],
     ..SIMPLE
 };
 
@@ -891,7 +1047,7 @@ pub const ONE_OF_THEM_IS_LYING: Quest = Quest {
             ],
         ),
         stage(
-            "You have heard both of them. Thekla has burnt evidence, and Lorcan tapped the cask. Return to the Herder's Hut and tell Thekla who of them is lying.",
+            "You have heard both of them, and you have a store book and half a letter. Compare them. Then return to the Herder's Hut and tell Thekla who of them is lying.",
             &[Decide(
                 TheklaAtHut,
                 &[Them(
@@ -929,12 +1085,17 @@ pub const ONE_OF_THEM_IS_LYING: Quest = Quest {
         ),
         stage_to(
             "Lorcan is free, he has Thekla's sword, and there is blood on it already.",
-            &[Betrayal(Lorcan, TurnedBlade, &[])],
-            To::Stage(7),
+            &[Betrayal(Lorcan, TurnedBlade, &[], Flight)],
+            To::Stage(9),
         ),
         stage_to(
             "Lorcan had cut through his ropes long ago and was only waiting for the right moment. His friends have come for him as well.",
-            &[Betrayal(Lorcan, TurnedBlade, &[Bandit, BanditArcher])],
+            &[Betrayal(
+                Lorcan,
+                TurnedBlade,
+                &[Bandit, BanditArcher],
+                Death,
+            )],
             To::Stage(8),
         ),
         stage_to(
@@ -974,6 +1135,16 @@ pub const ONE_OF_THEM_IS_LYING: Quest = Quest {
             )],
             To::End(0),
         ),
+        stage_to(
+            "Lorcan has run to those who paid him, at the Deserters' Camp north of Ironmoor. Thekla is lying by the fence, and she has pointed after him.",
+            &[Betrayal(
+                LorcanAtCamp,
+                TurnedBlade,
+                &[Bandit, BanditArcher],
+                Death,
+            )],
+            To::Stage(7),
+        ),
     ],
     endings: &[
         ending(
@@ -987,5 +1158,24 @@ pub const ONE_OF_THEM_IS_LYING: Quest = Quest {
             640,
         ),
     ],
+    company: &[ally(
+        TheklaAtHut,
+        6,
+        6,
+        &["Nineteen, Lorcan! I shall count them for you!"],
+    )],
+    road: &[meet(
+        3,
+        Runner(
+            Wob,
+            &[
+                Them("Hey! Hey, you! I have run all the way, and I am not built for it."),
+                You("Have you remembered something?"),
+                Them(
+                    "The cups. I washed them every evening, I know how many there were. Twenty. Nineteen on the ground, you say? Then ask yourself whose was still on the shelf. The sergeant has a tin one. She always has it on her belt.",
+                ),
+            ],
+        ),
+    )],
     ..SIMPLE
 };

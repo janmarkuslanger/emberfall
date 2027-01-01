@@ -14,6 +14,7 @@ mod light;
 mod menu;
 mod music;
 mod player;
+mod road;
 mod storage;
 mod terrain;
 mod travel;
@@ -102,6 +103,7 @@ impl Plugin for EmberfallPlugin {
                 light::plugin,
                 menu::plugin,
                 player::plugin,
+                road::plugin,
                 terrain::plugin,
                 travel::plugin,
             ));

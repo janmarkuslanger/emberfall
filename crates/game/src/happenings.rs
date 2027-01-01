@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use bevy::prelude::*;
-use emberfall_core::quest::{Clue, QuestId, Spot, Task};
+use emberfall_core::quest::{Clue, Outcome, QuestId, Spot, Task};
 use emberfall_core::world::{AreaId, TILE, tile_centre};
 
 use crate::actor::standing_at;
@@ -135,6 +135,7 @@ fn lay_ambushes(
     mut session: ResMut<Session>,
     mut ambushes: ResMut<Ambushes>,
     mut toasts: ResMut<Toasts>,
+    mut menu: ResMut<Menu>,
     foes: Query<(Entity, &Origin)>,
 ) {
     let hero = Vec2::from(session.position);
@@ -156,7 +157,9 @@ fn lay_ambushes(
                     continue;
                 }
                 ambushes.0.insert(key);
-                let leader = ambush.leader.map(|(person, kind)| (kind, Some(person)));
+                let leader = ambush
+                    .leader
+                    .map(|(person, kind, outcome)| (kind, Some((person, outcome))));
                 let others = ambush.foes.iter().map(|kind| (*kind, None));
                 for (i, (kind, person)) in leader.into_iter().chain(others).enumerate() {
                     // Around the spot, not on top of each other.
@@ -181,6 +184,13 @@ fn lay_ambushes(
                 ambushes.0.remove(&key);
                 let progress = session.complete(quest, number, None);
                 toasts.progress(&progress, session.hero.level);
+                // Whoever gave up has something to say.
+                if let Some((person, _, Outcome::Surrender)) = ambush.leader
+                    && let Some((quest, task)) = session.journal.matters_for(person).pop()
+                {
+                    let stage = session.journal.stage(quest).unwrap_or(0);
+                    menu.open(Page::Said(Moment { quest, stage, task }, 0));
+                }
             }
         }
     }

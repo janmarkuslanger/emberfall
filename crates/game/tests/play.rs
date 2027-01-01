@@ -9,7 +9,9 @@ use bevy::input::{ButtonState, InputPlugin};
 use bevy::prelude::*;
 use bevy::state::app::StatesPlugin;
 use bevy::time::TimeUpdateStrategy;
-use emberfall::{Control, EmberfallPlugin, Foe, Menu, Page, Player, Saves, Scene, Session, Slot};
+use emberfall::{
+    Control, EmberfallPlugin, Foe, Menu, Page, Player, Saves, Scene, Session, Slot, Strike,
+};
 use emberfall_core::foe::FoeKind;
 use emberfall_core::hero::Class;
 use emberfall_core::people::PersonId;
@@ -707,9 +709,193 @@ fn somebody_the_hero_trusted_becomes_a_foe_where_they_stood() {
         .find(|(_, foe)| foe.person == Some(voss))
         .expect("Voss as a foe");
     assert_eq!(foe.stats().name, "Voss");
-    world.despawn(him);
+    // He gives up before he dies, and has something to say where he stood.
+    let health = foe.stats().health;
+    game.app.world_mut().write_message(Strike {
+        target: him,
+        damage: health * 2.0,
+        push: Vec2::ZERO,
+        burns: false,
+    });
+    game.wait(4);
+    assert_eq!(game.session().journal.stage(quest), Some(11));
+    assert!(matches!(game.page(), Some(Page::Said(moment, 0)) if moment.stage == 11));
+}
+
+/// Brings a quest to a stage, always with the same answer, without the way there.
+fn skip_to(game: &mut Game, quest: QuestId, stage: usize, replies: &[usize]) {
+    let mut replies = replies.iter().copied();
+    let mut session = game.app.world_mut().resource_mut::<Session>();
+    session.hero.level = quest.info().level;
+    session.accept(quest);
+    while session.journal.stage(quest) != Some(stage) {
+        let (number, task) = session.journal.open_tasks(quest).next().unwrap();
+        let reply = (!task.replies().is_empty()).then(|| replies.next().unwrap_or(0));
+        let count = task.count().map_or(1, |count| count as usize);
+        match *task {
+            Task::Kill(foe, _) => (0..count).for_each(|_| {
+                session.record(Deed::Killed(foe));
+            }),
+            _ => drop(session.complete(quest, number, reply)),
+        }
+    }
+}
+
+fn foes_named(game: &mut Game, person: PersonId) -> Vec<(Entity, f32, Option<f32>)> {
+    let world = game.app.world_mut();
+    let mut foes = world.query::<(Entity, &Foe)>();
+    foes.iter(world)
+        .filter(|(_, foe)| foe.person == Some(person))
+        .map(|(entity, foe)| (entity, foe.health, foe.running))
+        .collect()
+}
+
+#[test]
+fn a_beaten_traitor_can_run_and_is_met_again_elsewhere() {
+    let (quest, isgrim) = (QuestId::TheManWithTheWhiteDog, PersonId::IsgrimInCave);
+    let mut game = Game::start("flight");
+    game.begin();
+    skip_to(&mut game, quest, 5, &[]);
+    let (_, task) = game.session().journal.open_tasks(quest).next().unwrap();
+    let goal = task.goal().unwrap();
+    let map = AreaMap::generate(game.session().seed, goal.area);
+    let world = game.app.world_mut();
+    let mut session = world.resource_mut::<Session>();
+    session.area = goal.area;
+    session.position = tile_centre(map.free_near(goal.tile));
+    session.hero.health = 1.0e6;
+    world.resource_mut::<NextState<Scene>>().set(Scene::Loading);
+    game.wait(6);
+    let (him, health, _) = foes_named(&mut game, isgrim)[0];
+    game.app.world_mut().write_message(Strike {
+        target: him,
+        damage: health * 0.7,
+        push: Vec2::ZERO,
+        burns: false,
+    });
     game.wait(3);
-    game.press(KeyCode::KeyE);
-    assert_ne!(game.page(), Some(Page::Talk(voss)), "he is still talking");
-    assert_eq!(game.session().journal.stage(quest), Some(6));
+    let (_, health, running) = foes_named(&mut game, isgrim)[0];
+    assert!(health > 0.0 && running.is_some());
+    assert_eq!(
+        game.session().journal.stage(quest),
+        Some(5),
+        "he is still in sight"
+    );
+    game.wait(200);
+    assert!(foes_named(&mut game, isgrim).is_empty());
+    let journal = &game.session().journal;
+    assert_eq!(journal.stage(quest), Some(10));
+    assert!(PersonId::IsgrimAtCrowsRest.is_present(journal));
+    assert!(!isgrim.is_present(journal) && !PersonId::Isgrim.is_present(journal));
+}
+
+/// Walks the hero back and forth in the open country until something has happened.
+fn walk_until(game: &mut Game, happened: impl Fn(&mut Game) -> bool) {
+    for _ in 0..12 {
+        for key in [KeyCode::KeyW, KeyCode::KeyS] {
+            game.key(key, ButtonState::Pressed);
+            for _ in 0..120 {
+                game.wait(1);
+                game.app.world_mut().resource_mut::<Session>().hero.health = 1.0e6;
+                if happened(game) {
+                    game.key(key, ButtonState::Released);
+                    return;
+                }
+            }
+            game.key(key, ButtonState::Released);
+        }
+    }
+    panic!("nothing has happened");
+}
+
+/// Somewhere without people, doors or lairs, and with room to walk.
+fn open_country(game: &mut Game) -> (i32, i32) {
+    let map = AreaMap::generate(game.session().seed, AreaId::Outdoors);
+    let is_free = |(x, y): (i32, i32)| {
+        map.roaming_foe((x, y), 0.5).is_some()
+            && (-1..=1).all(|dx| (-9..=9).all(|dy| !map.is_solid(x + dx, y + dy)))
+            && PlaceId::ALL.into_iter().all(|place| {
+                let (px, py) = place.info().tile;
+                (px - x).abs().max((py - y).abs()) > 45
+            })
+    };
+    (100..1400)
+        .step_by(7)
+        .flat_map(|x| (100..1400).step_by(7).map(move |y| (x, y)))
+        .find(|tile| is_free(*tile))
+        .expect("open country")
+}
+
+#[test]
+fn a_messenger_runs_after_the_hero_once() {
+    let quest = QuestId::OneOfThemIsLying;
+    let mut game = Game::start("messenger");
+    game.begin();
+    skip_to(&mut game, quest, 3, &[]);
+    let tile = open_country(&mut game);
+    let goal = Goal {
+        area: AreaId::Outdoors,
+        tile,
+        place: PlaceId::Ironmoor,
+    };
+    travel_to(&mut game, goal);
+    walk_until(&mut game, |game| game.page().is_some());
+    assert_eq!(game.page(), Some(Page::Runner(quest, 0, 0)));
+    assert_eq!(game.session().journal.encounters().count(), 0);
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), None);
+}
+
+#[test]
+fn attackers_on_the_road_come_for_the_hero() {
+    let quest = QuestId::TheSealAndTheCandle;
+    let mut game = Game::start("road");
+    game.begin();
+    skip_to(&mut game, quest, 4, &[]);
+    let tile = open_country(&mut game);
+    let goal = Goal {
+        area: AreaId::Outdoors,
+        tile,
+        place: PlaceId::Ironmoor,
+    };
+    travel_to(&mut game, goal);
+    walk_until(&mut game, |game| {
+        game.session().journal.encounters().count() == 0
+    });
+    game.wait(2);
+    let world = game.app.world_mut();
+    let kinds: Vec<_> = world
+        .query::<&Foe>()
+        .iter(world)
+        .filter(|foe| foe.alert)
+        .map(|foe| foe.kind)
+        .collect();
+    assert!(kinds.contains(&FoeKind::Bandit) && kinds.contains(&FoeKind::BanditArcher));
+}
+
+#[test]
+fn companions_follow_the_hero_and_fight() {
+    let quest = QuestId::ThreeKeys;
+    let mut game = Game::start("company");
+    game.begin();
+    skip_to(&mut game, quest, 1, &[]);
+    let journal = &game.session().journal;
+    assert_eq!(journal.company().count(), 2);
+    assert!(!PersonId::Hark.is_present(journal) && !PersonId::Tilly.is_present(journal));
+    let goal = quest.info().stages[1].tasks[0].goal().unwrap();
+    // The pack waits there, and the hero does not lift a finger.
+    let map = AreaMap::generate(game.session().seed, goal.area);
+    let world = game.app.world_mut();
+    let mut session = world.resource_mut::<Session>();
+    session.area = goal.area;
+    session.position = tile_centre(map.free_near(goal.tile));
+    world.resource_mut::<NextState<Scene>>().set(Scene::Loading);
+    for _ in 0..3000 {
+        game.wait(1);
+        game.app.world_mut().resource_mut::<Session>().hero.health = 1.0e6;
+        if game.session().journal.open_tasks(quest).count() == 1 {
+            return;
+        }
+    }
+    panic!("nobody has fought for the hero");
 }

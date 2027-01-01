@@ -106,7 +106,10 @@ fn nobody_leaves_while_another_quest_needs_them() {
         for person in needed.chain([info.giver]) {
             match person.info().presence {
                 Presence::Always => {}
-                Presence::During(own, ..) | Presence::Away(own, ..) | Presence::Before(own, _) => {
+                Presence::During(own, ..)
+                | Presence::At(own, _)
+                | Presence::Away(own, _)
+                | Presence::Before(own, _) => {
                     assert_eq!(own, quest, "{person:?}")
                 }
                 Presence::Until(last) | Presence::UntilEnding(last, _) => assert!(
@@ -389,5 +392,69 @@ fn nobody_is_in_two_places_at_once() {
         check(journal.clone(), quest, 0);
         journal.accept(quest, EXPERT);
         check(journal, quest, 0);
+    }
+}
+
+#[test]
+fn companions_and_encounters_belong_to_stages_that_exist() {
+    let (mut companions, mut encounters) = (0, 0);
+    for quest in QuestId::ALL {
+        let info = quest.info();
+        for companion in info.company {
+            companions += 1;
+            assert!(companion.from <= companion.to && companion.to < info.stages.len());
+            assert!(!companion.lines.is_empty(), "{quest:?}");
+        }
+        for encounter in info.road {
+            encounters += 1;
+            assert!(encounter.stage < info.stages.len(), "{quest:?}");
+            match encounter.meeting {
+                Meeting::Attack(notice, foes) => assert!(!notice.is_empty() && !foes.is_empty()),
+                Meeting::Runner(_, says) => assert!(!says.is_empty()),
+            }
+        }
+    }
+    assert!(companions >= 6 && encounters >= 5);
+}
+
+#[test]
+fn what_happened_on_the_road_is_remembered_and_old_journals_still_load() {
+    let quest = QuestId::AKeyForYasmin;
+    let mut journal = Journal::default();
+    journal.accept(quest, EXPERT);
+    let old = serde_json::to_string(&journal).unwrap();
+    let old = old.replace(",\"met\":[]", "");
+    assert!(!old.contains("met"));
+    let mut journal: Journal = serde_json::from_str(&old).unwrap();
+    while journal.stage(quest) != Some(1) {
+        let (number, _) = journal.open_tasks(quest).next().unwrap();
+        perform(&mut journal, quest, number, 0);
+    }
+    assert_eq!(journal.encounters().count(), 1);
+    journal.meet(quest, 0);
+    let text = serde_json::to_string(&journal).unwrap();
+    let journal: Journal = serde_json::from_str(&text).unwrap();
+    assert_eq!(journal.encounters().count(), 0);
+}
+
+#[test]
+fn the_log_names_no_culprit_before_the_hero_has_decided() {
+    for quest in QuestId::ALL {
+        let stages = quest.info().stages;
+        let turning = |stage: &Stage| matches!(stage.tasks, [Task::Betrayal(..)]);
+        let Some(first) = stages.iter().position(turning) else {
+            continue;
+        };
+        for stage in &stages[..first] {
+            for word in ["murder", "poisons", "forged", "her own abduction", "slaves"] {
+                // What somebody claims may be told as a claim.
+                let is_claim = stage.log.contains(" says ");
+                assert!(
+                    is_claim || !stage.log.contains(word),
+                    "{quest:?}: {}",
+                    stage.log
+                );
+            }
+        }
     }
 }

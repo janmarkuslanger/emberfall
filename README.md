@@ -33,6 +33,8 @@ afterwards.
   you pass. Some only trust a hero of a certain level.
 - Not everybody who is kind to you is a friend. Some turn on you, and there are hints for those who look
   closely.
+- The quest log only holds what you have seen. Who is to blame is for you to say, and you can be wrong.
+- Some people travel and fight with you for a while, and on the road you may be followed.
 - The display in the top right corner lists the open tasks of the quest you follow and the way to the
   closest one. Things to examine give off a faint light.
 - The quest log (L) tells the story of each quest so far and lists its tasks.

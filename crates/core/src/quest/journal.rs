@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use super::{Ending, Goal, QuestId, Stage, Task, To};
+use super::{Companion, Ending, Goal, Meeting, Outcome, QuestId, Stage, Task, To};
 use crate::foe::FoeKind;
 use crate::items::ItemId;
 use crate::people::PersonId;
@@ -43,6 +43,9 @@ struct Trail {
     /// Finished tasks of the current stage.
     done: BTreeSet<usize>,
     ending: usize,
+    /// What has happened on the road.
+    #[serde(default)]
+    met: BTreeSet<usize>,
 }
 
 impl Default for Trail {
@@ -51,6 +54,7 @@ impl Default for Trail {
             stages: vec![0],
             done: BTreeSet::new(),
             ending: 0,
+            met: BTreeSet::new(),
         }
     }
 }
@@ -148,16 +152,58 @@ impl Journal {
         self.ending_of(quest).map(|i| quest.info().endings[i])
     }
 
-    /// Whether somebody has turned on the hero, which nobody comes back from.
+    /// Whether somebody has turned on the hero. Nobody comes back from that, except for a last word
+    /// with those who gave up, where they did, and with those who ran, anywhere else.
     pub fn has_turned(&self, person: PersonId) -> bool {
-        let person = person.identity();
+        let who = person.identity();
         self.trails.iter().any(|(quest, trail)| {
             let all = quest.info().stages;
-            let stages = trail.stages.iter().filter_map(|i| all.get(*i));
-            stages
-                .flat_map(|stage| stage.tasks)
-                .any(|task| matches!(task, Task::Betrayal(who, ..) if who.identity() == person))
+            let (now, before) = trail.stages.split_last().unwrap_or((&0, &[]));
+            let turned = |stage: &usize, is_over: bool| {
+                let tasks = all.get(*stage).map_or(&[][..], |stage| stage.tasks);
+                tasks.iter().any(|task| match *task {
+                    Task::Betrayal(at, _, _, outcome) if at.identity() == who => {
+                        !is_over
+                            || match outcome {
+                                Outcome::Death => true,
+                                Outcome::Surrender => at != person,
+                                Outcome::Flight => at == person,
+                            }
+                    }
+                    _ => false,
+                })
+            };
+            turned(now, false) || before.iter().any(|stage| turned(stage, true))
         })
+    }
+
+    /// Everybody who travels with the hero at the moment.
+    pub fn company(&self) -> impl Iterator<Item = (QuestId, &'static Companion)> + '_ {
+        self.active().flat_map(|quest| {
+            let stage = self.stage(quest).unwrap_or(0);
+            let company = quest.info().company.iter();
+            company
+                .filter(move |companion| (companion.from..=companion.to).contains(&stage))
+                .map(move |companion| (quest, companion))
+        })
+    }
+
+    /// What can still happen on the road, with its number.
+    pub fn encounters(&self) -> impl Iterator<Item = (QuestId, usize, Meeting)> + '_ {
+        self.active().flat_map(|quest| {
+            let stage = self.stage(quest);
+            let met = self.trails.get(&quest).map(|trail| &trail.met);
+            let road = quest.info().road.iter().enumerate();
+            road.filter(move |(number, encounter)| {
+                Some(encounter.stage) == stage && met.is_none_or(|met| !met.contains(number))
+            })
+            .map(move |(number, encounter)| (quest, number, encounter.meeting))
+        })
+    }
+
+    /// Remembers that something on the road has happened.
+    pub fn meet(&mut self, quest: QuestId, number: usize) {
+        self.trails.entry(quest).or_default().met.insert(number);
     }
 
     /// The tasks of the current stage with their numbers and whether each is done.

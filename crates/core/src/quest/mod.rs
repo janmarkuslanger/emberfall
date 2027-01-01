@@ -178,7 +178,54 @@ pub enum Task {
     /// Defeat foes that wait at a spot for this quest alone.
     Fight(&'static str, Spot, &'static [FoeKind]),
     /// Somebody turns on the hero where they stand, alone or with others, and is never met again.
-    Betrayal(PersonId, FoeKind, &'static [FoeKind]),
+    Betrayal(PersonId, FoeKind, &'static [FoeKind], Outcome),
+}
+
+/// How a fight against somebody the hero knows ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Death,
+    /// They run once it goes badly for them, to be met again elsewhere.
+    Flight,
+    /// They give up and can be talked to where they turned.
+    Surrender,
+}
+
+impl Outcome {
+    /// The share of their health at which the fight is over.
+    pub fn threshold(self) -> f32 {
+        match self {
+            Self::Death => 0.0,
+            Self::Flight => 0.4,
+            Self::Surrender => 0.25,
+        }
+    }
+}
+
+/// Somebody who travels with the hero between two stages, both included.
+#[derive(Clone, Copy, Debug)]
+pub struct Companion {
+    pub person: PersonId,
+    pub from: usize,
+    pub to: usize,
+    pub fights: bool,
+    /// What they say on the way, one after the other.
+    pub lines: &'static [&'static str],
+}
+
+/// Something that happens on the road during a stage, once, if the hero walks far enough.
+#[derive(Clone, Copy, Debug)]
+pub struct Encounter {
+    pub stage: usize,
+    pub meeting: Meeting,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Meeting {
+    /// Foes, and what the hero notices as they come.
+    Attack(&'static str, &'static [FoeKind]),
+    /// Somebody who has run after the hero to say something.
+    Runner(PersonId, &'static [Say]),
 }
 
 /// Who waits for the hero because of a task, and where.
@@ -187,7 +234,7 @@ pub struct Ambush {
     pub area: AreaId,
     pub tile: (i32, i32),
     /// Somebody the hero knows, and how they fight.
-    pub leader: Option<(PersonId, FoeKind)>,
+    pub leader: Option<(PersonId, FoeKind, Outcome)>,
     pub foes: &'static [FoeKind],
 }
 
@@ -244,10 +291,10 @@ impl Task {
                 leader: None,
                 foes,
             }),
-            Self::Betrayal(person, manner, foes) => Some(Ambush {
+            Self::Betrayal(person, manner, foes, outcome) => Some(Ambush {
                 area: person.area(),
                 tile: person.tile(),
-                leader: Some((person, manner)),
+                leader: Some((person, manner, outcome)),
                 foes,
             }),
             _ => None,
@@ -340,6 +387,8 @@ pub struct Quest {
     pub endings: &'static [Ending],
     /// What can be seen from before the quest is accepted until it is done.
     pub scene: &'static [(Clue, Spot)],
+    pub company: &'static [Companion],
+    pub road: &'static [Encounter],
 }
 
 use tales::{aldermark, cities, country, frosthold, saltmere, traitors, wilds, wyrm};

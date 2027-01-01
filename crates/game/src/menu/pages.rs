@@ -37,6 +37,8 @@ pub enum Page {
     Offer(QuestId, usize),
     /// A conversation about a quest, from a line on.
     Said(Moment, usize),
+    /// Somebody who has run after the hero, from a line on.
+    Runner(QuestId, usize, usize),
     /// The answer to a reply of the hero.
     Answer(Moment, usize),
     /// The result of examining something.
@@ -457,6 +459,7 @@ pub fn world_page(page: &Page, adventure: &Adventure, bindings: &Bindings) -> Vi
         Page::Offer(quest, from) => dialogue::offer(*quest, *from, adventure),
         Page::Said(moment, from) => dialogue::said(*moment, *from, adventure),
         Page::Answer(moment, reply) => dialogue::answer(*moment, *reply, adventure),
+        Page::Runner(quest, number, from) => dialogue::runner(*quest, *number, *from, adventure),
         Page::Found(moment) => dialogue::found(*moment, adventure),
         Page::Reward(quest) => dialogue::reward(*quest, adventure),
         Page::Item(item) => dialogue::item(*item),

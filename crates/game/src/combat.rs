@@ -2,7 +2,7 @@
 
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
-use emberfall_core::quest::Deed;
+use emberfall_core::quest::{Deed, Outcome};
 use emberfall_core::weapon::{Element, WeaponKind};
 
 use emberfall_core::world::AreaMap;
@@ -390,7 +390,7 @@ fn land_strikes(
             continue;
         };
         // The despawn of a foe slain earlier in this loop has not happened yet.
-        if foe.health <= 0.0 {
+        if foe.health <= 0.0 || foe.running.is_some() {
             continue;
         }
         let stats = foe.stats();
@@ -410,7 +410,28 @@ fn land_strikes(
             strike.damage,
             Color::srgb(1.0, 0.95, 0.8),
         );
-        if foe.health > 0.0 {
+        let is_over = match foe.outcome {
+            Outcome::Death => foe.health <= 0.0,
+            outcome => foe.health <= stats.health * outcome.threshold(),
+        };
+        if !is_over {
+            continue;
+        }
+        if foe.outcome != Outcome::Death {
+            // Nobody dies of the blow that made them think again.
+            foe.health = foe.health.max(1.0);
+            foe.burning = 0.0;
+            foe.windup = None;
+            if foe.outcome == Outcome::Flight {
+                foe.running = Some(2.5);
+                toasts.push(format!("{} runs!", stats.name));
+            } else {
+                foe.health = 0.0;
+                commands.entity(strike.target).despawn();
+                toasts.push(format!("{} gives up", stats.name));
+            }
+            let levels = session.hero.gain_xp(stats.xp);
+            toasts.levels(levels, session.hero.level);
             continue;
         }
 

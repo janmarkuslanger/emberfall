@@ -77,7 +77,7 @@ pub const SIX_BADGES: Quest = Quest {
             )],
         ),
         stage(
-            "Ulli wrote that Voss knew a short cut. The other three fled into the Weeping Cave, north of the Old Battlefield, with the pay chest. Find them.",
+            "The other three of the Seventh fled into the Weeping Cave, north of the Old Battlefield, with the pay chest. Find them.",
             &[
                 Fight(
                     "Get past the dead in the cave",
@@ -100,7 +100,7 @@ pub const SIX_BADGES: Quest = Quest {
             ],
         ),
         stage(
-            "The sergeant's roll book names the murderer of the Seventh Watch: Voss let them sit down to eat and then cut them down for the pay. He is waiting for you at the entrance of the cave, with soup.",
+            "You have all six badges, and a roll book with a last page. Read it before you go outside: Voss is waiting at the entrance of the cave, with soup.",
             &[Decide(
                 VossInCave,
                 &[
@@ -123,15 +123,21 @@ pub const SIX_BADGES: Quest = Quest {
                         "Nothing written. Well, well. Then he died quicker than I thought. I will go ahead and tell the city that we have them all. You are a good friend.",
                         To::Stage(7),
                     ),
+                    reply(
+                        "The dead are behind me, and I am frozen. Give me a bowl.",
+                        "That is right. Sit with your back to the wind. There. They all said that it tasted a little different that night, and every one of them finished the bowl.",
+                        To::Stage(10),
+                    ),
                 ],
             )],
         ),
-        stage(
+        stage_to(
             "Voss has put down the ladle and drawn his sword. He stands between you and the way out.",
-            &[Betrayal(VossInCave, TurnedBlade, &[])],
+            &[Betrayal(VossInCave, TurnedBlade, &[], Surrender)],
+            To::Stage(11),
         ),
         stage_to(
-            "Voss is dead. Hesse at Highcroft Farm still believes that he was the kindest of them.",
+            "It is over with Voss. Hesse at Highcroft Farm still believes that he was the kindest of them.",
             &[Talk(
                 Hesse,
                 &[
@@ -168,7 +174,7 @@ pub const SIX_BADGES: Quest = Quest {
         ),
         stage(
             "The watch of Aldermark knows the last page of the roll book by now. Voss is waiting for you where you first met him, and he has heard the voices as well.",
-            &[Betrayal(Voss, TurnedBlade, &[])],
+            &[Betrayal(Voss, TurnedBlade, &[], Death)],
         ),
         stage_to(
             "Voss died in front of the whole watch. Hesse has come as far as Highcroft's fence to hear it.",
@@ -182,6 +188,41 @@ pub const SIX_BADGES: Quest = Quest {
                 ],
             )],
             To::End(1),
+        ),
+        stage_to(
+            "The soup was not only soup. Your hands are heavy, Voss has drawn his sword, and something that smelled the food has come up from below.",
+            &[Betrayal(
+                VossInCave,
+                TurnedBlade,
+                &[Wight, Wight],
+                Surrender,
+            )],
+            To::Stage(11),
+        ),
+        stage(
+            "Voss is on his knees and has thrown his sword away. Decide what happens to him.",
+            &[Decide(
+                VossInCave,
+                &[
+                    Them("Enough. Enough. My knee. It really is bad, that was never a lie."),
+                    You("They gave you their bowls, and you counted them."),
+                    Them(
+                        "I have counted them every night since. Six. Listen, half of it is still there. Nobody has to know. You could be a kind person as well, all winter long.",
+                    ),
+                ],
+                &[
+                    reply(
+                        "You will read the last page aloud, at the gate, yourself.",
+                        "Aloud. With the names. Yes. I know them by heart, I shall not even need the book.",
+                        To::Stage(6),
+                    ),
+                    reply(
+                        "Ulli had no time to ask for anything, either.",
+                        "No. He only asked if there was any bacon left. Make it quick, then. I made it quick.",
+                        To::Stage(6),
+                    ),
+                ],
+            )],
         ),
     ],
     endings: &[
@@ -291,7 +332,7 @@ pub const THE_MAN_WITH_THE_WHITE_DOG: Quest = Quest {
             )],
         ),
         stage(
-            "Runolf says that Isgrim himself burnt down the house and is hunting the only witness. The warrant is dated two days before the fire. Decide what to do with Runolf.",
+            "Runolf and Isgrim tell the same story, each about the other. You still have the warrant. Read it again and decide what to do with Runolf.",
             &[Decide(
                 Runolf,
                 &[Them(
@@ -326,14 +367,15 @@ pub const THE_MAN_WITH_THE_WHITE_DOG: Quest = Quest {
                 ],
             )],
         ),
-        stage(
+        stage_to(
             "Isgrim never meant to leave a witness, and that includes you.",
-            &[Betrayal(IsgrimInCave, TurnedArcher, &[])],
+            &[Betrayal(IsgrimInCave, TurnedArcher, &[], Flight)],
+            To::Stage(10),
         ),
         stage_to(
-            "Isgrim is dead, and Runolf is alive. Tell him that he can sleep.",
+            "Isgrim is dead, and Runolf is alive. He is standing between the houses of Crow's Rest, in daylight. Talk to him.",
             &[Talk(
-                Runolf,
+                RunolfAtCrowsRest,
                 &[
                     You("He will not look for you any more."),
                     Them(
@@ -368,7 +410,7 @@ pub const THE_MAN_WITH_THE_WHITE_DOG: Quest = Quest {
         ),
         stage(
             "Runolf lies dead between you and Isgrim, and Isgrim has put the next arrow on the string.",
-            &[Betrayal(IsgrimInCave, TurnedArcher, &[])],
+            &[Betrayal(IsgrimInCave, TurnedArcher, &[], Death)],
         ),
         stage_to(
             "You led the murderer to his last witness. Tell Ashild at Crow's Rest. Her children will ask.",
@@ -389,6 +431,38 @@ pub const THE_MAN_WITH_THE_WHITE_DOG: Quest = Quest {
             )],
             To::End(1),
         ),
+        stage(
+            "Isgrim has run, and he is bleeding. The tracks lead to Crow's Rest, where Ashild told you about the man with the dog. Runolf is coming with you.",
+            &[Decide(
+                IsgrimAtCrowsRest,
+                &[
+                    Them(
+                        "Not one step closer. The baker and I are just having a talk. She has a knife at her throat, so she mostly listens. Is that you, Runolf? You have grown old.",
+                    ),
+                    You("Let her go. She has never seen you before."),
+                    Them(
+                        "She has now. Do you see how it goes? It never ends, one always leaves somebody over. A horse and one night. Then she can go on baking.",
+                    ),
+                ],
+                &[
+                    reply(
+                        "Take the horse. Let her go.",
+                        "You are a reasonable person. I will remember your face. I remember all of them.",
+                        To::End(2),
+                    ),
+                    reply(
+                        "Look at me, Isgrim. Only at me. Nobody is standing behind you.",
+                        "What a cheap old... Runolf! Get your hands off me! Where is the knife?",
+                        To::Stage(11),
+                    ),
+                ],
+            )],
+        ),
+        stage_to(
+            "Runolf has torn the knife from Isgrim's hand, and Ashild is free. Isgrim still has his bow.",
+            &[Betrayal(IsgrimAtCrowsRest, TurnedArcher, &[], Death)],
+            To::Stage(6),
+        ),
     ],
     endings: &[
         ending(
@@ -401,7 +475,22 @@ pub const THE_MAN_WITH_THE_WHITE_DOG: Quest = Quest {
             220,
             300,
         ),
+        ending(
+            "Ashild bakes with the door bolted now. Runolf has moved on again, in the night. Somewhere there is a manhunter with a good horse, and he remembers two faces.",
+            120,
+            220,
+        ),
     ],
+    company: &[ally(
+        Runolf,
+        10,
+        11,
+        &[
+            "He is bleeding on the left. He will want to rest where it is warm.",
+            "Ashild leaves her door open when she bakes. I told her not to.",
+            "If he looks at you, keep him talking. He likes to be listened to.",
+        ],
+    )],
     ..SIMPLE
 };
 
@@ -496,7 +585,7 @@ pub const THE_SEAL_AND_THE_CANDLE: Quest = Quest {
             )],
         ),
         stage(
-            "The letters are forged, and you delivered them. Find Nickel, who carries letters for Erhard, at Oakhill Farm south-east of Aldermark.",
+            "Mathilda says that there was no green wax in the city in spring, and yet the letters are sealed with it. Find Nickel, a messenger who drinks, at Oakhill Farm south-east of Aldermark.",
             &[Talk(
                 Nickel,
                 &[
@@ -516,7 +605,7 @@ pub const THE_SEAL_AND_THE_CANDLE: Quest = Quest {
             )],
         ),
         stage(
-            "Erhard sold the patrols and used your good name to hang Mathilda for it. He invites you to a supper at Hangman's Oak, west of Aldermark.",
+            "You have heard what Nickel had to say. Erhard is expecting you for a supper at Hangman's Oak, west of Aldermark. He does not know whom you have talked to.",
             &[Decide(
                 ErhardAtOak,
                 &[
@@ -542,12 +631,18 @@ pub const THE_SEAL_AND_THE_CANDLE: Quest = Quest {
                 ],
             )],
         ),
-        stage(
+        stage_to(
             "Erhard has raised his glass, and his two gentlemen have got up from the table.",
-            &[Betrayal(ErhardAtOak, TurnedBlade, &[Bandit, BanditArcher])],
+            &[Betrayal(
+                ErhardAtOak,
+                TurnedBlade,
+                &[Bandit, BanditArcher],
+                Surrender,
+            )],
+            To::Stage(8),
         ),
         stage_to(
-            "Erhard is dead, and his own wax proves the rest. Bring the news to Mathilda in the barracks of Aldermark.",
+            "Erhard will not sell anybody any more, and his own wax proves the rest. Bring the news to Mathilda in the barracks of Aldermark.",
             &[Talk(
                 MathildaInCell,
                 &[
@@ -563,6 +658,33 @@ pub const THE_SEAL_AND_THE_CANDLE: Quest = Quest {
             )],
             To::End(0),
         ),
+        stage(
+            "Erhard is sitting on the ground next to his overturned table, an old man with wine on his collar. Decide what happens to him.",
+            &[Decide(
+                ErhardAtOak,
+                &[
+                    Them(
+                        "Stop. Please. I am sixty-eight. I have never in my life been hit by anybody, can you imagine? One does not know what to do with one's hands.",
+                    ),
+                    You("There is a pen on your table."),
+                    Them(
+                        "You want it in writing. Of course. Or you go and say that it was the wolves. You would be a councillor within the year, I would see to it. Consider it. I am so very good at funerals.",
+                    ),
+                ],
+                &[
+                    reply(
+                        "Write. All nineteen names. And in your own handwriting, this time.",
+                        "My own. I am not sure that I still have one. Give me the ink. The red, please. Let it at least be correct.",
+                        To::Stage(7),
+                    ),
+                    reply(
+                        "It was the wolves, as agreed.",
+                        "Ah. You have learned that from me, too. I really am a good teacher.",
+                        To::Stage(7),
+                    ),
+                ],
+            )],
+        ),
     ],
     endings: &[
         ending(
@@ -576,6 +698,13 @@ pub const THE_SEAL_AND_THE_CANDLE: Quest = Quest {
             120,
         ),
     ],
+    road: &[meet(
+        4,
+        Attack(
+            "Two men have been behind you ever since the city gate",
+            &[Bandit, BanditArcher],
+        ),
+    )],
     ..SIMPLE
 };
 
@@ -677,7 +806,7 @@ pub const THE_LAST_PUPIL: Quest = Quest {
             ],
         ),
         stage(
-            "An old oath keeps Ilmarin alive as long as he defeats his best pupil every twenty years. He has come to the sanctum for the third lesson.",
+            "Seven graves, an eighth that is still empty, and an oath. Read it. Ilmarin has come to the sanctum for the third lesson.",
             &[Decide(
                 IlmarinAtSanctum,
                 &[
@@ -705,8 +834,8 @@ pub const THE_LAST_PUPIL: Quest = Quest {
         ),
         stage_to(
             "Ilmarin has saluted you and drawn his blade. This time, he does not stop before the blow lands.",
-            &[Betrayal(IlmarinAtSanctum, TurnedBlade, &[])],
-            To::Stage(8),
+            &[Betrayal(IlmarinAtSanctum, TurnedBlade, &[], Surrender)],
+            To::Stage(9),
         ),
         stage_to(
             "Sirael has followed you to the sanctum. She has been standing among the graves the whole time.",
@@ -725,7 +854,7 @@ pub const THE_LAST_PUPIL: Quest = Quest {
             To::End(1),
         ),
         stage_to(
-            "Ilmarin is dead. He smiled when he saw the opening. Bring the news to Sirael in Hollowmere.",
+            "Ilmarin is dead. He smiled at the end. Bring the news to Sirael in Hollowmere.",
             &[Talk(
                 Sirael,
                 &[
@@ -745,6 +874,33 @@ pub const THE_LAST_PUPIL: Quest = Quest {
             )],
             To::End(0),
         ),
+        stage(
+            "Ilmarin has let go of his sword, for the first time in a hundred and forty years. He is kneeling among the graves. Decide how the lesson ends.",
+            &[Decide(
+                IlmarinAtSanctum,
+                &[
+                    Them(
+                        "There. There it was, the opening. Did you see it? I have waited for somebody to see it for a hundred and forty years. And now you stop.",
+                    ),
+                    You("You have lost, master."),
+                    Them(
+                        "Not yet. The oath does not know mercy, it only knows swords. Finish it, please. Shoulders down. It is the only thing that I still have to teach you.",
+                    ),
+                ],
+                &[
+                    reply(
+                        "Shoulders down. Left hand higher.",
+                        "Yes. Exactly like that. You are the best that I have ever...",
+                        To::Stage(8),
+                    ),
+                    reply(
+                        "No. You have until morning, and it is a long way to Hollowmere. Go and tell her.",
+                        "Without a fight? That was never... I will be so old when I get there. She will not recognise me. Yes. Perhaps it is better if she does not have to recognise me.",
+                        To::End(2),
+                    ),
+                ],
+            )],
+        ),
     ],
     endings: &[
         ending(
@@ -757,7 +913,27 @@ pub const THE_LAST_PUPIL: Quest = Quest {
             200,
             480,
         ),
+        ending(
+            "He did get there. Sirael opened the door to a man of a hundred years, and then of two hundred, and he told her all seven names before he sat down. There was firewood enough for the whole winter.",
+            200,
+            500,
+        ),
     ],
+    road: &[meet(
+        4,
+        Runner(
+            Sirael,
+            &[
+                Them(
+                    "Wait! Wait, please. I am not used to running. You asked me how he died. In twenty years, nobody has asked me that, and now I cannot stop.",
+                ),
+                You("Go home. I will come and tell you."),
+                Them(
+                    "People have always come and told me. I am going to follow you. You do not have to wait for me, I know the way. I have only never walked it to the end.",
+                ),
+            ],
+        ),
+    )],
     ..SIMPLE
 };
 
@@ -847,7 +1023,7 @@ pub const THE_HANDS_OF_SISTER_CLEMENCE: Quest = Quest {
             ],
         ),
         stage(
-            "The fever follows Sister Clemence, and not the other way round. Many of her dead lie in the Bog Graves, far in the west. Search there, and bring her tonic to Nolwen at the Eeler's Hut, who knows about herbs.",
+            "Many of those who have died of the fever lie in the Bog Graves, far in the west. Look for what they have in common. And let Nolwen at the Eeler's Hut, who knows about herbs, have a look at the tonic.",
             &[
                 find(
                     "Look at the newer graves",
@@ -875,7 +1051,7 @@ pub const THE_HANDS_OF_SISTER_CLEMENCE: Quest = Quest {
             ],
         ),
         stage(
-            "Clemence poisons the people whom she nurses. She is praying at the Sunken Abbey, west of Greywater. Confront her.",
+            "You have the book from the graves, and you know what is in the cup. Clemence is praying at the Sunken Abbey, west of Greywater. Tell her whom you suspect.",
             &[Decide(
                 ClemenceAtAbbey,
                 &[
@@ -898,12 +1074,18 @@ pub const THE_HANDS_OF_SISTER_CLEMENCE: Quest = Quest {
                         "One more time. Yes. Yes, I can do that. Here. They must take it all at once, before the night, and they shall know that it comes from me. Promise me that they will know.",
                         To::Stage(7),
                     ),
+                    reply(
+                        "Somebody is mixing poison into your medicine, sister. Nolwen knew at once what it was.",
+                        "Nolwen? She did know it very quickly, did she not? Oh, and I have bought my herbs from her. Go to her, please. Do not let her talk you round. I will go back and sit with them until you come.",
+                        To::Stage(10),
+                    ),
                 ],
             )],
         ),
-        stage(
+        stage_to(
             "Clemence has lit the oil in her cup, and she is still speaking softly.",
-            &[Betrayal(ClemenceAtAbbey, TurnedMage, &[])],
+            &[Betrayal(ClemenceAtAbbey, TurnedMage, &[], Flight)],
+            To::Stage(12),
         ),
         stage_to(
             "Clemence is dead. Tell Bettris in Reedham to pour away the cups.",
@@ -940,7 +1122,7 @@ pub const THE_HANDS_OF_SISTER_CLEMENCE: Quest = Quest {
         ),
         stage(
             "The cure was meant to kill all of Reedham at once, and by your hand. Clemence is waiting in the village.",
-            &[Betrayal(Clemence, TurnedMage, &[])],
+            &[Betrayal(Clemence, TurnedMage, &[], Death)],
         ),
         stage_to(
             "Clemence fell in front of the doors behind which she nursed. Bettris has seen it all. Talk to her.",
@@ -958,6 +1140,59 @@ pub const THE_HANDS_OF_SISTER_CLEMENCE: Quest = Quest {
             )],
             To::End(1),
         ),
+        stage(
+            "Clemence suspects Nolwen, the herbalist who recognised the poison. Confront Nolwen at the Eeler's Hut.",
+            &[Talk(
+                Nolwen,
+                &[
+                    You("You knew at once what was in the cup. Did you put it there?"),
+                    Them(
+                        "I told you to stop drinking it! Is that what one does, when one wants to poison somebody? Who carved the crosses? Who wrote the book? Whose hand is that?",
+                    ),
+                    You("She said that she would sit with them until I come."),
+                    Them(
+                        "And you let her go? It is evening. She brings the cups in the evening. Run, you fool.",
+                    ),
+                ],
+            )],
+        ),
+        stage_to(
+            "The cup is empty, and it was the wrong word at the wrong time. Clemence is standing in Reedham with a clean apron and is no longer pretending.",
+            &[Betrayal(Clemence, TurnedMage, &[], Death)],
+            To::End(2),
+        ),
+        stage(
+            "Clemence has run back to the people who need her. She is in Reedham, and she has got old Bettris by the arm.",
+            &[Decide(
+                Clemence,
+                &[
+                    Them(
+                        "Quietly, please. This is a sickroom. Bettris and I are just having our cup. Drink, my dear. Are you not going to say thank you?",
+                    ),
+                    You("Let go of her, Clemence."),
+                    Them(
+                        "If you come closer, I will tip it up. She is eighty. Nobody will ask. Everybody will only say how good I was to her.",
+                    ),
+                ],
+                &[
+                    reply(
+                        "Help me, sister. I have drunk it after all. Everything is spinning.",
+                        "Oh. Oh, you poor thing. Why did you not say so? Sit down, I am coming. Let me see your eyes... But they are quite clear. You are not ill. You are not ill at all!",
+                        To::Stage(13),
+                    ),
+                    reply(
+                        "Put the cup down, or you are dead.",
+                        "You see, Bettris, that is how they talk to me. Drink up. All of it. There. Now we are both calm.",
+                        To::Stage(11),
+                    ),
+                ],
+            )],
+        ),
+        stage_to(
+            "Clemence has let go of Bettris, and the cup is lying broken on the ground. There is nobody between the two of you any more.",
+            &[Betrayal(Clemence, TurnedMage, &[], Death)],
+            To::Stage(6),
+        ),
     ],
     endings: &[
         ending(
@@ -969,6 +1204,11 @@ pub const THE_HANDS_OF_SISTER_CLEMENCE: Quest = Quest {
             "They burnt the paper in Reedham, and the apron. Bettris has kept the comb.",
             220,
             420,
+        ),
+        ending(
+            "Bettris had drunk her cup, and did not say thank you. She was the thirty-second. The others in Reedham got up again, one after another, within a week.",
+            150,
+            300,
         ),
     ],
     ..SIMPLE
