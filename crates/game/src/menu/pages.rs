@@ -126,7 +126,7 @@ pub struct Draft {
 impl Default for Draft {
     fn default() -> Self {
         Self {
-            name: "Wanderer".into(),
+            name: String::new(),
             gender: Gender::Female,
             race: Race::Human,
             class: Class::Swordsman,
@@ -377,7 +377,7 @@ fn create(slot: Slot, draft: &Draft) -> View {
         picture: Some(Picture::Hero(draft.gender, draft.race, draft.class)),
         ..View::new("Who Are You?", body)
     }
-    .note(format!("Name (type):  {}_", draft.name))
+    .highlight(format!("Your name:  {}_", draft.name))
     .row(
         format!("Gender:  {}", draft.gender.label()),
         Action::NextGender,
@@ -388,7 +388,7 @@ fn create(slot: Slot, draft: &Draft) -> View {
         Action::NextClass,
     );
     let view = if draft.name.trim().is_empty() {
-        view.note("Enter a name to begin")
+        view.note("Type a name to begin")
     } else {
         view.row("Begin the adventure", Action::Begin(slot))
     };
@@ -540,9 +540,11 @@ mod tests {
     fn a_hero_needs_a_name() {
         let slot = Slot::ALL[0];
         let mut draft = Draft::default();
-        assert!(offers(&create(slot, &draft), &Action::Begin(slot)));
-        draft.name = "  ".into();
-        assert!(!offers(&create(slot, &draft), &Action::Begin(slot)));
+        for (name, is_enough) in [("", false), ("  ", false), ("Liv", true)] {
+            draft.name = name.into();
+            let view = create(slot, &draft);
+            assert_eq!(offers(&view, &Action::Begin(slot)), is_enough, "{name:?}");
+        }
     }
 
     #[test]

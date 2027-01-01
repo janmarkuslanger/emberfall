@@ -78,6 +78,20 @@ impl Game {
         self.wait(2);
     }
 
+    fn type_text(&mut self, text: &str) {
+        for letter in text.chars() {
+            self.app.world_mut().write_message(KeyboardInput {
+                key_code: KeyCode::F35,
+                logical_key: Key::Character(letter.to_string().into()),
+                state: ButtonState::Pressed,
+                text: Some(letter.to_string().into()),
+                repeat: false,
+                window: Entity::PLACEHOLDER,
+            });
+            self.wait(1);
+        }
+    }
+
     fn mouse(&mut self, state: ButtonState) {
         self.app.world_mut().write_message(MouseButtonInput {
             button: MouseButton::Left,
@@ -102,6 +116,7 @@ impl Game {
         (0..slot).for_each(|_| self.press(KeyCode::ArrowDown));
         self.press(KeyCode::Enter);
         assert_eq!(self.page(), Some(Page::Create(Slot::ALL[slot])));
+        self.type_text("Liv");
         // Gender, race, class: each press moves on to the next class.
         self.press(KeyCode::ArrowDown);
         self.press(KeyCode::ArrowDown);
@@ -115,6 +130,7 @@ impl Game {
         self.press(KeyCode::Enter);
         assert_eq!(self.scene(), Scene::World);
         assert_eq!(self.session().hero.class, class);
+        assert_eq!(self.session().hero.name, "Liv");
         assert_eq!(self.page(), None);
     }
 
@@ -890,10 +906,13 @@ fn companions_follow_the_hero_and_fight() {
     session.area = goal.area;
     session.position = tile_centre(map.free_near(goal.tile));
     world.resource_mut::<NextState<Scene>>().set(Scene::Loading);
+    let xp = |game: &Game| (game.session().hero.level, game.session().hero.xp);
+    let before = xp(&game);
     for _ in 0..3000 {
         game.wait(1);
         game.app.world_mut().resource_mut::<Session>().hero.health = 1.0e6;
-        if game.session().journal.open_tasks(quest).count() == 1 {
+        // Only a slain foe earns anything, and the hero has not struck one.
+        if xp(&game) != before {
             return;
         }
     }
