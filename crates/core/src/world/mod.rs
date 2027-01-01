@@ -13,7 +13,7 @@ mod props;
 
 pub use area::{AreaId, BuildingId, Portal};
 pub use cave::chamber;
-pub use climate::{HEARTH, Region};
+pub use climate::{HEARTH, Region, is_open_sea};
 pub use interior::entry;
 pub use props::{Ground, Prop, PropKind};
 

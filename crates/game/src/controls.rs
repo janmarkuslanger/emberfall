@@ -23,10 +23,11 @@ pub enum Control {
     Map,
     Save,
     Skills,
+    Minimap,
 }
 
 impl Control {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Up,
         Self::Down,
         Self::Left,
@@ -41,6 +42,7 @@ impl Control {
         Self::Map,
         Self::Save,
         Self::Skills,
+        Self::Minimap,
     ];
 
     pub fn label(self) -> &'static str {
@@ -59,6 +61,7 @@ impl Control {
             Self::Map => "Map",
             Self::Save => "Save",
             Self::Skills => "Skills",
+            Self::Minimap => "Small map on or off",
         }
     }
 
@@ -80,13 +83,16 @@ impl Control {
             Self::Map => KeyCode::KeyM,
             Self::Save => KeyCode::KeyP,
             Self::Skills => KeyCode::KeyK,
+            Self::Minimap => KeyCode::KeyN,
         }
     }
 }
 
+/// Controls that files from older versions do not know.
+const NEWER: [Control; 2] = [Control::Skills, Control::Minimap];
+
 /// More keys than there are other controls, so that one of them is always free.
-const SPARE_KEYS: [KeyCode; 14] = [
-    KeyCode::KeyK,
+const SPARE_KEYS: [KeyCode; 17] = [
     KeyCode::KeyC,
     KeyCode::KeyN,
     KeyCode::KeyB,
@@ -100,6 +106,10 @@ const SPARE_KEYS: [KeyCode; 14] = [
     KeyCode::KeyT,
     KeyCode::KeyY,
     KeyCode::KeyZ,
+    KeyCode::KeyJ,
+    KeyCode::KeyL,
+    KeyCode::KeyP,
+    KeyCode::KeyQ,
 ];
 
 /// A key by its position on the keyboard, and what is printed on it.
@@ -129,13 +139,16 @@ impl TryFrom<BTreeMap<Control, BoundKey>> for Bindings {
     type Error = String;
 
     fn try_from(mut keys: BTreeMap<Control, BoundKey>) -> Result<Self, String> {
-        // Keys that were chosen before there were skills do not say how to open them.
-        if !keys.contains_key(&Control::Skills) {
+        for control in NEWER {
+            if keys.contains_key(&control) {
+                continue;
+            }
             let is_free = |code: &KeyCode| keys.values().all(|key| key.code != *code);
-            let code = SPARE_KEYS.into_iter().find(is_free);
-            let code = code.ok_or("no key is left for the skills")?;
+            let mut codes = std::iter::once(control.default_key()).chain(SPARE_KEYS);
+            let code = codes.find(is_free);
+            let code = code.ok_or_else(|| format!("no key is left for {control:?}"))?;
             let label = code_name(code);
-            keys.insert(Control::Skills, BoundKey { code, label });
+            keys.insert(control, BoundKey { code, label });
         }
         let mut taken = BTreeSet::new();
         for control in Control::ALL {
@@ -337,13 +350,13 @@ mod tests {
     }
 
     #[test]
-    fn keys_from_before_there_were_skills_get_a_free_one() {
+    fn controls_that_an_older_file_does_not_know_get_a_free_key() {
         let load = |skills_key_is_taken: bool| {
             let mut bindings = Bindings::default();
             if skills_key_is_taken {
                 assert!(bindings.assign(Control::Dash, KeyCode::KeyK, &printed("k")));
             }
-            bindings.0.remove(&Control::Skills);
+            bindings.0.retain(|control, _| !NEWER.contains(control));
             let json = serde_json::to_string(&bindings).unwrap();
             serde_json::from_str::<Bindings>(&json).unwrap()
         };

@@ -144,16 +144,27 @@ fn sound(x: i32, y: i32) -> f32 {
     (1.0 - dx.hypot(dy)).max(0.0)
 }
 
-/// How many tiles inland a tile lies; below zero is the open sea. The island is a square with round
-/// corners, and its coast wanders.
-fn inland(seed: u64, x: i32, y: i32) -> f32 {
+/// Distance from the middle of the map, measured so that equal distances form a square with round
+/// corners.
+fn from_middle(x: i32, y: i32) -> f32 {
     let (dx, dy) = ((x - SIZE / 2) as f32, (y - SIZE / 2) as f32);
-    let from_middle = (dx.powi(4) + dy.powi(4)).powf(0.25);
-    if from_middle < COAST - CAPES || from_middle > COAST + CAPES {
-        return COAST - from_middle;
+    (dx.powi(4) + dy.powi(4)).powf(0.25)
+}
+
+/// Whether a tile lies so far out that there is no land in any world. Everybody knows about that.
+pub fn is_open_sea((x, y): (i32, i32)) -> bool {
+    from_middle(x, y) > COAST + CAPES / 2.0
+}
+
+/// How many tiles inland a tile lies; below zero is the sea. The coast of the island wanders.
+fn inland(seed: u64, x: i32, y: i32) -> f32 {
+    let from_coast = COAST - from_middle(x, y);
+    // Far from the coast, no cape and no bay makes a difference.
+    if from_coast.abs() > CAPES / 2.0 + SHORE {
+        return from_coast;
     }
     let cape = fbm(seed ^ 0xC0A57, x as f32 / 260.0, y as f32 / 260.0) - 0.5;
-    COAST + cape * CAPES - from_middle
+    from_coast + cape * CAPES
 }
 
 pub(super) fn wild_ground(seed: u64, x: i32, y: i32) -> Ground {

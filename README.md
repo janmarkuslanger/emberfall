@@ -22,6 +22,7 @@ their own as well: six chambers in the rock, and the deeper, the worse.
 
 The map (M) is empty at first. It fills in as far as you have travelled, and places appear once you
 have found them or a quest has told you about them. It shows the surroundings or the whole world.
+A small map in the corner shows what is close by and which way your goal lies; N puts it away.
 
 ## Quests
 
@@ -150,6 +151,7 @@ Trails that leave the roads show as gaps between the trees. They lead to places 
 | Q / R            | Health / mana potion       |
 | I / L / M        | Pack / quest log / map     |
 | K                | Skills                     |
+| N                | Small map on or off        |
 | P                | Save                       |
 | Esc              | Pause, close               |
 

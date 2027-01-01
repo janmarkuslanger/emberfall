@@ -121,6 +121,7 @@ pub enum Action {
     ChangeMusic,
     ChangeSounds,
     ToggleFullscreen,
+    ToggleMinimap,
     ResetKeys,
 }
 

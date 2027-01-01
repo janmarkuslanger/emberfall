@@ -53,6 +53,8 @@ pub struct Settings {
     pub music: Volume,
     pub sounds: Volume,
     pub fullscreen: bool,
+    /// Whether the small map is shown in the corner.
+    pub minimap: bool,
 }
 
 impl Default for Settings {
@@ -61,6 +63,7 @@ impl Default for Settings {
             music: Volume(4),
             sounds: Volume(4),
             fullscreen: false,
+            minimap: true,
         }
     }
 }

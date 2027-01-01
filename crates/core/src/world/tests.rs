@@ -188,6 +188,8 @@ fn the_land_is_an_island_with_room_for_more_around_it() {
             .map(to_edge)
             .min();
         assert!(coast.unwrap() > 100, "seed {seed}: {coast:?}");
+        let mut sea = (0..SIZE).flat_map(|y| (0..SIZE).map(move |x| (x, y)));
+        assert!(sea.all(|(x, y)| !is_open_sea((x, y)) || map.ground(x, y) == Ground::Water));
     }
 }
 

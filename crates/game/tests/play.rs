@@ -325,6 +325,23 @@ fn settings_work_at_once_and_after_a_restart() {
 }
 
 #[test]
+fn the_small_map_can_be_put_away_for_good() {
+    let mut game = Game::start("minimap");
+    game.begin();
+    let is_shown = |game: &Game| {
+        let text = std::fs::read_to_string(game.saves.directory().join("settings.json"));
+        let file: serde_json::Value = serde_json::from_str(&text.unwrap()).unwrap();
+        file["minimap"].as_bool().unwrap()
+    };
+    game.press(KeyCode::KeyN);
+    assert!(!is_shown(&game));
+    let mut again = Game::start_with(game.saves.clone());
+    again.begin();
+    again.press(KeyCode::KeyN);
+    assert!(is_shown(&again), "one step on from what was saved");
+}
+
+#[test]
 fn the_world_stands_still_while_a_menu_is_open() {
     let mut game = Game::start("pause");
     game.begin();

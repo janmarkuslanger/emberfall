@@ -17,6 +17,7 @@ use bevy::prelude::*;
 use emberfall_core::adventure::Adventure;
 use emberfall_core::hero::{Class, Gender, Hero, Race};
 
+pub use map::{cut, fog};
 use pages::{Action, Draft};
 pub use pages::{Moment, Page, Scale};
 pub use quest_log::{next_chapter, task as describe_task};
@@ -173,9 +174,14 @@ fn shortcuts(
         }
         return;
     }
-    if controls.just_pressed(Control::Save) && menu.0.is_none() {
-        chosen.write(Chosen(Action::Save));
-        return;
+    for (control, action) in [
+        (Control::Save, Action::Save),
+        (Control::Minimap, Action::ToggleMinimap),
+    ] {
+        if controls.just_pressed(control) && menu.0.is_none() {
+            chosen.write(Chosen(action));
+            return;
+        }
     }
     for (control, page) in [
         (Control::Pack, Page::Pack),
@@ -278,6 +284,10 @@ fn carry_out(
             }
             Action::ToggleFullscreen => {
                 settings.fullscreen = !settings.fullscreen;
+                keep_settings(&saves, &settings, &mut menu);
+            }
+            Action::ToggleMinimap => {
+                settings.minimap = !settings.minimap;
                 keep_settings(&saves, &settings, &mut menu);
             }
             Action::ResetKeys => {

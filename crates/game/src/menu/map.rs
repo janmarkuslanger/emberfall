@@ -4,7 +4,7 @@ use bevy::image::ImageSampler;
 use bevy::prelude::*;
 use emberfall_core::places::{PlaceId, PlaceKind};
 use emberfall_core::survey::{SQUARES, Survey};
-use emberfall_core::world::{SIZE, TILE};
+use emberfall_core::world::{SIZE, TILE, is_open_sea};
 
 use super::pages::Scale;
 use super::parts::{GOLD, text};
@@ -33,12 +33,26 @@ impl Scale {
     }
 }
 
-/// Covers what the hero has not seen, one pixel per square.
-fn fog(survey: &Survey) -> Image {
+/// The part of a square picture of the world that shows `edge` tiles from a south-western corner.
+pub fn cut(corner: Vec2, edge: f32, pixels: f32) -> Rect {
+    // Images count from the north.
+    let top = SIZE as f32 - corner.y - edge;
+    let rect = Rect::new(corner.x, top, corner.x + edge, top + edge);
+    let shrink = pixels / SIZE as f32;
+    Rect {
+        min: rect.min * shrink,
+        max: rect.max * shrink,
+    }
+}
+
+/// Covers the land that the hero has not seen, one pixel per square.
+pub fn fog(survey: &Survey) -> Image {
     let mut canvas = Canvas::new(SQUARES, SQUARES);
     for y in 0..SQUARES {
         for x in 0..SQUARES {
-            if !survey.knows((x, y)) {
+            let centre = ((x * 2 + 1) * SIZE, (y * 2 + 1) * SIZE);
+            let centre = (centre.0 / (2 * SQUARES), centre.1 / (2 * SQUARES));
+            if !survey.knows((x, y)) && !is_open_sea(centre) {
                 canvas.set(x, SQUARES - 1 - y, UNKNOWN);
             }
         }
@@ -61,21 +75,11 @@ pub(super) fn map_picture(
         .unwrap_or_default();
     let hero = Vec2::from(session.outdoors_position()) / TILE;
     let (corner, edge) = scale.window(hero);
-    // Images count from the north.
-    let cut = |pixels: f32| {
-        let top = SIZE as f32 - corner.y - edge;
-        let rect = Rect::new(corner.x, top, corner.x + edge, top + edge);
-        let shrink = pixels / SIZE as f32;
-        Some(Rect {
-            min: rect.min * shrink,
-            max: rect.max * shrink,
-        })
-    };
     panel
         .spawn((
             ImageNode {
                 image: chart.0.clone(),
-                rect: cut(SIZE as f32),
+                rect: Some(cut(corner, edge, SIZE as f32)),
                 ..default()
             },
             Node {
@@ -91,7 +95,7 @@ pub(super) fn map_picture(
             map.spawn((
                 ImageNode {
                     image: images.add(fog(&session.survey)),
-                    rect: cut(SQUARES as f32),
+                    rect: Some(cut(corner, edge, SQUARES as f32)),
                     ..default()
                 },
                 Node {

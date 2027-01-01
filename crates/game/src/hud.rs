@@ -12,6 +12,7 @@ use emberfall_core::world::{AreaId, TILE, tile_centre, way_in};
 use crate::controls::{Control, Controls};
 use crate::folk::Prompt;
 use crate::menu::{describe_task, next_chapter};
+use crate::minimap::minimap;
 use crate::{Play, Scene, Session};
 
 const TOAST_SECONDS: f32 = 4.5;
@@ -226,7 +227,10 @@ fn spawn(mut commands: Commands) {
                 ..corner(auto(), px(18), px(16), auto())
             },
         ))
-        .with_child((label(Label::Quest, 14.0, gold, Justify::Right), plate()));
+        .with_children(|parent| {
+            parent.spawn(minimap());
+            parent.spawn((label(Label::Quest, 14.0, gold, Justify::Right), plate()));
+        });
     commands
         .spawn((scoped.clone(), corner(px(18), auto(), px(16), auto())))
         .with_child((label(Label::Toasts, 15.0, pale, Justify::Left), plate()));
