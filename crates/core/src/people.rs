@@ -6,6 +6,7 @@ mod highspire;
 mod ironmoor;
 mod qaresh;
 mod saltmere;
+mod traitors;
 
 use crate::catalogue::catalogue;
 use crate::hero::{Attribute, Gender, Race};
@@ -27,6 +28,10 @@ pub enum Presence {
     Always,
     /// Only while a quest is between two of its stages, both included.
     During(QuestId, usize, usize),
+    /// Except while a quest is between two of its stages, both included.
+    Away(QuestId, usize, usize),
+    /// Until a quest reaches a stage.
+    Before(QuestId, usize),
     /// Until a quest is done.
     Until(QuestId),
     /// Until a quest is done in a certain way.
@@ -488,7 +493,7 @@ catalogue! {
         Lis => soul("Lis", "Emmerich's sister", Female, Human, TidewaterGrotto, (5, -2), "I can breathe.").present(Presence::During(QuestId::TheFalseRelic, 3, 3)),
         Tamlin => soul("Tamlin", "The drowned man", Male, Human, TidewaterGrotto, (3, 2), "Not with the light, please.").present(Presence::During(QuestId::TheSingerAndTheSea, 3, 3)),
         Yrsa => soul("Yrsa", "Girl in the snow", Female, Human, FrostfangDen, (-2, 2), "Shh.").young().present(Presence::During(QuestId::TheChildInTheSnow, 2, 2)),
-        LittleEirik => soul("Eirik Gunnarson", "Gunnar's son", Male, Human, RavenKeep, (0, 3), "I am not crying.").young().present(Presence::During(QuestId::TheTraitorOfFrosthold, 3, 3)),
+        LittleEirik => soul("Eirik Gunnarson", "Gunnar's son", Male, Human, RavenKeep, (-3, 1), "I am not crying.").young().present(Presence::During(QuestId::TheTraitorOfFrosthold, 3, 3)),
         Skarde => soul("Skarde", "Moss gatherer", Male, Human, FrostveinCavern, (3, 2), "Hm. Hm hm.").present(Presence::During(QuestId::TheWeaversDebt, 0, 0)),
         Hob => soul("Hob", "Man for odd jobs", Male, Human, BurntFarm, (-2, 0), "I was never here.").present(Presence::During(QuestId::TheWitchOfMillbrook, 2, 2)),
         Torben => soul("Torben", "Scarecrow", Male, Human, OakhillFarm, (7, -5), "...").present(Presence::During(QuestId::TheScarecrowsEyes, 1, 2)),
@@ -705,6 +710,55 @@ catalogue! {
         Torhild => highspire::TORHILD,
         Jostein => highspire::JOSTEIN,
         // End of the cities.
+        // Trust and treason.
+        Voss => traitors::VOSS,
+        VossAtField => traitors::VOSS_AT_FIELD,
+        VossInCave => traitors::VOSS_IN_CAVE,
+        Hesse => traitors::HESSE,
+        Isgrim => traitors::ISGRIM,
+        IsgrimInCave => traitors::ISGRIM_IN_CAVE,
+        Ashild => traitors::ASHILD,
+        Runolf => traitors::RUNOLF,
+        Erhard => traitors::ERHARD,
+        ErhardAtOak => traitors::ERHARD_AT_OAK,
+        Mathilda => traitors::MATHILDA,
+        MathildaInCell => traitors::MATHILDA_IN_CELL,
+        Nickel => traitors::NICKEL,
+        Ilmarin => traitors::ILMARIN,
+        IlmarinAtSanctum => traitors::ILMARIN_AT_SANCTUM,
+        Sirael => traitors::SIRAEL,
+        SiraelAtSanctum => traitors::SIRAEL_AT_SANCTUM,
+        Clemence => traitors::CLEMENCE,
+        ClemenceAtAbbey => traitors::CLEMENCE_AT_ABBEY,
+        Bettris => traitors::BETTRIS,
+        Garrow => traitors::GARROW,
+        Nolwen => traitors::NOLWEN,
+        Carrow => traitors::CARROW,
+        CarrowAtStones => traitors::CARROW_AT_STONES,
+        Jennet => traitors::JENNET,
+        Piran => traitors::PIRAN,
+        PiranInChains => traitors::PIRAN_IN_CHAINS,
+        Firouz => traitors::FIROUZ,
+        Shadi => traitors::SHADI,
+        YasminAtBones => traitors::YASMIN_AT_BONES,
+        YasminAtTemple => traitors::YASMIN_AT_TEMPLE,
+        Quirin => traitors::QUIRIN,
+        Hark => traitors::HARK,
+        HarkAtFalls => traitors::HARK_AT_FALLS,
+        HarkAtOssuary => traitors::HARK_AT_OSSUARY,
+        Tilly => traitors::TILLY,
+        TillyAtFalls => traitors::TILLY_AT_FALLS,
+        TillyAtOssuary => traitors::TILLY_AT_OSSUARY,
+        Severin => traitors::SEVERIN,
+        Adelind => traitors::ADELIND,
+        Poldi => traitors::POLDI,
+        PoldiAtCellar => traitors::POLDI_AT_CELLAR,
+        Gils => traitors::GILS,
+        Thekla => traitors::THEKLA,
+        TheklaAtHut => traitors::THEKLA_AT_HUT,
+        Lorcan => traitors::LORCAN,
+        Wob => traitors::WOB,
+
     }
 }
 
@@ -737,15 +791,29 @@ impl PersonId {
         (x + dx, y + dy)
     }
 
+    /// Who they are. Some are met in several places; those entries share a name.
+    pub fn identity(self) -> Self {
+        let name = self.info().name;
+        let mut all = Self::ALL.into_iter();
+        all.find(|other| other.info().name == name).unwrap_or(self)
+    }
+
     /// Whether they can be met right now.
     pub fn is_present(self, journal: &Journal) -> bool {
-        match self.info().presence {
+        let is_around = match self.info().presence {
             Presence::Always => true,
             Presence::During(quest, from, to) => journal
                 .stage(quest)
                 .is_some_and(|stage| (from..=to).contains(&stage)),
+            Presence::Away(quest, from, to) => !journal
+                .stage(quest)
+                .is_some_and(|stage| (from..=to).contains(&stage)),
+            Presence::Before(quest, end) => {
+                !journal.is_done(quest) && journal.stage(quest).is_none_or(|stage| stage < end)
+            }
             Presence::Until(quest) => !journal.is_done(quest),
             Presence::UntilEnding(quest, ending) => journal.ending_of(quest) != Some(ending),
-        }
+        };
+        is_around && !journal.has_turned(self)
     }
 }

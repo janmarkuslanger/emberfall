@@ -8,6 +8,7 @@ mod highspire;
 mod ironmoor;
 mod qaresh;
 mod saltmere;
+mod traitors;
 
 use crate::catalogue::catalogue;
 
@@ -254,5 +255,25 @@ catalogue! {
         GerwinLedger => highspire::GERWIN_LEDGER,
         LateAdmission => highspire::LATE_ADMISSION,
         // End of the cities.
+        // Trust and treason.
+        SeventhBadges => traitors::SEVENTH_BADGES,
+        UlliLetter => traitors::ULLI_LETTER,
+        SeventhRollBook => traitors::SEVENTH_ROLL_BOOK,
+        RunolfWarrant => traitors::RUNOLF_WARRANT,
+        SnowCollar => traitors::SNOW_COLLAR,
+        GreenWaxLetters => traitors::GREEN_WAX_LETTERS,
+        PracticeBlade => traitors::PRACTICE_BLADE,
+        OathOfTheBlade => traitors::OATH_OF_THE_BLADE,
+        ClemenceTonic => traitors::CLEMENCE_TONIC,
+        BookOfThanks => traitors::BOOK_OF_THANKS,
+        SilverThimble => traitors::SILVER_THIMBLE,
+        MarigoldLedger => traitors::MARIGOLD_LEDGER,
+        PlanOfTheHouse => traitors::PLAN_OF_THE_HOUSE,
+        VaultKey => traitors::VAULT_KEY,
+        IronKey => traitors::IRON_KEY,
+        QuirinLetter => traitors::QUIRIN_LETTER,
+        GuestBook => traitors::GUEST_BOOK,
+        StoreBook => traitors::STORE_BOOK,
+        HalfLetter => traitors::HALF_LETTER,
     }
 }

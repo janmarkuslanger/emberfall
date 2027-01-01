@@ -655,7 +655,7 @@ fn every_quest_can_be_played_through_people_clues_and_fights() {
                     travel_to(&mut game, task.goal().unwrap());
                     examine(&mut game, search.spot);
                 }
-                Task::Fight(..) => travel_to(&mut game, task.goal().unwrap()),
+                Task::Fight(..) | Task::Betrayal(..) => travel_to(&mut game, task.goal().unwrap()),
                 // Foes, flowers, chests and places have tests of their own.
                 _ => {
                     let mut session = game.app.world_mut().resource_mut::<Session>();
@@ -678,4 +678,38 @@ fn every_quest_can_be_played_through_people_clues_and_fights() {
     }
     let journal = &game.session().journal;
     assert!(QuestId::ALL.into_iter().all(|quest| journal.is_done(quest)));
+}
+
+#[test]
+fn somebody_the_hero_trusted_becomes_a_foe_where_they_stood() {
+    let quest = QuestId::SixBadges;
+    let mut game = Game::start("betrayal");
+    game.begin();
+    game.app.world_mut().resource_mut::<Session>().hero.level = 3;
+    game.app.world_mut().resource_mut::<Session>().accept(quest);
+    // Up to the supper in the cave, without the way there.
+    while game.session().journal.stage(quest) != Some(4) {
+        let mut session = game.app.world_mut().resource_mut::<Session>();
+        let (number, _) = session.journal.open_tasks(quest).next().unwrap();
+        session.complete(quest, number, None);
+    }
+    let voss = PersonId::VossInCave;
+    let (_, task) = game.session().journal.open_tasks(quest).next().unwrap();
+    travel_to(&mut game, task.goal().unwrap());
+    talk_to(&mut game, voss);
+    assert_eq!(game.session().journal.stage(quest), Some(5));
+    game.wait(3);
+
+    let world = game.app.world_mut();
+    let mut foes = world.query::<(Entity, &Foe)>();
+    let (him, foe) = foes
+        .iter(world)
+        .find(|(_, foe)| foe.person == Some(voss))
+        .expect("Voss as a foe");
+    assert_eq!(foe.stats().name, "Voss");
+    world.despawn(him);
+    game.wait(3);
+    game.press(KeyCode::KeyE);
+    assert_ne!(game.page(), Some(Page::Talk(voss)), "he is still talking");
+    assert_eq!(game.session().journal.stage(quest), Some(6));
 }

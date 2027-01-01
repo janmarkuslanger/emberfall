@@ -177,6 +177,18 @@ pub enum Task {
     Search(Search),
     /// Defeat foes that wait at a spot for this quest alone.
     Fight(&'static str, Spot, &'static [FoeKind]),
+    /// Somebody turns on the hero where they stand, alone or with others, and is never met again.
+    Betrayal(PersonId, FoeKind, &'static [FoeKind]),
+}
+
+/// Who waits for the hero because of a task, and where.
+#[derive(Clone, Copy, Debug)]
+pub struct Ambush {
+    pub area: AreaId,
+    pub tile: (i32, i32),
+    /// Somebody the hero knows, and how they fight.
+    pub leader: Option<(PersonId, FoeKind)>,
+    pub foes: &'static [FoeKind],
 }
 
 /// Where a task can be done.
@@ -224,6 +236,24 @@ impl Task {
         }
     }
 
+    pub fn ambush(&self) -> Option<Ambush> {
+        match *self {
+            Self::Fight(_, spot, foes) => Some(Ambush {
+                area: spot.area(),
+                tile: spot.tile(),
+                leader: None,
+                foes,
+            }),
+            Self::Betrayal(person, manner, foes) => Some(Ambush {
+                area: person.area(),
+                tile: person.tile(),
+                leader: Some((person, manner)),
+                foes,
+            }),
+            _ => None,
+        }
+    }
+
     /// `None` when it can be done anywhere.
     pub fn goal(&self) -> Option<Goal> {
         let at = |spot: Spot| Goal {
@@ -248,7 +278,8 @@ impl Task {
             Self::Talk(person, _)
             | Self::Receive(person, ..)
             | Self::Hand(person, ..)
-            | Self::Decide(person, ..) => Some(Goal {
+            | Self::Decide(person, ..)
+            | Self::Betrayal(person, ..) => Some(Goal {
                 place: person.info().home,
                 area: person.area(),
                 tile: person.tile(),
@@ -311,7 +342,7 @@ pub struct Quest {
     pub scene: &'static [(Clue, Spot)],
 }
 
-use tales::{aldermark, cities, country, frosthold, saltmere, wilds, wyrm};
+use tales::{aldermark, cities, country, frosthold, saltmere, traitors, wilds, wyrm};
 
 catalogue! {
     QuestId: Quest {
@@ -468,6 +499,18 @@ catalogue! {
         ATollInGoodVerse => cities::highspire::A_TOLL_IN_GOOD_VERSE,
         SleepForTheExaminers => cities::highspire::SLEEP_FOR_THE_EXAMINERS,
         // End of the cities.
+        // Trust and treason.
+        SixBadges => traitors::SIX_BADGES,
+        TheManWithTheWhiteDog => traitors::THE_MAN_WITH_THE_WHITE_DOG,
+        TheSealAndTheCandle => traitors::THE_SEAL_AND_THE_CANDLE,
+        TheLastPupil => traitors::THE_LAST_PUPIL,
+        TheHandsOfSisterClemence => traitors::THE_HANDS_OF_SISTER_CLEMENCE,
+        ABerthOnTheMarigold => traitors::A_BERTH_ON_THE_MARIGOLD,
+        AKeyForYasmin => traitors::A_KEY_FOR_YASMIN,
+        ThreeKeys => traitors::THREE_KEYS,
+        SupperAtTheLastLantern => traitors::SUPPER_AT_THE_LAST_LANTERN,
+        OneOfThemIsLying => traitors::ONE_OF_THEM_IS_LYING,
+
     }
 }
 

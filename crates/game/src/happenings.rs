@@ -141,14 +141,14 @@ fn lay_ambushes(
     let quests: Vec<_> = session.journal.active().collect();
     for quest in quests {
         for (number, task) in session.journal.open_tasks(quest) {
-            let Task::Fight(_, spot, kinds) = *task else {
+            let Some(ambush) = task.ambush() else {
                 continue;
             };
-            if spot.area() != land.id() {
+            if ambush.area != land.id() {
                 continue;
             }
             let (key, origin) = ((quest, number), Origin::Quest(quest, number));
-            let (x, y) = spot.tile();
+            let (x, y) = ambush.tile;
             let distance = hero.distance(tile_centre((x, y)).into());
             let mut waiting = foes.iter().filter(|(_, other)| **other == origin);
             if !ambushes.0.contains(&key) {
@@ -156,11 +156,21 @@ fn lay_ambushes(
                     continue;
                 }
                 ambushes.0.insert(key);
-                for (i, kind) in kinds.iter().enumerate() {
+                let leader = ambush.leader.map(|(person, kind)| (kind, Some(person)));
+                let others = ambush.foes.iter().map(|kind| (*kind, None));
+                for (i, (kind, person)) in leader.into_iter().chain(others).enumerate() {
                     // Around the spot, not on top of each other.
                     let (dx, dy) = [(0, 0), (2, 1), (-2, 1), (1, -2), (-1, -2)][i % 5];
                     let at = tile_centre(land.free_near((x + dx, y + dy)));
-                    spawn_foe(&mut commands, &art, &session, *kind, at.into(), origin);
+                    spawn_foe(
+                        &mut commands,
+                        &art,
+                        &session,
+                        kind,
+                        at.into(),
+                        origin,
+                        person,
+                    );
                 }
             } else if distance > AMBUSH_LEAVES {
                 ambushes.0.remove(&key);

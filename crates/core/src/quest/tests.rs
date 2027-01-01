@@ -106,7 +106,9 @@ fn nobody_leaves_while_another_quest_needs_them() {
         for person in needed.chain([info.giver]) {
             match person.info().presence {
                 Presence::Always => {}
-                Presence::During(own, ..) => assert_eq!(own, quest, "{person:?}"),
+                Presence::During(own, ..) | Presence::Away(own, ..) | Presence::Before(own, _) => {
+                    assert_eq!(own, quest, "{person:?}")
+                }
                 Presence::Until(last) | Presence::UntilEnding(last, _) => assert!(
                     last == quest || required(last).contains(&quest),
                     "{person:?} may be gone during {quest:?}"
@@ -291,9 +293,9 @@ fn unique_foes_have_exactly_one_lair() {
 fn every_city_has_many_quests_of_many_kinds() {
     use crate::places::{PlaceId, PlaceKind};
 
-    assert_eq!(QuestId::ALL.len(), 144);
+    assert_eq!(QuestId::ALL.len(), 154);
     let titles: BTreeSet<_> = QuestId::ALL.iter().map(|q| q.info().title).collect();
-    assert_eq!(titles.len(), 144, "two quests share a title");
+    assert_eq!(titles.len(), 154, "two quests share a title");
     let cities = PlaceId::ALL.into_iter();
     for city in cities.filter(|place| place.info().kind == PlaceKind::City) {
         let of_city = QuestId::ALL
@@ -303,5 +305,89 @@ fn every_city_has_many_quests_of_many_kinds() {
         let kinds: BTreeSet<_> = genres.iter().collect();
         assert!(genres.len() >= 9, "{city:?} has {}", genres.len());
         assert!(kinds.len() >= 6, "{city:?} only has {kinds:?}");
+    }
+}
+
+/// Somebody who turns on the hero in one of the quests, by their first entry.
+fn traitors(quest: QuestId) -> BTreeSet<PersonId> {
+    let tasks = quest.info().stages.iter().flat_map(|stage| stage.tasks);
+    tasks
+        .filter_map(|task| match task {
+            Task::Betrayal(person, ..) => Some(person.identity()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn ten_quests_turn_on_the_hero_and_give_hints_before_they_do() {
+    let treacherous: Vec<_> = QuestId::ALL
+        .into_iter()
+        .filter(|quest| !traitors(*quest).is_empty())
+        .collect();
+    assert_eq!(treacherous.len(), 10);
+    for quest in treacherous {
+        let info = quest.info();
+        let is_betrayal = |stage: &Stage| matches!(stage.tasks, [Task::Betrayal(..)]);
+        let first = info.stages.iter().position(is_betrayal).unwrap();
+        assert!(first >= 4, "{quest:?} is over too soon");
+        let clues = info.stages[..first].iter().flat_map(|stage| stage.tasks);
+        let clues = clues.filter(|task| matches!(task, Task::Search(_)));
+        assert!(clues.count() >= 2, "{quest:?} gives no fair warning");
+    }
+}
+
+#[test]
+fn whoever_turns_on_the_hero_is_needed_nowhere_else_and_never_returns() {
+    for quest in QuestId::ALL {
+        let traitors = traitors(quest);
+        for other in QuestId::ALL.into_iter().filter(|other| *other != quest) {
+            let info = other.info();
+            let tasks = info.stages.iter().flat_map(|stage| stage.tasks);
+            let people = tasks.filter_map(|task| task.conversation().map(|(who, _)| who));
+            for person in people.chain([info.giver]) {
+                assert!(!traitors.contains(&person.identity()), "{person:?}");
+            }
+        }
+    }
+    let mut journal = Journal::default();
+    let quest = QuestId::TheHandsOfSisterClemence;
+    assert!(PersonId::Clemence.is_present(&journal));
+    journal.accept(quest, EXPERT);
+    while let Some((number, _)) = journal.open_tasks(quest).next() {
+        perform(&mut journal, quest, number, 0);
+    }
+    assert!(journal.is_done(quest));
+    assert!(!PersonId::Clemence.is_present(&journal));
+    assert!(!PersonId::ClemenceAtAbbey.is_present(&journal));
+}
+
+#[test]
+fn nobody_is_in_two_places_at_once() {
+    fn check(journal: Journal, quest: QuestId, depth: usize) {
+        let mut met = BTreeSet::new();
+        for person in PersonId::ALL {
+            if person.is_present(&journal) {
+                assert!(met.insert(person.identity()), "{quest:?}: {person:?}");
+            }
+        }
+        let Some((number, task)) = journal.open_tasks(quest).next() else {
+            return;
+        };
+        assert!(depth < 40);
+        for reply in 0..task.replies().len().max(1) {
+            let mut journal = journal.clone();
+            perform(&mut journal, quest, number, reply);
+            check(journal, quest, depth + 1);
+        }
+    }
+    for quest in QuestId::ALL
+        .into_iter()
+        .filter(|q| !traitors(*q).is_empty())
+    {
+        let mut journal = Journal::default();
+        check(journal.clone(), quest, 0);
+        journal.accept(quest, EXPERT);
+        check(journal, quest, 0);
     }
 }

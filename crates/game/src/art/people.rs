@@ -79,6 +79,7 @@ impl Look {
     }
 
     pub fn of_person(person: PersonId) -> Self {
+        let person = person.identity();
         let info = person.info();
         let base = Self::person(info.gender, info.race);
         let (cloth, trim, robe, headgear) = match person {
@@ -192,6 +193,8 @@ impl Look {
             ..outlaw
         };
         Some(match foe {
+            // Drawn as the person they are; this is for nobody in particular.
+            FoeKind::TurnedBlade | FoeKind::TurnedArcher | FoeKind::TurnedMage => outlaw,
             FoeKind::Bandit => Self {
                 cloth: [104, 76, 52],
                 trim: [60, 44, 36],

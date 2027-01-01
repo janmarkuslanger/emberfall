@@ -418,7 +418,7 @@ fn land_strikes(
         for spoil in session.plunder(foe.kind, foe.peril, &mut dice.0) {
             toasts.found(spoil);
         }
-        if foe.kind.is_unique() {
+        if foe.kind.is_unique() || foe.person.is_some() {
             toasts.push(format!("{} has fallen", stats.name));
         }
         let levels = session.hero.gain_xp(stats.xp);

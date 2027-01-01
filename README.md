@@ -24,13 +24,15 @@ have found them or a quest has told you about them. It shows the surroundings or
 
 ## Quests
 
-There are 144 quests, and every city has its own. Some are short: kill, fetch, deliver. Others are
+There are 154 quests, and every city has its own. Some are short: kill, fetch, deliver. Others are
 investigations: question witnesses, search huts, woods and caves, read what you find and decide how
 it ends. Decisions lead to different endings, and some of them change who is still around
 afterwards.
 
 - **!** above somebody means a new quest, **?** that a quest needs them. Some people call out to you as
   you pass. Some only trust a hero of a certain level.
+- Not everybody who is kind to you is a friend. Some turn on you, and there are hints for those who look
+  closely.
 - The display in the top right corner lists the open tasks of the quest you follow and the way to the
   closest one. Things to examine give off a faint light.
 - The quest log (L) tells the story of each quest so far and lists its tasks.

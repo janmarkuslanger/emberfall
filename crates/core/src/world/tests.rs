@@ -240,6 +240,16 @@ fn people_stand_far_enough_apart_to_be_told_from_each_other() {
         }
     }
     assert!(close.is_empty(), "{close:?}");
+    // Nor does a chest come between them and the hero.
+    for person in PersonId::ALL {
+        let (area, tile) = chest(person.info().home);
+        let has_chest = person.info().home.treasure().is_some() && area == person.area();
+        let apart = distance(person.tile(), tile);
+        assert!(
+            !has_chest || apart > 1.0,
+            "{person:?} stands at a chest: {apart}"
+        );
+    }
 }
 
 #[test]

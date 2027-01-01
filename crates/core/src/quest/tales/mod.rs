@@ -5,6 +5,7 @@ pub mod cities;
 pub mod country;
 pub mod frosthold;
 pub mod saltmere;
+pub mod traitors;
 pub mod wilds;
 pub mod wyrm;
 

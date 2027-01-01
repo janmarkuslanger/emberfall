@@ -19,6 +19,10 @@ pub enum FoeKind {
     CinderLord,
     Bear,
     Scorpion,
+    /// People who turned on the hero. They keep their own name and face.
+    TurnedBlade,
+    TurnedArcher,
+    TurnedMage,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,7 +55,7 @@ pub struct Foe {
 }
 
 impl FoeKind {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 18] = [
         Self::Wolf,
         Self::Bandit,
         Self::BanditArcher,
@@ -67,6 +71,9 @@ impl FoeKind {
         Self::CinderLord,
         Self::Bear,
         Self::Scorpion,
+        Self::TurnedBlade,
+        Self::TurnedArcher,
+        Self::TurnedMage,
     ];
 
     pub fn stats(self) -> Foe {
@@ -83,7 +90,36 @@ impl FoeKind {
             gold: 0,
             tactic: Tactic::Melee,
         };
+        // They know where the hero is and have thought about this for a while.
+        let turned = Foe {
+            name: "Traitor",
+            health: 170.0,
+            damage: 13.0,
+            speed: 80.0,
+            sight: 260.0,
+            reach: 23.0,
+            interval: 1.0,
+            xp: 90,
+            gold: 50,
+            ..melee
+        };
         match self {
+            Self::TurnedBlade => turned,
+            Self::TurnedArcher => Foe {
+                health: 130.0,
+                reach: 140.0,
+                interval: 1.4,
+                tactic: Tactic::Ranged,
+                ..turned
+            },
+            Self::TurnedMage => Foe {
+                health: 120.0,
+                speed: 70.0,
+                reach: 130.0,
+                interval: 1.5,
+                tactic: Tactic::Caster(Element::Fire),
+                ..turned
+            },
             Self::Wolf => Foe {
                 name: "Wolf",
                 health: 36.0,

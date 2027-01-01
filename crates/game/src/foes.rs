@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use emberfall_core::foe::{FoeKind, Tactic};
+use emberfall_core::people::PersonId;
 use emberfall_core::places::{PlaceId, PlaceKind};
 use emberfall_core::quest::QuestId;
 use emberfall_core::weapon::Element;
@@ -29,6 +30,8 @@ const SECONDS_BETWEEN_ROAMERS: f32 = 3.0;
 #[derive(Component)]
 pub struct Foe {
     pub kind: FoeKind,
+    /// Who it was before it turned on the hero.
+    pub person: Option<PersonId>,
     pub health: f32,
     /// How much stronger it is than others of its kind.
     pub peril: f32,
@@ -52,6 +55,7 @@ impl Foe {
         let peril = if kind.is_unique() { 1.0 } else { peril };
         Self {
             kind,
+            person: None,
             health: kind.stats().health * peril,
             peril,
             burning: 0.0,
@@ -69,6 +73,7 @@ impl Foe {
     pub fn stats(&self) -> emberfall_core::foe::Foe {
         let stats = self.kind.stats();
         emberfall_core::foe::Foe {
+            name: self.person.map_or(stats.name, |person| person.info().name),
             health: stats.health * self.peril,
             damage: stats.damage * self.peril,
             xp: (stats.xp as f32 * self.peril) as u32,
@@ -119,8 +124,14 @@ pub fn spawn_foe(
     kind: FoeKind,
     at: Vec2,
     origin: Origin,
+    person: Option<PersonId>,
 ) {
-    let peril = peril(session.seed, session.area, at.into());
+    // Somebody who has watched the hero fight is a match for them, whatever the land is like.
+    let peril = match person {
+        Some(_) => 1.0 + 0.08 * (session.hero.level - 1) as f32,
+        None => peril(session.seed, session.area, at.into()),
+    };
+    let poses = person.map_or(&art.foes[&kind], |person| &art.people[&person]);
     let stats = kind.stats();
     // Chieftains and kings are drawn like their followers, only larger.
     let scale = match kind {
@@ -133,9 +144,12 @@ pub fn spawn_foe(
     commands
         .spawn((
             DespawnOnExit(Scene::World),
-            Foe::new(kind, at, peril),
+            Foe {
+                person,
+                ..Foe::new(kind, at, peril)
+            },
             origin,
-            Actor::bundle(art.foes[&kind].clone()),
+            Actor::bundle(poses.clone()),
             standing_at(at.x, at.y).with_scale(Vec2::splat(scale).extend(1.0)),
         ))
         .with_children(|parent| {
@@ -204,6 +218,7 @@ fn man_garrisons(
                     kind,
                     tile_centre(post).into(),
                     Origin::Garrison(place),
+                    None,
                 );
             }
         }
@@ -243,7 +258,15 @@ fn send_roamers(
     let tile = tile_at(at.x, at.y);
     if let Some(kind) = land.roaming_foe(tile, dice.unit()) {
         let at = tile_centre(tile).into();
-        spawn_foe(&mut commands, &art, &session, kind, at, Origin::Roaming);
+        spawn_foe(
+            &mut commands,
+            &art,
+            &session,
+            kind,
+            at,
+            Origin::Roaming,
+            None,
+        );
     }
 }
 

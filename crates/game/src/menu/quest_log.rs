@@ -67,6 +67,7 @@ pub fn task(task: &Task, count: u32) -> String {
         Task::Loot(_) => format!("Open the chest in {place}"),
         Task::Search(search) => format!("{} ({place})", search.what),
         Task::Fight(what, ..) => format!("{what} ({place})"),
+        Task::Betrayal(person, ..) => format!("Defeat {} ({place})", person.info().name),
         Task::Talk(person, _)
         | Task::Receive(person, ..)
         | Task::Hand(person, ..)

@@ -148,6 +148,18 @@ impl Journal {
         self.ending_of(quest).map(|i| quest.info().endings[i])
     }
 
+    /// Whether somebody has turned on the hero, which nobody comes back from.
+    pub fn has_turned(&self, person: PersonId) -> bool {
+        let person = person.identity();
+        self.trails.iter().any(|(quest, trail)| {
+            let all = quest.info().stages;
+            let stages = trail.stages.iter().filter_map(|i| all.get(*i));
+            stages
+                .flat_map(|stage| stage.tasks)
+                .any(|task| matches!(task, Task::Betrayal(who, ..) if who.identity() == person))
+        })
+    }
+
     /// The tasks of the current stage with their numbers and whether each is done.
     pub fn tasks(&self, quest: QuestId) -> Vec<(usize, &'static Task, bool)> {
         let Some(stage) = self.stage(quest) else {
