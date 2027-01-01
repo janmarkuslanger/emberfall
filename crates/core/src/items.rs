@@ -153,6 +153,20 @@ catalogue! {
         // Qaresh.
         // Ironmoor.
         // Highspire.
+        PorterWaybill => highspire::PORTER_WAYBILL,
+        PlumWine => highspire::PLUM_WINE,
+        OrderForTheBoard => highspire::ORDER_FOR_THE_BOARD,
+        MelchiorNightBook => highspire::MELCHIOR_NIGHT_BOOK,
+        AdelhardDraft => highspire::ADELHARD_DRAFT,
+        OverdueBook => highspire::OVERDUE_BOOK,
+        RollOfNinetyOne => highspire::ROLL_OF_NINETY_ONE,
+        IgnaceOldPaper => highspire::IGNACE_OLD_PAPER,
+        ListeningNotes => highspire::LISTENING_NOTES,
+        InsultsOfBertram => highspire::INSULTS_OF_BERTRAM,
+        InsultsOfOdalys => highspire::INSULTS_OF_ODALYS,
+        OdalysLastLetter => highspire::ODALYS_LAST_LETTER,
+        GerwinLedger => highspire::GERWIN_LEDGER,
+        LateAdmission => highspire::LATE_ADMISSION,
         // End of the cities.
     }
 }

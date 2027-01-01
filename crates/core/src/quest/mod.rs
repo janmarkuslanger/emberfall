@@ -306,7 +306,7 @@ pub struct Quest {
     pub scene: &'static [(Clue, Spot)],
 }
 
-use tales::{aldermark, country, frosthold, saltmere, wilds, wyrm};
+use tales::{aldermark, cities, country, frosthold, saltmere, wilds, wyrm};
 
 catalogue! {
     QuestId: Quest {
@@ -382,6 +382,16 @@ catalogue! {
         // Qaresh.
         // Ironmoor.
         // Highspire.
+        WhatThePortersCarry => cities::highspire::WHAT_THE_PORTERS_CARRY,
+        OneStarShort => cities::highspire::ONE_STAR_SHORT,
+        NinetyYearsOverdue => cities::highspire::NINETY_YEARS_OVERDUE,
+        NobodyPassesTwice => cities::highspire::NOBODY_PASSES_TWICE,
+        TheEchoComesFirst => cities::highspire::THE_ECHO_COMES_FIRST,
+        AGrudgeInTwoVolumes => cities::highspire::A_GRUDGE_IN_TWO_VOLUMES,
+        FortyYearsInThePost => cities::highspire::FORTY_YEARS_IN_THE_POST,
+        SixWolvesTooMany => cities::highspire::SIX_WOLVES_TOO_MANY,
+        ATollInGoodVerse => cities::highspire::A_TOLL_IN_GOOD_VERSE,
+        SleepForTheExaminers => cities::highspire::SLEEP_FOR_THE_EXAMINERS,
         // End of the cities.
     }
 }
