@@ -401,6 +401,16 @@ catalogue! {
         ShortByAFinger => cities::qaresh::SHORT_BY_A_FINGER,
         NineTombsTenNames => cities::qaresh::NINE_TOMBS_TEN_NAMES,
         // Ironmoor.
+        BearSoup => cities::ironmoor::BEAR_SOUP,
+        TheDarkHeKnows => cities::ironmoor::THE_DARK_HE_KNOWS,
+        WhatTheSeaSays => cities::ironmoor::WHAT_THE_SEA_SAYS,
+        TheNeatDead => cities::ironmoor::THE_NEAT_DEAD,
+        BellsInTheSlag => cities::ironmoor::BELLS_IN_THE_SLAG,
+        TheStrikeChest => cities::ironmoor::THE_STRIKE_CHEST,
+        TheUnsignedSword => cities::ironmoor::THE_UNSIGNED_SWORD,
+        TwoYearsOfKnocking => cities::ironmoor::TWO_YEARS_OF_KNOCKING,
+        WagesForTheDead => cities::ironmoor::WAGES_FOR_THE_DEAD,
+        TheWhiteGrass => cities::ironmoor::THE_WHITE_GRASS,
         // Highspire.
         WhatThePortersCarry => cities::highspire::WHAT_THE_PORTERS_CARRY,
         OneStarShort => cities::highspire::ONE_STAR_SHORT,

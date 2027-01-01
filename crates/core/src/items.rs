@@ -178,6 +178,17 @@ catalogue! {
         NinthTablet => qaresh::NINTH_TABLET,
         SamraStone => qaresh::SAMRA_STONE,
         // Ironmoor.
+        LampTally => ironmoor::LAMP_TALLY,
+        ShiftSlate => ironmoor::SHIFT_SLATE,
+        WageBook => ironmoor::WAGE_BOOK,
+        QuillSlip => ironmoor::QUILL_SLIP,
+        WidowsList => ironmoor::WIDOWS_LIST,
+        FortContract => ironmoor::FORT_CONTRACT,
+        ChainBill => ironmoor::CHAIN_BILL,
+        PayDayPlan => ironmoor::PAY_DAY_PLAN,
+        PikeOrder => ironmoor::PIKE_ORDER,
+        BellBridle => ironmoor::BELL_BRIDLE,
+        WhelkShell => ironmoor::WHELK_SHELL,
         // Highspire.
         PorterWaybill => highspire::PORTER_WAYBILL,
         PlumWine => highspire::PLUM_WINE,
