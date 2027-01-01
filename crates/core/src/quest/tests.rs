@@ -296,9 +296,9 @@ fn unique_foes_have_exactly_one_lair() {
 fn every_city_has_many_quests_of_many_kinds() {
     use crate::places::{PlaceId, PlaceKind};
 
-    assert_eq!(QuestId::ALL.len(), 154);
+    assert_eq!(QuestId::ALL.len(), 166);
     let titles: BTreeSet<_> = QuestId::ALL.iter().map(|q| q.info().title).collect();
-    assert_eq!(titles.len(), 154, "two quests share a title");
+    assert_eq!(titles.len(), 166, "two quests share a title");
     let cities = PlaceId::ALL.into_iter();
     for city in cities.filter(|place| place.info().kind == PlaceKind::City) {
         let of_city = QuestId::ALL
@@ -323,12 +323,12 @@ fn traitors(quest: QuestId) -> BTreeSet<PersonId> {
 }
 
 #[test]
-fn ten_quests_turn_on_the_hero_and_give_hints_before_they_do() {
+fn some_quests_turn_on_the_hero_and_give_hints_before_they_do() {
     let treacherous: Vec<_> = QuestId::ALL
         .into_iter()
         .filter(|quest| !traitors(*quest).is_empty())
         .collect();
-    assert_eq!(treacherous.len(), 10);
+    assert_eq!(treacherous.len(), 13);
     for quest in treacherous {
         let info = quest.info();
         let is_betrayal = |stage: &Stage| matches!(stage.tasks, [Task::Betrayal(..)]);
@@ -454,6 +454,33 @@ fn the_log_names_no_culprit_before_the_hero_has_decided() {
                     "{quest:?}: {}",
                     stage.log
                 );
+            }
+        }
+    }
+}
+
+#[test]
+fn experienced_heroes_find_quests_at_every_stage_and_stronger_foes() {
+    let levels: BTreeSet<_> = QuestId::ALL.iter().map(|q| q.info().level).collect();
+    let steps: Vec<_> = levels.into_iter().collect();
+    assert_eq!(steps.last(), Some(&30));
+    assert!(steps.windows(2).all(|pair| pair[1] - pair[0] <= 3));
+    assert_eq!(QuestId::WolvesAtTheGate.peril(), 1.0);
+    assert!(QuestId::TheFirstMourner.peril() > QuestId::FortyPalms.peril());
+    assert!(QuestId::FortyPalms.peril() > 1.8);
+    assert_eq!(QuestId::WolvesAtTheGate.vigour(), 1.0);
+    assert!(QuestId::TheFirstMourner.vigour() > 3.0);
+}
+
+#[test]
+fn whoever_travels_along_is_not_needed_at_home() {
+    for quest in QuestId::ALL {
+        let info = quest.info();
+        for companion in info.company {
+            for stage in &info.stages[companion.from..=companion.to] {
+                let mut talks = stage.tasks.iter().filter_map(Task::conversation);
+                let needed = talks.any(|(person, _)| person == companion.person);
+                assert!(!needed, "{quest:?}: {:?}", companion.person);
             }
         }
     }

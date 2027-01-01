@@ -170,8 +170,13 @@ fn gather(
     land: Res<Land>,
     present: Query<(Entity, &Interactable)>,
 ) {
-    let wanted =
-        |person: PersonId| person.area() == land.id() && person.is_present(&session.journal);
+    let wanted = |person: PersonId| {
+        let travels = session
+            .journal
+            .company()
+            .any(|(_, companion)| companion.person == person);
+        person.area() == land.id() && person.is_present(&session.journal) && !travels
+    };
     let mut met = HashSet::new();
     for (entity, thing) in &present {
         if let Interactable::Person(person) = thing {

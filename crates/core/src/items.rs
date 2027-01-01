@@ -6,6 +6,7 @@ mod frosthold;
 mod greywater;
 mod highspire;
 mod ironmoor;
+mod late;
 mod qaresh;
 mod saltmere;
 mod traitors;
@@ -275,5 +276,20 @@ catalogue! {
         GuestBook => traitors::GUEST_BOOK,
         StoreBook => traitors::STORE_BOOK,
         HalfLetter => traitors::HALF_LETTER,
+        SlabRubbing => late::SLAB_RUBBING,
+        NumberedStone => late::NUMBERED_STONE,
+        FleetLog => late::FLEET_LOG,
+        BellClapper => late::BELL_CLAPPER,
+        ScribesTablets => late::SCRIBES_TABLETS,
+        MournersLeaflet => late::MOURNERS_LEAFLET,
+        CarriersBook => late::CARRIERS_BOOK,
+        StrawDoll => late::STRAW_DOLL,
+        AxeReceipt => late::AXE_RECEIPT,
+        MaresSkull => late::MARES_SKULL,
+        HalfAMare => late::HALF_A_MARE,
+        ShiftBookPage => late::SHIFT_BOOK_PAGE,
+        BrandtOrders => late::BRANDT_ORDERS,
+        StarTables => late::STAR_TABLES,
+        AnsgarFile => late::ANSGAR_FILE,
     }
 }

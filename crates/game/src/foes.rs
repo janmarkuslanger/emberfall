@@ -39,6 +39,8 @@ pub struct Foe {
     pub health: f32,
     /// How much stronger it is than others of its kind.
     pub peril: f32,
+    /// How many times as much it endures as others in the same land.
+    vigour: f32,
     /// Seconds of fire left.
     pub burning: f32,
     pub push: Vec2,
@@ -66,6 +68,7 @@ impl Foe {
             running: None,
             health: kind.stats().health * peril,
             peril,
+            vigour: 1.0,
             burning: 0.0,
             push: Vec2::ZERO,
             flinch: 0.0,
@@ -79,11 +82,21 @@ impl Foe {
         }
     }
 
+    /// Makes it as strong as a quest demands, if it is not already.
+    pub fn rise_to(&mut self, quest: QuestId) {
+        self.peril = self.peril.max(quest.peril());
+        self.vigour = quest.vigour();
+        if self.person.is_some() && self.vigour > 1.0 {
+            self.vigour *= LEADER;
+        }
+        self.health = self.stats().health;
+    }
+
     pub fn stats(&self) -> emberfall_core::foe::Foe {
         let stats = self.kind.stats();
         emberfall_core::foe::Foe {
             name: self.person.map_or(stats.name, |person| person.info().name),
-            health: stats.health * self.peril,
+            health: stats.health * self.peril * self.vigour,
             damage: stats.damage * self.peril,
             xp: (stats.xp as f32 * self.peril) as u32,
             ..stats
@@ -95,6 +108,9 @@ impl Foe {
         transform.translation.truncate() + Vec2::Y * self.stats().radius
     }
 }
+
+/// How much more than their followers those endure who lead them in the tales for experienced heroes.
+const LEADER: f32 = 4.0;
 
 /// What brought a foe into the world, and hence what removes it.
 #[derive(Component, Clone, Copy, PartialEq)]
@@ -150,14 +166,18 @@ pub fn spawn_foe(
         FoeKind::FenWitch => 1.15,
         _ => 1.0,
     };
+    let mut foe = Foe {
+        person: person.map(|(person, _)| person),
+        outcome: person.map_or(Outcome::Death, |(_, outcome)| outcome),
+        ..Foe::new(kind, at, peril)
+    };
+    if let Origin::Quest(quest, _) = origin {
+        foe.rise_to(quest);
+    }
     commands
         .spawn((
             DespawnOnExit(Scene::World),
-            Foe {
-                person: person.map(|(person, _)| person),
-                outcome: person.map_or(Outcome::Death, |(_, outcome)| outcome),
-                ..Foe::new(kind, at, peril)
-            },
+            foe,
             origin,
             Actor::bundle(poses.clone()),
             standing_at(at.x, at.y).with_scale(Vec2::splat(scale).extend(1.0)),
@@ -472,5 +492,31 @@ fn show_health(
                 sprite.custom_size = Some(Vec2::new(stats.radius * 2.4 * share, 2.0));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn foes_of_late_quests_are_stronger_and_their_leaders_most_of_all() {
+        let grown = |kind, person, quest| {
+            let mut foe = Foe {
+                person,
+                ..Foe::new(kind, Vec2::ZERO, 1.4)
+            };
+            foe.rise_to(quest);
+            assert_eq!(foe.health, foe.stats().health);
+            foe.stats()
+        };
+        let early = grown(FoeKind::Wight, None, QuestId::WolvesAtTheGate);
+        let late = grown(FoeKind::Wight, None, QuestId::TheFirstMourner);
+        assert_eq!(early.health, FoeKind::Wight.stats().health * 1.4);
+        assert!(late.health > 5.0 * early.health);
+        assert!(late.damage > 2.0 * early.damage && late.damage < 4.0 * early.damage);
+        let ithmar = Some(PersonId::Ithmar);
+        let leader = grown(FoeKind::TurnedMage, ithmar, QuestId::TheFirstMourner);
+        assert!(leader.health > 4.0 * late.health);
     }
 }

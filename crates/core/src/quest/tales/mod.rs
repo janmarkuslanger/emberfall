@@ -4,6 +4,7 @@ pub mod aldermark;
 pub mod cities;
 pub mod country;
 pub mod frosthold;
+pub mod late;
 pub mod saltmere;
 pub mod traitors;
 pub mod wilds;

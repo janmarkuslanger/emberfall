@@ -24,13 +24,15 @@ have found them or a quest has told you about them. It shows the surroundings or
 
 ## Quests
 
-There are 154 quests, and every city has its own. Some are short: kill, fetch, deliver. Others are
+There are 166 quests, and every city has its own. Some are short: kill, fetch, deliver. Others are
 investigations: question witnesses, search huts, woods and caves, read what you find and decide how
 it ends. Decisions lead to different endings, and some of them change who is still around
 afterwards.
 
 - **!** above somebody means a new quest, **?** that a quest needs them. Some people call out to you as
   you pass. Some only trust a hero of a certain level.
+- Twelve long quests wait for heroes of level 12 to 30. Six of them tell what came of slaying the wyrm.
+  Their foes are far stronger than what roams the land.
 - Not everybody who is kind to you is a friend. Some turn on you, and there are hints for those who look
   closely.
 - The quest log only holds what you have seen. Who is to blame is for you to say, and you can be wrong.

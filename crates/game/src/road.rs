@@ -272,7 +272,10 @@ fn meet_on_the_road(
                 commands
                     .entity(foe)
                     .entry::<Foe>()
-                    .and_modify(|mut foe| foe.hunting = true);
+                    .and_modify(move |mut foe| {
+                        foe.rise_to(quest);
+                        foe.hunting = true;
+                    });
             }
         }
         Meeting::Runner(person, _) => {

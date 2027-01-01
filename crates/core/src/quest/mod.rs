@@ -391,7 +391,7 @@ pub struct Quest {
     pub road: &'static [Encounter],
 }
 
-use tales::{aldermark, cities, country, frosthold, saltmere, traitors, wilds, wyrm};
+use tales::{aldermark, cities, country, frosthold, late, saltmere, traitors, wilds, wyrm};
 
 catalogue! {
     QuestId: Quest {
@@ -559,17 +559,51 @@ catalogue! {
         ThreeKeys => traitors::THREE_KEYS,
         SupperAtTheLastLantern => traitors::SUPPER_AT_THE_LAST_LANTERN,
         OneOfThemIsLying => traitors::ONE_OF_THEM_IS_LYING,
+        // For experienced heroes.
+        WhatTheWyrmWasFor => late::WHAT_THE_WYRM_WAS_FOR,
+        TheDeadGoNorth => late::THE_DEAD_GO_NORTH,
+        TheBellUnderTheIce => late::THE_BELL_UNDER_THE_ICE,
+        TheNameTheyStruckOut => late::THE_NAME_THEY_STRUCK_OUT,
+        ThoseWhoFetchThemHome => late::THOSE_WHO_FETCH_THEM_HOME,
+        TheFirstMourner => late::THE_FIRST_MOURNER,
+        FortyPalms => late::FORTY_PALMS,
+        AHorseForTheKhan => late::A_HORSE_FOR_THE_KHAN,
+        TheSeamThatAnswers => late::THE_SEAM_THAT_ANSWERS,
+        TheFortWithTheOpenDoor => late::THE_FORT_WITH_THE_OPEN_DOOR,
+        AStarInTheWrongPlace => late::A_STAR_IN_THE_WRONG_PLACE,
+        TheOneIGotWrong => late::THE_ONE_I_GOT_WRONG,
 
     }
 }
 
+/// The level from which quests bring their own, stronger foes.
+const VETERAN: u32 = 12;
+
 impl QuestId {
+    /// How many times stronger than usual the foes are that wait for the hero because of it. The
+    /// land decides in the tales for beginners.
+    pub fn peril(self) -> f32 {
+        match self.info().level {
+            level if level < VETERAN => 1.0,
+            level => 1.0 + 0.08 * (level - 1) as f32,
+        }
+    }
+
     /// Whether the quest leads up to the wyrm or is the fight itself.
     pub fn is_main_story(self) -> bool {
         fn leads_to(quest: QuestId, goal: QuestId) -> bool {
             quest == goal || goal.info().requires.iter().any(|q| leads_to(quest, *q))
         }
         leads_to(self, Self::TheBlackWyrm)
+    }
+
+    /// How many times as much those foes endure on top of that. By then, heroes carry weapons that
+    /// would fell them at a stroke.
+    pub fn vigour(self) -> f32 {
+        match self.info().level {
+            level if level < VETERAN => 1.0,
+            level => 1.0 + 0.09 * (level - 1) as f32,
+        }
     }
 
     /// Everything the hero can be given in the course of it.

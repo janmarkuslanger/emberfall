@@ -4,6 +4,7 @@ mod frosthold;
 mod greywater;
 mod highspire;
 mod ironmoor;
+mod late;
 mod qaresh;
 mod saltmere;
 mod traitors;
@@ -763,6 +764,19 @@ catalogue! {
         Lorcan => traitors::LORCAN,
         LorcanAtCamp => traitors::LORCAN_AT_CAMP,
         Wob => traitors::WOB,
+        // For experienced heroes.
+        Jorgen => late::JORGEN,
+        Vesna => late::VESNA,
+        Lukan => late::LUKAN,
+        Ithmar => late::ITHMAR,
+        Dariush => late::DARIUSH,
+        Lenz => late::LENZ,
+        Brandt => late::BRANDT,
+        Ilva => late::ILVA,
+        Hesper => late::HESPER,
+        HesperInCave => late::HESPER_IN_CAVE,
+        Signild => late::SIGNILD,
+        Arnulf => late::ARNULF,
 
     }
 }
