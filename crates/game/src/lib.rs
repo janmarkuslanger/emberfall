@@ -9,6 +9,7 @@ mod controls;
 mod foes;
 mod folk;
 mod happenings;
+mod held;
 mod hud;
 mod light;
 mod menu;
@@ -103,6 +104,7 @@ impl Plugin for EmberfallPlugin {
                 light::plugin,
                 menu::plugin,
                 player::plugin,
+                held::plugin,
                 road::plugin,
                 terrain::plugin,
                 travel::plugin,

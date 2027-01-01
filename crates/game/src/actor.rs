@@ -25,6 +25,8 @@ pub struct Actor {
     /// Direction to face while standing or fighting, overriding the walking direction.
     pub gaze: Option<Vec2>,
     stride: f32,
+    /// Where the figure looked last.
+    facing: Vec2,
 }
 
 impl Actor {
@@ -34,7 +36,16 @@ impl Actor {
             velocity: Vec2::ZERO,
             gaze: None,
             stride: 0.0,
+            facing: Vec2::NEG_Y,
         }
+    }
+
+    pub fn facing(&self) -> Vec2 {
+        self.facing
+    }
+
+    pub fn is_walking(&self) -> bool {
+        self.velocity.length() >= 5.0
     }
 
     /// The sprite, anchored at its feet, plus the figure itself.
@@ -63,7 +74,7 @@ fn animate(time: Res<Time>, mut actors: Query<(&mut Actor, &mut Sprite, &mut Tra
     for (mut actor, mut sprite, mut transform) in &mut actors {
         transform.translation.z = depth(transform.translation.y);
         let speed = actor.velocity.length();
-        let step = if speed < 5.0 {
+        let step = if !actor.is_walking() {
             actor.stride = 0.0;
             0
         } else {
@@ -74,9 +85,14 @@ fn animate(time: Res<Time>, mut actors: Query<(&mut Actor, &mut Sprite, &mut Tra
         if look.length_squared() < 0.01 {
             continue;
         }
-        if look.x.abs() > 0.1 {
+        // Straight up or down, the figure stays turned to the side it was.
+        let x = if look.x.abs() > 0.1 {
             sprite.flip_x = look.x < 0.0;
-        }
+            look.x
+        } else {
+            actor.facing.x.signum() * 0.1
+        };
+        actor.facing = Vec2::new(x, look.y);
         let pose = actor.poses.pose(look.y > look.x.abs(), step);
         if sprite.image != pose {
             sprite.image = pose;

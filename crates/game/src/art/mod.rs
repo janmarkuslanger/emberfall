@@ -15,13 +15,13 @@ use emberfall_core::foe::FoeKind;
 use emberfall_core::items::Icon;
 use emberfall_core::people::PersonId;
 use emberfall_core::quest::Clue;
-use emberfall_core::weapon::{Element, WeaponId};
+use emberfall_core::weapon::{Element, WeaponId, WeaponKind};
 use emberfall_core::world::PropKind;
 
 pub use buildings::Finish;
 pub use canvas::{Canvas, Rgb, shade};
 pub use people::Look;
-pub use scenery::element_colour;
+pub use scenery::{BOW_GRIP, DRAWN_BOW_GRIP, element_colour};
 
 /// Poses of a walking figure: standing and two strides, seen from the front and then the back.
 #[derive(Clone)]
@@ -57,6 +57,8 @@ pub struct Art {
     pub spent_altar: Handle<Image>,
     pub target_ring: Handle<Image>,
     pub weapons: HashMap<WeaponId, Handle<Image>>,
+    /// Bows with an arrow on the string.
+    pub drawn_bows: HashMap<WeaponId, Handle<Image>>,
     pub chest: Handle<Image>,
     pub open_chest: Handle<Image>,
     pub arrow: Handle<Image>,
@@ -100,6 +102,11 @@ impl FromWorld for Art {
                 Some(((finish, kind), images.add(canvas.into_image())))
             })
             .collect();
+        let drawn_bows = WeaponId::ALL
+            .into_iter()
+            .filter(|weapon| weapon.stats().kind == WeaponKind::Bow)
+            .map(|weapon| (weapon, images.add(scenery::drawn_bow(weapon).into_image())))
+            .collect();
         let weapons =
             WeaponId::ALL.map(|weapon| (weapon, images.add(scenery::weapon(weapon).into_image())));
         let mut add = |canvas: Canvas| images.add(canvas.into_image());
@@ -108,6 +115,7 @@ impl FromWorld for Art {
             people: people.into(),
             props: props.into(),
             weapons: weapons.into(),
+            drawn_bows,
             local_props,
             residents,
             altar: add(scenery::altar(true)),

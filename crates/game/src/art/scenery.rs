@@ -442,35 +442,94 @@ pub fn element_colour(element: Element) -> Rgb {
     }
 }
 
-/// The equipped weapon, pointing right with the grip at the left edge. Twin swords are drawn
-/// once per hand.
-pub fn weapon(id: WeaponId) -> Canvas {
-    let weapon = id.stats();
-    let (blade, grip): (Rgb, Rgb) = match weapon.tier {
+/// Colours of a weapon: the blade and the grip, or the string and the wood.
+fn metals(id: WeaponId) -> (Rgb, Rgb) {
+    match id.stats().tier {
         Tier::Worn => ([150, 122, 104], [78, 60, 48]),
         Tier::Common => ([190, 196, 206], LEATHER_GRIP),
         Tier::Fine => ([176, 214, 240], [210, 170, 80]),
         Tier::Legendary => ([255, 222, 150], [150, 52, 60]),
-    };
+    }
+}
+
+/// Distance of a bow's handle from the left edge of its picture.
+pub const BOW_GRIP: f32 = 6.0;
+pub const DRAWN_BOW_GRIP: f32 = 10.0;
+
+/// A bow that bends to the right around its handle, with the string up to `pull` pixels behind it.
+fn bow(id: WeaponId, c: &mut Canvas, handle: i32, pull: i32) {
+    let (_, wood) = metals(id);
+    let tip = handle - 4;
+    for end in [1, 17] {
+        c.line((tip, end), (tip - pull, 9), [214, 212, 200]);
+    }
+    // Both limbs, from the tip to the handle.
+    for half in [-1, 1] {
+        for (x, off) in [
+            (0, 8),
+            (1, 8),
+            (1, 7),
+            (2, 6),
+            (3, 5),
+            (3, 4),
+            (4, 3),
+            (4, 2),
+        ] {
+            let shine = if off > 6 { 1.35 } else { 1.0 };
+            c.set(tip + x, 9 + half * off, shade(wood, shine));
+        }
+    }
+    c.rect(handle, 8, 1, 3, shade(wood, 0.6));
+}
+
+/// A bow at the moment before the shot, pointing right.
+pub fn drawn_bow(id: WeaponId) -> Canvas {
+    let mut c = Canvas::new(17, 19);
+    let handle = DRAWN_BOW_GRIP as i32;
+    bow(id, &mut c, handle, 4);
+    c.rect(handle - 8, 9, 12, 1, WOOD);
+    c.rect(handle + 4, 8, 1, 3, [210, 214, 222]);
+    c.set(handle + 5, 9, [210, 214, 222]);
+    c.outline()
+}
+
+/// The equipped weapon, pointing right with the grip at the left edge. Twin swords are drawn
+/// once per hand.
+pub fn weapon(id: WeaponId) -> Canvas {
+    let weapon = id.stats();
+    let (blade, grip) = metals(id);
+    // Pommel, grip and guard, then a blade that is bright above its ridge and runs to a point.
     let sword = |length: i32, thickness: i32| {
-        let mut c = Canvas::new(length + 8, 9);
-        c.rect(1, 4, 4, 1, grip);
-        c.rect(5, 2, 1, 5, grip);
-        c.rect(6, 4 - thickness / 2, length, thickness, blade);
-        c.rect(6, 4, length, 1, shade(blade, 0.75));
+        let mut c = Canvas::new(length + 9, 9);
+        let guard = shade(grip, 1.35);
+        c.rect(1, 3, 1, 3, guard);
+        c.rect(2, 4, 3, 1, grip);
+        c.rect(5, 2, 1, 5, guard);
+        let top = 4 - thickness / 2;
+        c.rect(6, top, length - 2, thickness, blade);
+        c.rect(6, top + thickness - 1, length - 3, 1, shade(blade, 0.68));
+        c.set(length + 4, 4, blade);
+        c.rect(6, top, length / 2, 1, shade(blade, 1.2));
+        c.set(length + 5, 4, blade);
         c
     };
     match weapon.kind {
         WeaponKind::OneHanded => sword(13, 2),
-        WeaponKind::TwoHanded => sword(20, 3),
-        WeaponKind::TwinBlades => sword(15, 1),
+        WeaponKind::TwoHanded => sword(19, 3),
+        // A long, slender blade with a round guard.
+        WeaponKind::TwinBlades => {
+            let mut c = Canvas::new(23, 9);
+            c.rect(1, 4, 4, 1, grip);
+            c.set(2, 4, shade(grip, 1.5));
+            c.rect(5, 3, 1, 3, shade(grip, 1.35));
+            c.rect(6, 4, 13, 1, blade);
+            c.rect(6, 5, 9, 1, shade(blade, 0.68));
+            c.line((18, 4), (20, 3), shade(blade, 1.2));
+            c
+        }
         WeaponKind::Bow => {
-            let mut c = Canvas::new(12, 22);
-            for (a, b) in [((3, 2), (8, 7)), ((8, 7), (8, 14)), ((8, 14), (3, 19))] {
-                c.line(a, b, grip);
-                c.line((a.0 + 1, a.1), (b.0 + 1, b.1), shade(grip, 0.7));
-            }
-            c.line((3, 2), (3, 19), [220, 220, 210]);
+            let mut c = Canvas::new(9, 19);
+            bow(id, &mut c, BOW_GRIP as i32, 0);
             c
         }
         WeaponKind::Magic(element) => {
@@ -544,7 +603,7 @@ pub fn slash() -> Canvas {
             let edge = 30.0;
             let width = 11.0 * (1.0 - angle / 1.25);
             if radius < edge && radius > edge - width {
-                let alpha = 220.0 * (1.0 - (edge - radius) / width);
+                let alpha = 170.0 * (1.0 - (edge - radius) / width);
                 c.set_alpha(x, y, [255, 255, 255], alpha as u8);
             }
         }

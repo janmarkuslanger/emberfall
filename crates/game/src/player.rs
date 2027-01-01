@@ -1,10 +1,9 @@
 //! The hero: movement, aiming and attacking.
 
 use bevy::prelude::*;
-use bevy::sprite::Anchor;
 use bevy::window::PrimaryWindow;
 use emberfall_core::hero::Class;
-use emberfall_core::weapon::{WeaponId, WeaponKind};
+use emberfall_core::weapon::WeaponKind;
 use emberfall_core::world::CHUNK;
 
 use crate::actor::{Actor, shadow, standing_at};
@@ -12,6 +11,7 @@ use crate::art::{Art, Look, Poses};
 use crate::combat::{Shot, ShotKind, Strike, hits_terrain, spawn_slash};
 use crate::controls::{Control, Controls};
 use crate::foes::Foe;
+use crate::held::{Hand, SWING_SECONDS, Stance};
 use crate::hud::Toasts;
 use crate::light::Light;
 use crate::{Land, Play, Scene, Session};
@@ -25,8 +25,12 @@ const DASH_SPEED: f32 = 330.0;
 const DASH_SECONDS: f32 = 0.16;
 const DASH_COOLDOWN: f32 = 0.9;
 const SECOND_STRIKE_DELAY: f32 = 0.14;
-/// How long a weapon stays swung after a strike.
-const SWING_SECONDS: f32 = 0.16;
+/// How long a bow stays raised after a shot.
+const AIM_SECONDS: f32 = 0.5;
+/// How long the weapon stays in the hand once everything is over.
+const WARY_SECONDS: f32 = 4.0;
+/// Foes that have noticed the hero make them draw at this distance.
+const THREAT: f32 = 170.0;
 
 /// Keys that equip the weapon at the same position in the pack.
 const WEAPON_KEYS: [KeyCode; 9] = [
@@ -50,7 +54,14 @@ pub struct Player {
     attack_cooldown: f32,
     /// Time until the other sword of a pair follows.
     second_strike: Option<f32>,
-    swing: f32,
+    /// Time since the last strike.
+    since_strike: f32,
+    /// Whether that was the other sword of a pair.
+    is_second: bool,
+    /// Whether the hero keeps attacking.
+    attacks: bool,
+    /// Time until the weapon is put away.
+    wary: f32,
     dash: f32,
     dash_cooldown: f32,
     dash_direction: Vec2,
@@ -65,7 +76,10 @@ impl Default for Player {
             target: None,
             attack_cooldown: 0.0,
             second_strike: None,
-            swing: 0.0,
+            since_strike: f32::MAX,
+            is_second: false,
+            attacks: false,
+            wary: 0.0,
             dash: 0.0,
             dash_cooldown: 0.0,
             dash_direction: Vec2::ZERO,
@@ -85,16 +99,36 @@ impl Player {
         self.target
     }
 
+    /// What the hero does with the weapon in one of their hands.
+    pub fn stance(&self, kind: WeaponKind, second: bool) -> Stance {
+        let lasts = match kind {
+            WeaponKind::Bow => AIM_SECONDS,
+            _ => SWING_SECONDS,
+        };
+        if self.since_strike < lasts && self.is_second == second {
+            Stance::Striking(self.aim, self.since_strike / lasts)
+        } else if self.wary > 0.0 {
+            Stance::Ready
+        } else {
+            Stance::Stowed
+        }
+    }
+
+    /// Whether the next arrow is already on the string.
+    pub fn draws_bow(&self) -> bool {
+        self.attacks && self.since_strike > 0.12
+    }
+
+    fn strike(&mut self, is_second: bool) {
+        self.since_strike = 0.0;
+        self.is_second = is_second;
+        self.wary = WARY_SECONDS;
+    }
+
     pub fn hurt(&mut self, push: Vec2) {
         self.push = push;
         self.flinch = 0.2;
     }
-}
-
-/// The picture of an equipped weapon. The second hand is only visible with twin swords.
-#[derive(Component)]
-struct Hand {
-    second: bool,
 }
 
 pub fn plugin(app: &mut App) {
@@ -103,7 +137,7 @@ pub fn plugin(app: &mut App) {
             Update,
             (use_pack, aim, walk, attack).chain().in_set(Play::Act),
         )
-        .add_systems(Update, (hold_weapon, show_target).in_set(Play::Present));
+        .add_systems(Update, show_target.in_set(Play::Present));
 }
 
 fn spawn(
@@ -132,13 +166,8 @@ fn spawn(
         ))
         .with_children(|parent| {
             parent.spawn(shadow(&art, 14.0));
-            for second in [false, true] {
-                parent.spawn((
-                    Hand { second },
-                    Sprite::default(),
-                    Anchor::CENTER_LEFT,
-                    Transform::default(),
-                ));
+            for hand in Hand::pair() {
+                parent.spawn(hand);
             }
         });
 }
@@ -293,7 +322,8 @@ fn walk(
     session.hero.walked(walked.min(own.length() * dt));
 
     actor.velocity = own;
-    actor.gaze = Some(player.aim);
+    // With the weapon put away, there is nothing to look at but the way.
+    actor.gaze = (player.wary > 0.0).then_some(player.aim);
     player.flinch -= dt;
     sprite.color = if player.flinch > 0.0 {
         Color::srgb(1.0, 0.45, 0.4)
@@ -319,8 +349,16 @@ fn attack(
     let (player, transform) = &mut *player;
     let dt = time.delta_secs();
     player.attack_cooldown -= dt;
-    player.swing -= dt;
+    player.since_strike += dt;
+    player.wary -= dt;
     let from = transform.translation.truncate() + Vec2::Y * CHEST_HEIGHT;
+
+    let threatens = |(_, foe, place): (Entity, &Foe, &Transform)| {
+        foe.alert && foe.centre(place).distance(from) < THREAT
+    };
+    if foes.iter().any(threatens) {
+        player.wary = WARY_SECONDS;
+    }
 
     let mut swings = false;
     if let Some(delay) = &mut player.second_strike {
@@ -329,9 +367,13 @@ fn attack(
             player.second_strike = None;
             // The weapon may have been changed since the first strike.
             swings = session.hero.weapon().kind == WeaponKind::TwinBlades;
+            if swings {
+                player.strike(true);
+            }
         }
     }
     let attacking = buttons.pressed(MouseButton::Left) || controls.pressed(Control::Attack);
+    player.attacks = attacking;
     if attacking && player.attack_cooldown <= 0.0 {
         if !session.hero.pay_attack() {
             if buttons.just_pressed(MouseButton::Left) || controls.just_pressed(Control::Attack) {
@@ -340,7 +382,7 @@ fn attack(
             return;
         }
         player.attack_cooldown = session.hero.attack_interval();
-        player.swing = SWING_SECONDS;
+        player.strike(false);
         let weapon = session.hero.weapon();
         if let Some(kind) = ShotKind::of(weapon.kind) {
             let damage = session.hero.strike_damage(session.hero.equipped);
@@ -363,7 +405,6 @@ fn attack(
         }
     }
     if swings {
-        player.swing = SWING_SECONDS;
         let weapon = session.hero.weapon();
         // Cosine of the half angle a swing covers, and how hard it throws foes back.
         let (width, push) = match weapon.kind {
@@ -386,57 +427,6 @@ fn attack(
                 });
             }
         }
-    }
-}
-
-fn hold_weapon(
-    session: Res<Session>,
-    art: Res<Art>,
-    player: Single<&Player>,
-    mut hands: Query<(&Hand, &mut Sprite, &mut Transform)>,
-) {
-    let weapon: WeaponId = session.hero.equipped;
-    let kind = weapon.stats().kind;
-    let angle = player.aim.to_angle();
-    let swung = (player.swing.max(0.0) / SWING_SECONDS).min(1.0);
-    for (hand, mut sprite, mut transform) in &mut hands {
-        let image = &art.weapons[&weapon];
-        if sprite.image != *image {
-            sprite.image = image.clone();
-        }
-        let hidden = hand.second && kind != WeaponKind::TwinBlades;
-        sprite.color.set_alpha(if hidden { 0.0 } else { 1.0 });
-        sprite.flip_y = player.aim.x < 0.0;
-        // Aiming north puts the weapon behind the body.
-        let layer = if player.aim.y > 0.5 { -0.0002 } else { 0.0002 };
-        if let WeaponKind::Magic(_) = kind {
-            // A wand stays upright in the hand at the hero's side and only dips towards the
-            // target while casting.
-            let side = if player.aim.x < 0.0 { -1.0 } else { 1.0 };
-            // Dips and rises again within one cast, without a jump at either end.
-            let dip = (swung * std::f32::consts::PI).sin();
-            let lean = side * (0.3 + 0.5 * dip);
-            let grip = Vec2::new(side * 6.5, CHEST_HEIGHT - 4.0);
-            *transform = Transform::from_translation(grip.extend(layer))
-                .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2 - lean));
-            continue;
-        }
-        // Blades rest raised and sweep through the aim; bows always point at it.
-        let side = if hand.second { -1.0 } else { 1.0 };
-        let tilt = match kind {
-            WeaponKind::Bow => 0.0,
-            _ => side * (0.8 - 1.8 * swung) * if player.aim.x < 0.0 { -1.0 } else { 1.0 },
-        };
-        let across = player.aim.perp()
-            * side
-            * if kind == WeaponKind::TwinBlades {
-                4.0
-            } else {
-                0.0
-            };
-        let grip = Vec2::new(0.0, CHEST_HEIGHT - 2.0) + player.aim * 4.0 + across;
-        *transform = Transform::from_translation(grip.extend(layer))
-            .with_rotation(Quat::from_rotation_z(angle + tilt));
     }
 }
 
