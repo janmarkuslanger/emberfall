@@ -128,10 +128,14 @@ fn the_world_offers_every_landscape() {
             Ground::Tundra,
             Ground::Snow,
             Ground::Rock,
+            Ground::Amber,
+            Ground::Steppe,
+            Ground::Dune,
+            Ground::Scree,
         ] {
             let count = map.ground.iter().filter(|g| **g == ground).count();
             let share = count as f32 / map.ground.len() as f32;
-            assert!(share > 0.015, "seed {seed}: {ground:?} covers only {share}");
+            assert!(share > 0.008, "seed {seed}: {ground:?} covers only {share}");
         }
     }
 }
@@ -231,6 +235,59 @@ fn people_stand_far_enough_apart_to_be_told_from_each_other() {
         for b in PersonId::ALL.into_iter().skip(i + 1) {
             let apart = distance(a.tile(), b.tile());
             assert!(a.area() != b.area() || apart >= 3.0, "{a:?} and {b:?}");
+        }
+    }
+}
+
+#[test]
+fn nothing_in_a_city_stands_in_anything_else() {
+    let cities = PlaceId::ALL
+        .into_iter()
+        .filter(|place| place.info().kind == PlaceKind::City);
+    for city in cities {
+        let plan = city::plan(city);
+        let mut taken = HashSet::new();
+        for (kind, tile) in plan.buildings.iter().chain(plan.props) {
+            for tile in footprint(*kind, *tile) {
+                assert!(taken.insert(tile), "{city:?}: {kind:?} at {tile:?}");
+            }
+        }
+        for (kind, tile) in plan.buildings {
+            let door = area::doorstep(*kind, *tile);
+            assert!(!taken.contains(&door), "{city:?}: {kind:?} at {tile:?}");
+        }
+    }
+}
+
+#[test]
+fn every_city_has_what_a_city_needs() {
+    use PropKind::*;
+    for city in PlaceId::ALL {
+        if city.info().kind != PlaceKind::City {
+            continue;
+        }
+        for kind in [
+            GreatHall, Temple, Tavern, Shop, Smithy, Barracks, Warehouse, Tower,
+        ] {
+            assert!(BuildingId::find(city, kind).is_some(), "{city:?}: {kind:?}");
+        }
+        assert!(BuildingId::all_in(city).len() > 60, "{city:?}");
+    }
+}
+
+#[test]
+fn every_far_country_has_a_city() {
+    use PlaceId::*;
+    for seed in SEEDS {
+        for (city, home) in [
+            (Elarion, Region::Amberwood),
+            (Greywater, Region::DrownedCoast),
+            (Qaresh, Region::Sunscar),
+            (Ironmoor, Region::Windplains),
+            (Highspire, Region::ShatteredPeaks),
+        ] {
+            let (x, y) = city.info().tile;
+            assert_eq!(climate::region(seed, x, y), home, "seed {seed}: {city:?}");
         }
     }
 }

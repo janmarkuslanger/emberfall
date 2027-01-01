@@ -338,6 +338,9 @@ fn discover(mut session: ResMut<Session>, mut toasts: ResMut<Toasts>) {
         return;
     }
     let tile = tile_at(session.position.0, session.position.1);
+    if !session.survey.covers(tile) {
+        session.survey.uncover(tile);
+    }
     for place in PlaceId::ALL {
         let info = place.info();
         if session.journal.is_discovered(place)

@@ -4,6 +4,7 @@
 mod area;
 mod cave;
 mod city;
+mod city_plans;
 mod climate;
 mod interior;
 mod layout;
@@ -12,7 +13,7 @@ mod props;
 
 pub use area::{AreaId, BuildingId, Portal};
 pub use cave::chamber;
-pub use climate::Region;
+pub use climate::{HEARTH, Region};
 pub use interior::entry;
 pub use props::{Ground, Prop, PropKind};
 
@@ -23,7 +24,7 @@ use crate::people::PersonId;
 use crate::places::{PlaceId, PlaceKind};
 
 /// Width and height of the outdoors in tiles.
-pub const SIZE: i32 = 1536;
+pub const SIZE: i32 = 2560;
 /// Edge length of a tile in world units.
 pub const TILE: f32 = 16.0;
 /// Edge length of a chunk in tiles.
@@ -172,7 +173,7 @@ impl AreaMap {
 
     pub fn weather(&self, tile: (i32, i32)) -> Weather {
         match self.region(tile) {
-            Some(Region::FrozenNorth) => Weather::Snow,
+            Some(Region::FrozenNorth | Region::PaleWaste | Region::ShatteredPeaks) => Weather::Snow,
             Some(Region::Ashlands) => Weather::Ash,
             _ => Weather::Clear,
         }
@@ -222,6 +223,10 @@ impl AreaMap {
         Some(match self.ground(tile.0, tile.1) {
             Ground::Forest | Ground::Grass | Ground::Road => pick(Wolf, Bandit, BanditArcher),
             Ground::Gloom => pick(Spider, Wolf, Wight),
+            Ground::Amber => pick(Wolf, Spider, Bear),
+            Ground::Steppe => pick(Bandit, BanditArcher, Bear),
+            Ground::Dune => pick(Scorpion, Scorpion, Bandit),
+            Ground::Scree => pick(Wolf, Wight, Bear),
             Ground::Mire => pick(Drowned, Spider, Wight),
             Ground::Ash => pick(EmberFiend, Wight, EmberFiend),
             Ground::Tundra | Ground::Snow => pick(Wolf, Wight, Wight),

@@ -17,6 +17,8 @@ pub enum FoeKind {
     EmberFiend,
     FenWitch,
     CinderLord,
+    Bear,
+    Scorpion,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,7 +51,7 @@ pub struct Foe {
 }
 
 impl FoeKind {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 15] = [
         Self::Wolf,
         Self::Bandit,
         Self::BanditArcher,
@@ -63,6 +65,8 @@ impl FoeKind {
         Self::EmberFiend,
         Self::FenWitch,
         Self::CinderLord,
+        Self::Bear,
+        Self::Scorpion,
     ];
 
     pub fn stats(self) -> Foe {
@@ -157,6 +161,27 @@ impl FoeKind {
                 interval: 0.9,
                 radius: 8.0,
                 xp: 18,
+                ..melee
+            },
+            Self::Bear => Foe {
+                name: "Cave Bear",
+                health: 130.0,
+                damage: 15.0,
+                speed: 70.0,
+                reach: 24.0,
+                interval: 1.5,
+                radius: 10.0,
+                xp: 42,
+                ..melee
+            },
+            Self::Scorpion => Foe {
+                name: "Sand Scorpion",
+                health: 78.0,
+                damage: 13.0,
+                speed: 78.0,
+                reach: 24.0,
+                radius: 9.0,
+                xp: 32,
                 ..melee
             },
             Self::Drowned => Foe {

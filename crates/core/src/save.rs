@@ -5,9 +5,12 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::adventure::{Adventure, DAY_LENGTH};
+use crate::places::PlaceId;
+use crate::world::{AreaId, HEARTH, TILE, tile_at};
 
-pub const VERSION: u32 = 4;
-/// Version 4 added stages and items to the journal; what older files lack is filled in.
+pub const VERSION: u32 = 5;
+/// Version 4 added stages and items to the journal; what older files lack is filled in. Version 5
+/// has a larger world, so positions in older files are moved.
 const OLDEST: u32 = 3;
 
 #[derive(Serialize)]
@@ -72,8 +75,30 @@ pub fn from_json(text: &str) -> Result<Adventure, SaveError> {
     }
     let mut body: Body = serde_json::from_str(text).map_err(SaveError::Json)?;
     validate(&body.adventure).map_err(SaveError::Inconsistent)?;
+    if header.version < 5 {
+        move_to_larger_world(&mut body.adventure);
+    }
     body.adventure.catch_up();
     Ok(body.adventure)
+}
+
+/// Before version 5, the outdoors began where the old lands do, and the cities were smaller.
+fn move_to_larger_world(adventure: &mut Adventure) {
+    const CITY_GROWTH: (i32, i32) = (21, 17);
+    let (x, y) = match adventure.area {
+        AreaId::Outdoors => HEARTH,
+        AreaId::City(_) => CITY_GROWTH,
+        AreaId::Interior(_) | AreaId::Cave(_) => (0, 0),
+    };
+    adventure.position.0 += x as f32 * TILE;
+    adventure.position.1 += y as f32 * TILE;
+    let (x, y) = adventure.outdoors_position();
+    adventure.survey.uncover(tile_at(x, y));
+    for place in PlaceId::ALL {
+        if adventure.journal.is_discovered(place) {
+            adventure.survey.uncover(place.info().tile);
+        }
+    }
 }
 
 fn validate(adventure: &Adventure) -> Result<(), &'static str> {
@@ -112,10 +137,9 @@ fn validate(adventure: &Adventure) -> Result<(), &'static str> {
 mod tests {
     use super::*;
     use crate::hero::{Class, Gender, Hero, Race};
-    use crate::places::PlaceId;
     use crate::quest::{Deed, QuestId};
     use crate::weapon::WeaponId;
-    use crate::world::{AreaId, BuildingId};
+    use crate::world::{BuildingId, refuge};
 
     fn adventure() -> Adventure {
         let hero = Hero::new("Astrid".into(), Gender::Female, Race::Elf, Class::Samurai);
@@ -187,6 +211,32 @@ mod tests {
         // The wolves are dead, so Maren is waiting.
         assert_eq!(loaded.journal.stage(wolves), Some(1));
         assert!(!loaded.complete(wolves, 0, None).events.is_empty());
+    }
+
+    #[test]
+    fn a_file_from_the_smaller_world_keeps_the_hero_where_they_were() {
+        let (shore, market) = (PlaceId::Saltmere, PlaceId::Aldermark);
+        for (area, moved) in [(AreaId::Outdoors, HEARTH), (AreaId::City(market), (21, 17))] {
+            let mut old = adventure();
+            let there = match area {
+                AreaId::Outdoors => crate::world::tile_centre(shore.info().tile),
+                _ => refuge(market).1,
+            };
+            old.area = area;
+            old.record(Deed::Discovered(PlaceId::WolfDen));
+            old.position = (
+                there.0 - moved.0 as f32 * TILE,
+                there.1 - moved.1 as f32 * TILE,
+            );
+            let text = to_json(&old).unwrap();
+            let mut file: serde_json::Value = serde_json::from_str(&text).unwrap();
+            file["version"] = 4.into();
+            file["adventure"].as_object_mut().unwrap().remove("survey");
+            let loaded = from_json(&file.to_string()).unwrap();
+            assert_eq!(loaded.position, there);
+            assert!(loaded.survey.covers(PlaceId::WolfDen.info().tile));
+            assert!(!loaded.survey.covers(PlaceId::Qaresh.info().tile));
+        }
     }
 
     #[test]

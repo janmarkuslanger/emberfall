@@ -15,6 +15,11 @@ pub fn prop(kind: PropKind) -> Canvas {
         PropKind::Pine => pine(false),
         PropKind::SnowyPine => pine(true),
         PropKind::Birch => birch(),
+        PropKind::AmberTree => broadleaf([176, 112, 36], [112, 92, 74]),
+        PropKind::Palm => palm(),
+        PropKind::Cactus => cactus(),
+        PropKind::Fountain => fountain(),
+        PropKind::Statue => statue(),
         PropKind::Boulder => boulder(),
         PropKind::Stall => stall(),
         PropKind::Well => well(),
@@ -33,7 +38,7 @@ pub fn prop(kind: PropKind) -> Canvas {
         PropKind::Stalagmite => stalagmite(),
         PropKind::FrostBloom => frost_bloom(),
         PropKind::Gate => buildings::gate(),
-        _ => buildings::building(kind, false).unwrap_or_else(|| furniture::furniture(kind)),
+        _ => buildings::building(kind, None).unwrap_or_else(|| furniture::furniture(kind)),
     }
 }
 
@@ -76,6 +81,86 @@ fn birch() -> Canvas {
     c.ellipse((14.0, 12.0), (11.5, 10.0), shade(leaf, 0.8));
     c.ellipse((12.0, 10.0), (9.0, 8.0), leaf);
     c.ellipse((10.0, 7.5), (4.5, 3.5), shade(leaf, 1.2));
+    c.outline()
+}
+
+/// Taller than a birch, with a wide crown.
+fn broadleaf(leaf: Rgb, bark: Rgb) -> Canvas {
+    let mut c = Canvas::new(34, 46);
+    c.rect(15, 24, 5, 21, bark);
+    c.rect(15, 24, 2, 21, shade(bark, 1.2));
+    c.ellipse((17.0, 16.0), (15.0, 13.0), shade(leaf, 0.72));
+    c.ellipse((14.0, 13.0), (11.5, 10.0), leaf);
+    c.ellipse((23.0, 17.0), (7.0, 6.0), shade(leaf, 0.88));
+    c.ellipse((11.0, 9.0), (6.0, 4.5), shade(leaf, 1.25));
+    c.outline()
+}
+
+fn palm() -> Canvas {
+    let (bark, leaf): (Rgb, Rgb) = ([118, 88, 58], [70, 104, 52]);
+    let mut c = Canvas::new(34, 42);
+    for y in 13..41 {
+        let bend = ((y - 13) as f32 / 9.0).sin() * 2.0;
+        let tone = if y % 4 == 0 { 0.7 } else { 1.0 };
+        c.rect(16 + bend as i32, y, 3, 1, shade(bark, tone));
+    }
+    for (tip, tone) in [
+        ((2, 14), 0.8),
+        ((32, 15), 0.75),
+        ((5, 4), 1.1),
+        ((29, 4), 1.0),
+        ((10, 22), 0.7),
+        ((25, 22), 0.7),
+    ] {
+        for shift in 0..3 {
+            c.line((17, 11 + shift), (tip.0, tip.1 + shift), shade(leaf, tone));
+        }
+    }
+    c.ellipse((17.5, 12.0), (3.0, 2.5), [104, 72, 42]);
+    c.outline()
+}
+
+fn cactus() -> Canvas {
+    let green: Rgb = [74, 102, 66];
+    let mut c = Canvas::new(18, 26);
+    for (x, y, width, height) in [
+        (7, 2, 5, 23),
+        (2, 9, 3, 7),
+        (2, 14, 6, 3),
+        (14, 6, 3, 8),
+        (11, 12, 6, 3),
+    ] {
+        c.rect(x, y, width, height, green);
+        c.rect(x, y, 1, height, shade(green, 1.3));
+    }
+    for y in (4..24).step_by(4) {
+        c.set(9, y, [196, 190, 150]);
+    }
+    c.outline()
+}
+
+fn fountain() -> Canvas {
+    let mut c = Canvas::new(34, 34);
+    c.ellipse((17.0, 23.0), (15.5, 9.0), shade(STONE, 0.8));
+    c.ellipse((17.0, 21.5), (15.5, 8.5), shade(STONE, 1.2));
+    c.ellipse((17.0, 21.5), (12.5, 6.0), [48, 84, 112]);
+    c.rect(15, 8, 4, 14, shade(STONE, 1.1));
+    c.ellipse((17.0, 9.0), (7.0, 3.0), shade(STONE, 1.3));
+    for x in [11, 13, 20, 22] {
+        c.line((x, 9), (x + (x - 17) / 3, 20), [132, 176, 204]);
+    }
+    c.outline()
+}
+
+fn statue() -> Canvas {
+    let pale = shade(STONE, 1.25);
+    let mut c = Canvas::new(16, 38);
+    c.rect(1, 29, 14, 8, shade(STONE, 0.9));
+    c.rect(1, 29, 14, 2, pale);
+    c.rect(4, 13, 8, 16, STONE);
+    c.rect(4, 13, 3, 16, pale);
+    c.ellipse((8.0, 9.0), (3.0, 3.5), pale);
+    c.rect(12, 8, 1, 21, shade(STONE, 1.4));
     c.outline()
 }
 

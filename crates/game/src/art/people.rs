@@ -35,24 +35,6 @@ const GOLD: Rgb = [222, 180, 84];
 const STEEL: Rgb = [150, 160, 176];
 const GREY: Rgb = [196, 194, 196];
 
-fn is_old(person: PersonId) -> bool {
-    use PersonId::*;
-    matches!(
-        person,
-        Maren
-            | Tomas
-            | Halvar
-            | Joran
-            | Elsbeth
-            | Osric
-            | Hollis
-            | Solveig
-            | Brannoc
-            | Gerda
-            | Aldous
-    )
-}
-
 impl Look {
     fn person(gender: Gender, race: Race) -> Self {
         let elf = race == Race::Elf;
@@ -133,7 +115,7 @@ impl Look {
                 let number = person as usize;
                 let commoner = Self::commoner(info.gender, info.race, number);
                 return Self {
-                    hair: if is_old(person) {
+                    hair: if person.info().is_old {
                         GREY
                     } else {
                         HAIR[number % HAIR.len()]
@@ -144,7 +126,11 @@ impl Look {
             }
         };
         Self {
-            hair: if is_old(person) { GREY } else { base.hair },
+            hair: if person.info().is_old {
+                GREY
+            } else {
+                base.hair
+            },
             cloth,
             trim,
             robe,
@@ -272,7 +258,12 @@ impl Look {
                 headgear: Headgear::Kabuto,
                 ..undead
             },
-            FoeKind::Wolf | FoeKind::FrostTroll | FoeKind::Dragon | FoeKind::Spider => {
+            FoeKind::Wolf
+            | FoeKind::FrostTroll
+            | FoeKind::Dragon
+            | FoeKind::Bear
+            | FoeKind::Scorpion
+            | FoeKind::Spider => {
                 return None;
             }
         })

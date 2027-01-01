@@ -1,6 +1,7 @@
 //! Menus: a page is open or the world runs, never both.
 
 mod dialogue;
+mod map;
 mod pack;
 mod pages;
 mod parts;
@@ -16,7 +17,7 @@ use emberfall_core::adventure::Adventure;
 use emberfall_core::hero::{Class, Gender, Hero, Race};
 
 use pages::{Action, Draft};
-pub use pages::{Moment, Page};
+pub use pages::{Moment, Page, Scale};
 pub use quest_log::task as describe_task;
 
 use crate::controls::{Bindings, Control, Controls};
@@ -158,16 +159,20 @@ fn shortcuts(
     for (control, page) in [
         (Control::Pack, Page::Pack),
         (Control::Journal, Page::Journal),
-        (Control::Map, Page::Map),
+        (Control::Map, Page::Map(pages::Scale::Surroundings)),
     ] {
         if !controls.just_pressed(control) {
             continue;
         }
-        if menu.page() == Some(&page) {
+        let is_map = |page: &Page| matches!(page, Page::Map(_));
+        if menu
+            .page()
+            .is_some_and(|open| *open == page || is_map(open) && is_map(&page))
+        {
             menu.close();
         } else if matches!(
             menu.page(),
-            None | Some(Page::Pack | Page::Journal | Page::Entry(_) | Page::Item(_) | Page::Map)
+            None | Some(Page::Pack | Page::Journal | Page::Entry(_) | Page::Item(_) | Page::Map(_))
         ) {
             menu.open(page);
         }

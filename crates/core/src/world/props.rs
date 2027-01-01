@@ -17,6 +17,14 @@ pub enum Ground {
     Lava,
     Tundra,
     Snow,
+    /// Fallen leaves of the Amberwood.
+    Amber,
+    /// Dry grass of the Windplains.
+    Steppe,
+    /// Sand of the Sunscar.
+    Dune,
+    /// Gravel of the Shattered Peaks.
+    Scree,
     Rock,
     Road,
     Bridge,
@@ -55,6 +63,9 @@ pub enum PropKind {
     Pine,
     SnowyPine,
     Birch,
+    AmberTree,
+    Palm,
+    Cactus,
     Boulder,
     DeadTree,
     CharredTree,
@@ -86,6 +97,8 @@ pub enum PropKind {
     GreatHall,
     // Streets and yards.
     Stall,
+    Fountain,
+    Statue,
     Well,
     Lamp,
     Wall,
@@ -117,10 +130,13 @@ pub struct Prop {
 }
 
 impl PropKind {
-    pub const ALL: [Self; 49] = [
+    pub const ALL: [Self; 54] = [
         Self::Pine,
         Self::SnowyPine,
         Self::Birch,
+        Self::AmberTree,
+        Self::Palm,
+        Self::Cactus,
         Self::Boulder,
         Self::DeadTree,
         Self::CharredTree,
@@ -146,6 +162,8 @@ impl PropKind {
         Self::Warehouse,
         Self::GreatHall,
         Self::Stall,
+        Self::Fountain,
+        Self::Statue,
         Self::Well,
         Self::Lamp,
         Self::Wall,
@@ -183,7 +201,7 @@ impl PropKind {
             Self::CaveMouth => (3, 2),
             Self::Stall | Self::Hearth | Self::Table | Self::Forge => (2, 1),
             Self::Bed => (1, 2),
-            Self::Rug => (2, 2),
+            Self::Rug | Self::Fountain => (2, 2),
             _ => (1, 1),
         }
     }
@@ -238,6 +256,8 @@ impl PropKind {
                 Self::Campfire
                     | Self::Lamp
                     | Self::Well
+                    | Self::Fountain
+                    | Self::Cactus
                     | Self::Fence
                     | Self::Barrel
                     | Self::Crate

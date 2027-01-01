@@ -1,6 +1,7 @@
 //! The texts of the quests, grouped by where they begin. Only ASCII: the built-in font has no more.
 
 pub mod aldermark;
+pub mod cities;
 pub mod country;
 pub mod frosthold;
 pub mod saltmere;
@@ -19,7 +20,7 @@ mod prelude {
     pub use crate::places::PlaceId::*;
     pub use crate::weapon::WeaponId;
     pub use crate::world::PropKind::{
-        Barn, Barracks, GreatHall, House, Temple, Tower, TownHouse, Warehouse,
+        Barn, Barracks, GreatHall, House, Shop, Smithy, Tavern, Temple, Tower, TownHouse, Warehouse,
     };
 
     use crate::items::ItemId;

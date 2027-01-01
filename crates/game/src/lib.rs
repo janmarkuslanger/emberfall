@@ -28,7 +28,7 @@ use emberfall_core::world::{AreaId, AreaMap};
 pub use combat::Strike;
 pub use controls::Control;
 pub use foes::Foe;
-pub use menu::{Menu, Moment, Page};
+pub use menu::{Menu, Moment, Page, Scale};
 pub use music::MusicPlugin;
 pub use player::Player;
 pub use storage::{Saves, Slot};

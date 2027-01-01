@@ -20,8 +20,8 @@ pub const BLOOD_ON_THE_COBBLES: Quest = Quest {
     ],
     accept: "I will find out who did this.",
     scene: &[
-        (Clue::Blood, At(Aldermark, (-5, -18))),
-        (Clue::Body, At(Aldermark, (-4, -17))),
+        (Clue::Blood, At(Aldermark, (-5, -35))),
+        (Clue::Body, At(Aldermark, (-4, -34))),
     ],
     stages: &[
         stage(
@@ -30,7 +30,7 @@ pub const BLOOD_ON_THE_COBBLES: Quest = Quest {
                 look(
                     "Look at the body",
                     Clue::Body,
-                    At(Aldermark, (-4, -17)),
+                    At(Aldermark, (-4, -34)),
                     "One thrust from behind, upwards, by someone who knew how. The purse is still full, so this was no robbery. Pine needles stick to the boots. There are no pines inside these walls.",
                 ),
                 Talk(

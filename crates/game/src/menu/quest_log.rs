@@ -152,9 +152,10 @@ pub fn entry(quest: QuestId, adventure: &Adventure) -> View {
         );
     }
     if adventure.tracked == Some(quest) {
-        view = view
-            .note("You are following this quest.")
-            .row("Show it on the map", Action::Open(Page::Map));
+        view = view.note("You are following this quest.").row(
+            "Show it on the map",
+            Action::Open(Page::Map(super::pages::Scale::World)),
+        );
     } else if journal.stage(quest).is_some() {
         view = view.row("Follow this quest", Action::Track(quest));
     }

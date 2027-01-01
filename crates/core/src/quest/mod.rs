@@ -374,6 +374,15 @@ catalogue! {
         ANestInTheGloom => wilds::A_NEST_IN_THE_GLOOM,
         GraveGoods => wilds::GRAVE_GOODS,
         AshesForTheScholar => wilds::ASHES_FOR_THE_SCHOLAR,
+        // Aldermark.
+        // Saltmere.
+        // Frosthold.
+        // Elarion.
+        // Greywater.
+        // Qaresh.
+        // Ironmoor.
+        // Highspire.
+        // End of the cities.
     }
 }
 

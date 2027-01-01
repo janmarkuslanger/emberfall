@@ -30,7 +30,7 @@ pub enum Page {
     Journal,
     /// One quest of the log in full.
     Entry(QuestId),
-    Map,
+    Map(Scale),
     Talk(PersonId),
     /// A quest on offer, from a line of the conversation on.
     Offer(QuestId, usize),
@@ -50,6 +50,13 @@ pub enum Page {
     Keys,
     /// Waits for the key to assign.
     PressKey(Control),
+}
+
+/// How much of the country the map shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scale {
+    Surroundings,
+    World,
 }
 
 /// A task of a quest at the stage it belongs to.
@@ -123,7 +130,7 @@ impl Default for Draft {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Picture {
     Hero(Gender, Race, Class),
-    Map,
+    Map(Scale),
     Clue(Clue),
     Item(Icon),
 }
@@ -426,10 +433,18 @@ pub fn world_page(page: &Page, adventure: &Adventure, bindings: &Bindings) -> Vi
         Page::Pack => pack::page(adventure),
         Page::Journal => quest_log::list(adventure),
         Page::Entry(quest) => quest_log::entry(*quest, adventure),
-        Page::Map => View {
-            picture: Some(Picture::Map),
-            ..View::new("Map", "").row("Close", Action::Close)
-        },
+        Page::Map(scale) => {
+            let (other, label) = match scale {
+                Scale::Surroundings => (Scale::World, "Show the whole world"),
+                Scale::World => (Scale::Surroundings, "Show the surroundings"),
+            };
+            View {
+                picture: Some(Picture::Map(*scale)),
+                ..View::new("Map", "")
+                    .row(label, Action::Open(Page::Map(other)))
+                    .row("Close", Action::Close)
+            }
+        }
         Page::Talk(person) => dialogue::talk(*person, adventure),
         Page::Offer(quest, from) => dialogue::offer(*quest, *from, adventure),
         Page::Said(moment, from) => dialogue::said(*moment, *from, adventure),
@@ -582,7 +597,7 @@ mod tests {
             Page::Dead,
             Page::Pack,
             Page::Journal,
-            Page::Map,
+            Page::Map(Scale::World),
             Page::Keys,
             Page::PressKey(Control::Dash),
         ];

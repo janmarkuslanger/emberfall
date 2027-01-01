@@ -124,6 +124,7 @@ pub fn spawn_foe(commands: &mut Commands, art: &Art, kind: FoeKind, at: Vec2, or
                 FoeKind::Dragon => 64.0,
                 FoeKind::FrostTroll => 41.0,
                 FoeKind::Wolf | FoeKind::Spider => 21.0,
+                FoeKind::Bear | FoeKind::Scorpion => 26.0,
                 _ => 28.0,
             };
             let width = stats.radius * 2.4;

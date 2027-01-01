@@ -1,5 +1,14 @@
 //! What the hero carries for quests. Letters can be read.
 
+mod aldermark;
+mod elarion;
+mod frosthold;
+mod greywater;
+mod highspire;
+mod ironmoor;
+mod qaresh;
+mod saltmere;
+
 use crate::catalogue::catalogue;
 
 /// What an item looks like in the bag.
@@ -136,5 +145,14 @@ catalogue! {
             "Light lit at dusk. Wind from the west. No ships.\n\nLight lit at dusk. My hands are getting thin. No ships.\n\nLight lit at dusk. I no longer need the stairs. No ships.\n\nYesterday: Light lit at dusk. A ship! It is heading straight for me. They can see me. After all this time, they can see me.\n\nWhy do they not turn?"),
         GraveBrooch => thing("Grave Brooch", Icon::Jewel, "Do not put it on."),
         WarmAsh => thing("Warm Ash", Icon::Ash, "In an iron box. It remembers what was burnt."),
+        // Aldermark.
+        // Saltmere.
+        // Frosthold.
+        // Elarion.
+        // Greywater.
+        // Qaresh.
+        // Ironmoor.
+        // Highspire.
+        // End of the cities.
     }
 }

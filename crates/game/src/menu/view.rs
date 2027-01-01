@@ -7,9 +7,10 @@ use bevy::prelude::*;
 use bevy::ui::{ComputedNode, ScrollPosition, UiGlobalTransform};
 use emberfall_core::hero::MAX_NAME_LENGTH;
 
+use super::map::map_picture;
 use super::pages::{Page, Picture, SLOTS_IN_A_ROW, View, front_page, world_page};
 use super::parts::{
-    Caption, Choice, GOLD, PALE, grid, hero_picture, line, map_picture, paper, speech_bubble, text,
+    Caption, Choice, GOLD, PALE, grid, hero_picture, line, paper, speech_bubble, text,
     thing_picture,
 };
 use super::{Chosen, CreatedHero, Menu};
@@ -178,8 +179,8 @@ pub(super) fn draw(
                     (Some(Picture::Hero(gender, race, class)), ..) => {
                         hero_picture(panel, &Look::hero(gender, race, class), &mut images);
                     }
-                    (Some(Picture::Map), Some(session), Some(chart)) => {
-                        map_picture(panel, session, chart);
+                    (Some(Picture::Map(scale)), Some(session), Some(chart)) => {
+                        map_picture(panel, session, chart, scale, &mut images);
                     }
                     (Some(Picture::Clue(clue)), ..) => thing_picture(panel, &art.clues[&clue]),
                     (Some(Picture::Item(icon)), ..) => thing_picture(panel, &art.items[&icon]),

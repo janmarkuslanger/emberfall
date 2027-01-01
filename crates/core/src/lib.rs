@@ -12,5 +12,6 @@ pub mod people;
 pub mod places;
 pub mod quest;
 pub mod save;
+pub mod survey;
 pub mod weapon;
 pub mod world;

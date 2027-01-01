@@ -1,15 +1,10 @@
 //! The building blocks of a menu page.
 
 use bevy::prelude::*;
-use emberfall_core::places::{PlaceId, PlaceKind};
-use emberfall_core::world::{SIZE, TILE};
 
 use super::pages::{Row, SLOTS_IN_A_ROW, Slotted, Speaker, Speech, Thing};
-use crate::Session;
 use crate::art::{Art, Look, Poses};
-use crate::terrain::Chart;
 
-const MAP_SIZE: f32 = 540.0;
 const SLOT_SIZE: f32 = 52.0;
 pub(super) const PALE: Color = Color::srgb(0.88, 0.88, 0.84);
 const DIM: Color = Color::srgb(0.56, 0.57, 0.6);
@@ -258,75 +253,5 @@ pub(super) fn speech_bubble(
                     column.spawn(text(content, size, colour, justify));
                 }
             });
-        });
-}
-
-pub(super) fn map_picture(panel: &mut ChildSpawnerCommands, session: &Session, chart: &Chart) {
-    let goals = session
-        .tracked
-        .map(|quest| session.journal.goals(quest))
-        .unwrap_or_default();
-    panel
-        .spawn((
-            ImageNode::new(chart.0.clone()),
-            Node {
-                width: px(MAP_SIZE),
-                height: px(MAP_SIZE),
-                margin: UiRect::bottom(px(8)),
-                ..default()
-            },
-        ))
-        .with_children(|map| {
-            let mut pin = |tile: Vec2, size: f32, colour: Color, name: Option<&str>| {
-                let at = tile / SIZE as f32 * MAP_SIZE;
-                map.spawn((
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: px(at.x - size / 2.0),
-                        bottom: px(at.y - size / 2.0),
-                        width: px(size),
-                        height: px(size),
-                        border: UiRect::all(px(1)),
-                        ..default()
-                    },
-                    BackgroundColor(colour),
-                    BorderColor::from(Color::BLACK),
-                ));
-                if let Some(name) = name {
-                    map.spawn((
-                        Node {
-                            position_type: PositionType::Absolute,
-                            left: px(at.x + size / 2.0 + 3.0),
-                            bottom: px(at.y - 8.0),
-                            ..default()
-                        },
-                        text(name, 12.0, Color::WHITE, Justify::Left),
-                        TextShadow {
-                            offset: Vec2::splat(1.0),
-                            color: Color::BLACK,
-                        },
-                    ));
-                }
-            };
-            for place in PlaceId::ALL {
-                let info = place.info();
-                let goal = goals.iter().any(|goal| goal.place == place);
-                let known = session.journal.is_discovered(place);
-                // Cities and villages are common knowledge; other places must be found or asked about.
-                let famous = matches!(info.kind, PlaceKind::City | PlaceKind::Village);
-                if !goal && !known && !famous {
-                    continue;
-                }
-                let colour = if goal {
-                    GOLD
-                } else {
-                    Color::srgb(0.75, 0.75, 0.78)
-                };
-                let size = if goal { 11.0 } else { 7.0 };
-                let tile = Vec2::new(info.tile.0 as f32, info.tile.1 as f32);
-                pin(tile, size, colour, Some(info.name));
-            }
-            let hero = Vec2::from(session.outdoors_position()) / TILE;
-            pin(hero, 9.0, Color::srgb(0.9, 0.2, 0.2), None);
         });
 }

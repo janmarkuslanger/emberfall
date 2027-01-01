@@ -160,6 +160,10 @@ fn texts_only_use_characters_the_font_has() {
     for person in PersonId::ALL {
         assert!(format!("{:?}", person.info()).is_ascii(), "{person:?}");
     }
+    for place in PlaceId::ALL {
+        let talk = crate::people::city_talk(place);
+        assert!(talk.iter().all(|line| line.is_ascii()), "{place:?}");
+    }
 }
 
 #[test]

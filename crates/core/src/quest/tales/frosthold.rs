@@ -24,7 +24,7 @@ pub const THE_CHILD_IN_THE_SNOW: Quest = Quest {
                 look(
                     "Look for tracks at the gate",
                     Clue::Tracks,
-                    At(Frosthold, (-4, -23)),
+                    At(Frosthold, (-4, -40)),
                     "Small boots, next to the paws of a dog. They lead out of the gate and then west. A second pair of boots joins them after a few steps. Large ones.",
                 ),
                 Talk(

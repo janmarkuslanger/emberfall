@@ -29,6 +29,59 @@ pub fn wolf(step: usize) -> Canvas {
     c.outline()
 }
 
+pub fn bear(step: usize) -> Canvas {
+    let fur: Rgb = [92, 66, 48];
+    let dark = shade(fur, 0.65);
+    let mut c = Canvas::new(36, 25);
+    let stride: [i32; 4] = match step {
+        1 => [-2, 1, -1, 2],
+        2 => [1, -2, 2, -1],
+        _ => [0, 0, 0, 0],
+    };
+    for (i, shift) in stride.into_iter().enumerate() {
+        let x = [6, 10, 20, 24][i];
+        c.rect(x + shift, 14, 4, 9, if i % 2 == 0 { dark } else { fur });
+    }
+    c.ellipse((15.0, 11.5), (12.0, 7.5), fur);
+    c.ellipse((20.0, 8.5), (6.0, 5.5), shade(fur, 1.15));
+    c.ellipse((13.0, 15.5), (8.0, 2.5), dark);
+    c.ellipse((28.0, 10.0), (5.0, 4.8), fur);
+    c.ellipse((25.5, 5.5), (1.8, 1.8), dark);
+    c.ellipse((29.5, 5.0), (1.8, 1.8), dark);
+    c.rect(31, 10, 4, 4, shade(fur, 1.35));
+    c.set(34, 10, [20, 18, 22]);
+    c.set(30, 8, [250, 210, 90]);
+    c.outline()
+}
+
+pub fn scorpion(step: usize) -> Canvas {
+    let shell: Rgb = [146, 92, 48];
+    let mut c = Canvas::new(34, 24);
+    let lift = [0, 1, -1][step];
+    for i in 0..3 {
+        let x = 11 + 4 * i;
+        let shift = if i % 2 == 0 { lift } else { -lift };
+        c.line((x, 14), (x - 3 + shift, 21), shade(shell, 0.7));
+        c.line((x + 2, 14), (x + 4 - shift, 21), shade(shell, 0.85));
+    }
+    c.ellipse((15.0, 13.0), (8.0, 4.5), shell);
+    for x in [10, 14, 18] {
+        c.rect(x, 10, 1, 6, shade(shell, 0.7));
+    }
+    // The tail curls over the back.
+    for (x, y) in [(6.0, 10.0), (4.0, 7.0), (5.0, 4.0), (8.0, 2.8)] {
+        c.ellipse((x, y), (2.3, 2.3), shade(shell, 1.15));
+    }
+    c.triangle((9.0, 1.0), (9.0, 5.0), (14.0, 5.0), [70, 30, 34]);
+    for y in [10, 15] {
+        c.line((22, 13), (26, y), shade(shell, 0.9));
+        c.ellipse((28.5, y as f32), (3.5, 2.2), shade(shell, 1.2));
+        c.rect(30, y, 3, 1, [40, 26, 24]);
+    }
+    c.set(22, 11, [255, 80, 60]);
+    c.outline()
+}
+
 pub fn spider(step: usize) -> Canvas {
     let shell: Rgb = [66, 54, 78];
     let mut c = Canvas::new(30, 20);

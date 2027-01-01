@@ -1,6 +1,6 @@
 //! Houses, halls and the city gate. All are drawn from the south, with the door in the middle.
 
-use emberfall_core::world::PropKind;
+use emberfall_core::world::{PropKind, Region};
 
 use super::canvas::{Canvas, Rgb, shade};
 use super::scenery::{SNOW, STONE, WOOD};
@@ -9,6 +9,71 @@ const PLASTER: Rgb = [172, 156, 130];
 const SLATE: Rgb = [70, 82, 108];
 const DARK_WOOD: Rgb = [58, 40, 30];
 const WINDOW: Rgb = [250, 196, 96];
+
+/// How people build in parts of the country that have their own ways.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Finish {
+    Snowed,
+    Elven,
+    Sandstone,
+    Slate,
+    Mossy,
+}
+
+impl Finish {
+    pub const ALL: [Self; 5] = [
+        Self::Snowed,
+        Self::Elven,
+        Self::Sandstone,
+        Self::Slate,
+        Self::Mossy,
+    ];
+
+    pub fn of(region: Region) -> Option<Self> {
+        Some(match region {
+            Region::FrozenNorth | Region::PaleWaste | Region::ShatteredPeaks => Self::Snowed,
+            Region::Amberwood => Self::Elven,
+            Region::Sunscar => Self::Sandstone,
+            Region::Windplains => Self::Slate,
+            Region::DrownedCoast | Region::BlackFen => Self::Mossy,
+            _ => return None,
+        })
+    }
+
+    fn apply(self, style: Style) -> Style {
+        match self {
+            Self::Snowed => Style {
+                roof: shade(SNOW, 0.9),
+                ..style
+            },
+            Self::Elven => Style {
+                walls: [196, 190, 172],
+                roof: mix(style.roof, [66, 104, 84]),
+                ..style
+            },
+            Self::Sandstone => Style {
+                walls: [188, 152, 104],
+                roof: mix(style.roof, [156, 98, 62]),
+                ..style
+            },
+            Self::Slate => Style {
+                walls: mix(style.walls, [112, 100, 92]),
+                roof: mix(style.roof, [66, 62, 66]),
+                ..style
+            },
+            Self::Mossy => Style {
+                walls: mix(style.walls, [84, 74, 58]),
+                roof: mix(style.roof, [70, 82, 48]),
+                ..style
+            },
+        }
+    }
+}
+
+/// Mostly the second colour, with enough of the first to keep buildings apart.
+fn mix(own: Rgb, local: Rgb) -> Rgb {
+    std::array::from_fn(|i| ((own[i] as u16 + 2 * local[i] as u16) / 3) as u8)
+}
 
 struct Style {
     walls: Rgb,
@@ -22,7 +87,7 @@ struct Style {
 }
 
 /// `None` for anything that is not a building.
-pub fn building(kind: PropKind, snowy: bool) -> Option<Canvas> {
+pub fn building(kind: PropKind, finish: Option<Finish>) -> Option<Canvas> {
     let plain = Style {
         walls: PLASTER,
         roof: SLATE,
@@ -99,9 +164,9 @@ pub fn building(kind: PropKind, snowy: bool) -> Option<Canvas> {
         },
         _ => return None,
     };
-    let style = Style {
-        roof: if snowy { shade(SNOW, 0.9) } else { style.roof },
-        ..style
+    let style = match finish {
+        Some(finish) => finish.apply(style),
+        None => style,
     };
     Some(draw(kind, &style))
 }

@@ -4,6 +4,7 @@ use crate::hero::{Attribute, BLESSING_POINTS, Hero};
 use crate::people::{HEALTH_POTION_PRICE, MANA_POTION_PRICE, PersonId};
 use crate::places::{PlaceId, Treasure};
 use crate::quest::{Deed, Event, Journal, QuestId};
+use crate::survey::Survey;
 use crate::weapon::WeaponId;
 use crate::world::{AreaId, Portal, nearest_village, outdoors_position, refuge, tile_centre};
 
@@ -23,6 +24,9 @@ pub struct Adventure {
     pub clock: f32,
     /// The quest whose destination is shown while travelling.
     pub tracked: Option<QuestId>,
+    /// What the map shows.
+    #[serde(default)]
+    pub survey: Survey,
 }
 
 /// What something the hero did changed about their quests.
@@ -53,7 +57,10 @@ impl Ware {
 impl Adventure {
     pub fn new(seed: u64, hero: Hero) -> Self {
         let (area, position) = refuge(PlaceId::Hearthvale);
+        let mut survey = Survey::default();
+        survey.uncover(PlaceId::Hearthvale.info().tile);
         Self {
+            survey,
             seed,
             hero,
             journal: Journal::default(),

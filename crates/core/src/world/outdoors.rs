@@ -5,7 +5,7 @@ use super::*;
 use crate::noise::{fbm, hash_unit};
 
 /// Half the width and height of the walled block a city forms in the open country.
-const CITY_BLOCK: (i32, i32) = (10, 8);
+const CITY_BLOCK: (i32, i32) = (16, 12);
 
 /// One flag per tile.
 struct Mask(Vec<bool>);
@@ -24,11 +24,19 @@ impl Mask {
 
 pub(super) fn generate(seed: u64) -> AreaMap {
     let mut map = AreaMap::blank(seed, AreaId::Outdoors, (SIZE, SIZE), Ground::Water);
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            map.ground[(y * SIZE + x) as usize] = wild_ground(seed, x, y);
+    // The noise of several million tiles is the slow part, so every core takes some rows.
+    let workers = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let rows = (SIZE as usize).div_ceil(workers);
+    std::thread::scope(|scope| {
+        for (part, ground) in map.ground.chunks_mut(rows * SIZE as usize).enumerate() {
+            scope.spawn(move || {
+                for (i, tile) in ground.iter_mut().enumerate() {
+                    let i = (i + part * rows * SIZE as usize) as i32;
+                    *tile = wild_ground(seed, i % SIZE, i / SIZE);
+                }
+            });
         }
-    }
+    });
     PlaceId::ALL
         .into_iter()
         .for_each(|place| clear(&mut map, place));
@@ -154,6 +162,10 @@ fn grow_wilds(map: &mut AreaMap, ways: &Mask) {
                 Ground::Mire => (DeadTree, [0.06, 0.065, 0.08], GlowShroom),
                 Ground::Ash => (CharredTree, [0.035, 0.06, 0.075], Vent),
                 Ground::Tundra => (Pine, [0.035, 0.05, 0.062], FrostBloom),
+                Ground::Amber => (AmberTree, [0.15, 0.157, 0.172], GlowShroom),
+                Ground::Steppe => (Birch, [0.006, 0.012, 0.015], FrostBloom),
+                Ground::Dune => (Cactus, [0.012, 0.017, 0.018], Palm),
+                Ground::Scree => (SnowyPine, [0.03, 0.075, 0.08], FrostBloom),
                 Ground::Snow => (SnowyPine, [0.06, 0.075, 0.081], FrostBloom),
                 _ => continue,
             };
@@ -222,17 +234,23 @@ fn wall_in(map: &mut AreaMap, place: PlaceId) {
     }
     use PropKind::*;
     for (kind, (x, y)) in [
-        (TownHouse, (-8, 3)),
-        (TownHouse, (-2, 3)),
-        (TownHouse, (4, 3)),
-        (TownHouse, (-8, -3)),
-        (Tower, (-1, -3)),
-        (TownHouse, (4, -3)),
-        (Lamp, (-3, -10)),
-        (Lamp, (3, -10)),
-        (Lamp, (-12, 0)),
-        (Lamp, (12, 0)),
-        (Lamp, (0, 11)),
+        (TownHouse, (-14, 6)),
+        (TownHouse, (-8, 7)),
+        (GreatHall, (-3, 5)),
+        (TownHouse, (9, 7)),
+        (Tower, (-13, 0)),
+        (TownHouse, (-7, 0)),
+        (Temple, (-1, -2)),
+        (TownHouse, (8, 0)),
+        (TownHouse, (-13, -7)),
+        (TownHouse, (-7, -8)),
+        (Tower, (5, -8)),
+        (TownHouse, (10, -7)),
+        (Lamp, (-3, -14)),
+        (Lamp, (3, -14)),
+        (Lamp, (-18, 0)),
+        (Lamp, (18, 0)),
+        (Lamp, (0, 15)),
     ] {
         map.place(kind, (cx + x, cy + y));
     }

@@ -18,6 +18,7 @@ use emberfall_core::quest::Clue;
 use emberfall_core::weapon::{Element, WeaponId};
 use emberfall_core::world::PropKind;
 
+pub use buildings::Finish;
 pub use canvas::{Canvas, Rgb, shade};
 pub use people::Look;
 pub use scenery::element_colour;
@@ -48,8 +49,8 @@ pub struct Art {
     pub foes: HashMap<FoeKind, Poses>,
     pub people: HashMap<PersonId, Poses>,
     pub props: HashMap<PropKind, Handle<Image>>,
-    /// Buildings with snow on their roofs.
-    pub snowy_props: HashMap<PropKind, Handle<Image>>,
+    /// Buildings in the style of a region.
+    pub local_props: HashMap<(Finish, PropKind), Handle<Image>>,
     /// People without a name.
     pub residents: [Poses; 8],
     pub altar: Handle<Image>,
@@ -80,6 +81,8 @@ impl FromWorld for Art {
                 (Some(look), _) => Poses::of(&look, images),
                 (None, FoeKind::FrostTroll) => Poses::of_creature(creatures::troll, images),
                 (None, FoeKind::Dragon) => Poses::of_creature(creatures::dragon, images),
+                (None, FoeKind::Bear) => Poses::of_creature(creatures::bear, images),
+                (None, FoeKind::Scorpion) => Poses::of_creature(creatures::scorpion, images),
                 (None, FoeKind::Spider) => Poses::of_creature(creatures::spider, images),
                 (None, _) => Poses::of_creature(creatures::wolf, images),
             };
@@ -89,10 +92,13 @@ impl FromWorld for Art {
             PersonId::ALL.map(|person| (person, Poses::of(&Look::of_person(person), images)));
         let residents = std::array::from_fn(|i| Poses::of(&Look::of_resident(i), images));
         let props = PropKind::ALL.map(|kind| (kind, images.add(scenery::prop(kind).into_image())));
-        let snowy_props = PropKind::ALL
+        let local_props = Finish::ALL
             .into_iter()
-            .filter_map(|kind| Some((kind, buildings::building(kind, true)?)))
-            .map(|(kind, canvas)| (kind, images.add(canvas.into_image())))
+            .flat_map(|finish| PropKind::ALL.map(|kind| (finish, kind)))
+            .filter_map(|(finish, kind)| {
+                let canvas = buildings::building(kind, Some(finish))?;
+                Some(((finish, kind), images.add(canvas.into_image())))
+            })
             .collect();
         let weapons =
             WeaponId::ALL.map(|weapon| (weapon, images.add(scenery::weapon(weapon).into_image())));
@@ -102,7 +108,7 @@ impl FromWorld for Art {
             people: people.into(),
             props: props.into(),
             weapons: weapons.into(),
-            snowy_props,
+            local_props,
             residents,
             altar: add(scenery::altar(true)),
             spent_altar: add(scenery::altar(false)),

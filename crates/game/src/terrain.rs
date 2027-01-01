@@ -5,10 +5,10 @@ use std::collections::{HashMap, HashSet};
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use emberfall_core::noise::hash_unit;
-use emberfall_core::world::{CHUNK, Ground, Prop, PropKind, SIZE, TILE, Weather, tile_at};
+use emberfall_core::world::{CHUNK, Ground, Prop, PropKind, SIZE, TILE, tile_at};
 
 use crate::actor::standing_at;
-use crate::art::{Art, Canvas, Rgb, shade};
+use crate::art::{Art, Canvas, Finish, Rgb, shade};
 use crate::folk::Interactable;
 use crate::light::Light;
 use crate::{Country, Land, Play, Scene, Session};
@@ -131,9 +131,11 @@ fn spawn_chunk(
 }
 
 fn prop_image(land: &Land, art: &Art, prop: &Prop) -> Handle<Image> {
-    let snowed_in = land.weather(prop.tile) == Weather::Snow;
-    let snowy = art.snowy_props.get(&prop.kind).filter(|_| snowed_in);
-    snowy.unwrap_or(&art.props[&prop.kind]).clone()
+    let local = land
+        .region(prop.tile)
+        .and_then(Finish::of)
+        .and_then(|finish| art.local_props.get(&(finish, prop.kind)));
+    local.unwrap_or(&art.props[&prop.kind]).clone()
 }
 
 fn prop_transform(prop: &Prop) -> Transform {
@@ -178,6 +180,10 @@ fn base_colour(ground: Ground) -> Rgb {
         Ground::Lava => [226, 88, 26],
         Ground::Tundra => [96, 92, 76],
         Ground::Snow => [164, 174, 190],
+        Ground::Amber => [104, 78, 44],
+        Ground::Steppe => [112, 104, 62],
+        Ground::Dune => [146, 120, 82],
+        Ground::Scree => [92, 96, 106],
         Ground::Rock => [72, 74, 84],
         Ground::Road => [94, 80, 64],
         Ground::Bridge => [88, 64, 46],
@@ -243,7 +249,8 @@ fn pixel_colour(land: &Land, x: i32, y: i32) -> Rgb {
             shade(base, 0.45 + 0.2 * crack + 0.015 * iy as f32)
         }
         Ground::Rock => {
-            let snow_line = y > SIZE * PIXELS * 6 / 10;
+            // Level with where the Frozen North begins.
+            let snow_line = y > 1480 * PIXELS;
             let top = if snow_line { [116, 126, 146] } else { base };
             // A dark rim and a lit ledge inside it set mountains apart from the ground around.
             let near_edge = |reach: i32| {
@@ -321,7 +328,36 @@ fn pixel_colour(land: &Land, x: i32, y: i32) -> Rgb {
             base,
             0.95 + 0.05 * patch + if grain > 0.985 { 0.12 } else { 0.0 },
         ),
-        Ground::Grass | Ground::Forest | Ground::Tundra | Ground::Gloom | Ground::Mire => {
+        Ground::Dune => {
+            // Long ripples that the wind has left.
+            let ripple = ((y as f32 + 5.0 * (x as f32 / 23.0).sin()) / 4.0).sin();
+            shade(base, 0.96 + 0.05 * ripple + 0.05 * grain)
+        }
+        Ground::Amber => {
+            let leaf = hash_unit(seed ^ 47, x.div_euclid(2), y.div_euclid(2));
+            match leaf {
+                0.95.. => [172, 112, 44],
+                0.9.. => [136, 62, 36],
+                _ => shade(base, 0.9 + 0.14 * patch),
+            }
+        }
+        Ground::Scree => {
+            let stone = hash_unit(seed ^ 53, x.div_euclid(3), y.div_euclid(2));
+            shade(
+                base,
+                if stone > 0.93 {
+                    1.25
+                } else {
+                    0.9 + 0.12 * patch
+                },
+            )
+        }
+        Ground::Grass
+        | Ground::Forest
+        | Ground::Tundra
+        | Ground::Gloom
+        | Ground::Mire
+        | Ground::Steppe => {
             let tuft = grain > 0.93;
             shade(base, 0.92 + 0.14 * patch + if tuft { 0.25 } else { 0.0 })
         }
