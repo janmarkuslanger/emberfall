@@ -502,6 +502,36 @@ catalogue! {
         // Elarion.
         // Greywater.
         // Qaresh.
+        Rustam => qaresh::RUSTAM,
+        Delara => qaresh::DELARA,
+        Goli => qaresh::GOLI,
+        Jamshid => qaresh::JAMSHID,
+        Nouri => qaresh::NOURI,
+        Kaveh => qaresh::KAVEH,
+        Laleh => qaresh::LALEH,
+        Ziyad => qaresh::ZIYAD,
+        Tahmina => qaresh::TAHMINA,
+        Farid => qaresh::FARID,
+        Behnam => qaresh::BEHNAM,
+        Zaynab => qaresh::ZAYNAB,
+        Omid => qaresh::OMID,
+        Nadira => qaresh::NADIRA,
+        Sohrab => qaresh::SOHRAB,
+        Mahin => qaresh::MAHIN,
+        Hormoz => qaresh::HORMOZ,
+        Shirin => qaresh::SHIRIN,
+        Qasim => qaresh::QASIM,
+        Anahit => qaresh::ANAHIT,
+        Kamila => qaresh::KAMILA,
+        Soraya => qaresh::SORAYA,
+        Bashir => qaresh::BASHIR,
+        Mansur => qaresh::MANSUR,
+        Ruqaya => qaresh::RUQAYA,
+        Yusuf => qaresh::YUSUF,
+        Parvin => qaresh::PARVIN,
+        Jalil => qaresh::JALIL,
+        Tala => qaresh::TALA,
+        Munir => qaresh::MUNIR,
         // Ironmoor.
         // Highspire.
         // End of the cities.

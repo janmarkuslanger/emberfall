@@ -151,6 +151,18 @@ catalogue! {
         // Elarion.
         // Greywater.
         // Qaresh.
+        SingingSand => qaresh::SINGING_SAND,
+        GiantSand => qaresh::GIANT_SAND,
+        CairnBook => qaresh::CAIRN_BOOK,
+        WaysOfLaleh => qaresh::WAYS_OF_LALEH,
+        DebtSkin => qaresh::DEBT_SKIN,
+        NadiraLetter => qaresh::NADIRA_LETTER,
+        WashersBook => qaresh::WASHERS_BOOK,
+        CaravanDaybook => qaresh::CARAVAN_DAYBOOK,
+        ReadersBook => qaresh::READERS_BOOK,
+        LastReader => qaresh::LAST_READER,
+        NinthTablet => qaresh::NINTH_TABLET,
+        SamraStone => qaresh::SAMRA_STONE,
         // Ironmoor.
         // Highspire.
         // End of the cities.
