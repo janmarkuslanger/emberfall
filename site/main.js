@@ -2,14 +2,14 @@
 
 /** Each land has a picture and a piece of music in media/, named after its file. */
 const LANDS = [
-  { file: "heartlands", name: "The Heartlands", tale: "Villages, farms and a fire for every traveller. Three sheep are gone this week, and last night they came for the dog.", alt: "A village square at dusk with lit windows and villagers waiting" },
-  { file: "gloomwood", name: "Gloomwood", tale: "The mushrooms give more light than the sky. Something spins silk between the trees, and at the new moon somebody sings.", alt: "An archer by black water in a dark forest with glowing mushrooms and a spider" },
-  { file: "ashlands", name: "The Ashlands", tale: "Ash falls like snow, and the ground glows underneath. In the Cinder Maw, Azgrim is gathering his fiends.", alt: "A lonely house and a campfire between burnt trees and glowing lava" },
-  { file: "amberwood", name: "The Amberwood", tale: "The trees of the elves stay golden. In Silverbough a leaf falls whenever one of them dies. For twenty-three days, none has fallen.", alt: "White houses with green roofs among golden trees" },
-  { file: "sunscar", name: "The Sunscar", tale: "Dunes, scorpions and the great market of Qaresh. What the sand has buried is not always dead.", alt: "Sandstone houses among dunes at night" },
-  { file: "drowned-coast", name: "The Drowned Coast", tale: "At low tide a bell rings from the sunken abbey. The only one who hears it has been deaf for twenty years.", alt: "A reed village in the marsh, lit by a lamp and pale mushrooms" },
-  { file: "pale-waste", name: "The Pale Waste", tale: "Hardly anybody lives this far north. The post at World's End reports that all is quiet, every week in the very same words.", alt: "Two snowed-in huts and a campfire in a white, empty land" },
-  { file: "depths", name: "The caves", tale: "Six chambers lead down into the rock. The deeper you go, the worse it gets. In the last one stands a chest.", alt: "A mage with a lantern in a pitch-dark cave" },
+  { file: "heartlands", name: "The Heartlands", tale: "Maren keeps a fire going in Hearthvale. Three sheep are gone this week, and last night the wolves came for the dog.", alt: "A village square at dusk with lit windows and villagers waiting" },
+  { file: "gloomwood", name: "Gloomwood", tale: "Eirik's snares come back full of silk. At the new moon he hears people singing in there, and in the villages the beggars are going missing.", alt: "An archer by black water in a dark forest with glowing mushrooms and a spider" },
+  { file: "ashlands", name: "The Ashlands", tale: "It snows ash here. Varro warned Aldermark about the fire in the Cinder Maw and was banished for it. The fire is still burning.", alt: "A lonely house and a campfire between burnt trees and glowing lava" },
+  { file: "amberwood", name: "The Amberwood", tale: "When an elf dies, a leaf falls from the old tree in Silverbough. Somebody keeps count. For twenty-three days, not one leaf has fallen.", alt: "White houses with green roofs among golden trees" },
+  { file: "sunscar", name: "The Sunscar", tale: "Carters find their way from stone to stone. Eleven of them did so this year, and the stones led them into a raiders' camp.", alt: "Sandstone houses among dunes at night" },
+  { file: "drowned-coast", name: "The Drowned Coast", tale: "At low tide a bell rings out by the old abbey. The only one in Greywater who hears it has been deaf for twenty years.", alt: "A reed village in the marsh, lit by a lamp and pale mushrooms" },
+  { file: "pale-waste", name: "The Pale Waste", tale: "Two men keep the post at World's End. They write that all is quiet, every week, in the very same words.", alt: "Two snowed-in huts and a campfire in a white, empty land" },
+  { file: "depths", name: "The caves", tale: "Bring potions. There is a chest in the sixth chamber, and you have to get through the other five first.", alt: "A mage with a lantern in a pitch-dark cave" },
 ];
 const LOUDNESS = 0.6;
 
