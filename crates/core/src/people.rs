@@ -504,6 +504,31 @@ catalogue! {
         // Qaresh.
         // Ironmoor.
         // Highspire.
+        Jorunda => highspire::JORUNDA,
+        Osk => highspire::OSK,
+        Pennick => highspire::PENNICK,
+        Quintilla => highspire::QUINTILLA,
+        Crispian => highspire::CRISPIAN,
+        Benedikta => highspire::BENEDIKTA,
+        Seraphine => highspire::SERAPHINE,
+        Hieronymus => highspire::HIERONYMUS,
+        Pellegrin => highspire::PELLEGRIN,
+        Adelhard => highspire::ADELHARD,
+        Corisande => highspire::CORISANDE,
+        Ignace => highspire::IGNACE,
+        Wolfhart => highspire::WOLFHART,
+        Saelwyn => highspire::SAELWYN,
+        Odilo => highspire::ODILO,
+        Tiburtius => highspire::TIBURTIUS,
+        Mechthild => highspire::MECHTHILD,
+        Irmhild => highspire::IRMHILD,
+        Fridolin => highspire::FRIDOLIN,
+        Ubbe => highspire::UBBE,
+        Mirte => highspire::MIRTE,
+        Wiebka => highspire::WIEBKA,
+        Melchior => highspire::MELCHIOR,
+        Sunniva => highspire::SUNNIVA,
+        Jostein => highspire::JOSTEIN,
         // End of the cities.
     }
 }
