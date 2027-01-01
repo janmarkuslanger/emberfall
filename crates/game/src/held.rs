@@ -1,16 +1,15 @@
-//! How the hero carries their weapon: on the back while nothing is going on, in the hand when there
+//! How people and foes carry their weapons: on the back while nothing is going on, in the hand when there
 //! is trouble, and through the blow in a strike.
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
-use emberfall_core::weapon::WeaponKind;
+use emberfall_core::weapon::{WeaponId, WeaponKind};
 
+use crate::Play;
 use crate::actor::Actor;
 use crate::art::{Art, BOW_GRIP, DRAWN_BOW_GRIP};
-use crate::player::Player;
-use crate::{Play, Session};
 
 /// How long a blow takes to see, from the first movement until the weapon is back.
 pub const SWING_SECONDS: f32 = 0.26;
@@ -28,25 +27,66 @@ pub struct Hand {
     second: bool,
 }
 
-impl Hand {
-    pub fn pair() -> [(Self, Sprite, Anchor, Transform); 2] {
-        [false, true].map(|second| {
-            (
-                Self { second },
-                Sprite::default(),
-                Anchor::CENTER_LEFT,
-                Transform::default(),
-            )
-        })
+/// Gives somebody a weapon to be seen with.
+pub fn arm(figure: &mut EntityCommands, weapon: WeaponId) {
+    figure.insert(Armed::with(weapon));
+    for second in [false, true] {
+        figure.with_child((
+            Hand { second },
+            Sprite::default(),
+            Anchor::CENTER_LEFT,
+            Transform::default(),
+        ));
     }
 }
 
-/// What the hero does with a weapon.
+/// Somebody who carries a weapon, and what they do with it. Needs a `Hand` among its children.
+#[derive(Component, Clone, Copy)]
+pub struct Armed {
+    pub weapon: WeaponId,
+    /// For the first and the second hand.
+    pub stances: [Stance; 2],
+    /// Whether an arrow is on the string of a raised bow.
+    pub is_drawn: bool,
+}
+
+impl Armed {
+    fn with(weapon: WeaponId) -> Self {
+        Self {
+            weapon,
+            stances: [Stance::Stowed; 2],
+            is_drawn: false,
+        }
+    }
+
+    /// Shows somebody who attacks at intervals: `windup` is how far they are in raising the
+    /// weapon, from 0 to 1, and `since` the seconds since the last attack.
+    pub fn attack(&mut self, aim: Vec2, windup: Option<f32>, since: f32, is_wary: bool) {
+        let kind = self.weapon.stats().kind;
+        self.is_drawn = windup.is_some();
+        let stance = match (kind, windup) {
+            (WeaponKind::Bow, Some(_)) => Stance::Striking(aim, 0.0),
+            (WeaponKind::Magic(_), Some(done)) => Stance::Striking(aim, done / 2.0),
+            (_, Some(done)) => Stance::Raising(aim, done),
+            (WeaponKind::Magic(_), None) if since < SWING_SECONDS => {
+                Stance::Striking(aim, 0.5 + since / SWING_SECONDS / 2.0)
+            }
+            (_, None) if since < SWING_SECONDS => Stance::Striking(aim, since / SWING_SECONDS),
+            _ if is_wary => Stance::Ready,
+            _ => Stance::Stowed,
+        };
+        self.stances = [stance; 2];
+    }
+}
+
+/// What somebody does with a weapon.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Stance {
-    /// Carried, with the hands free.
+    /// On the back, with the hands free.
     Stowed,
     Ready,
+    /// Lifting a blade for a blow towards a direction, from 0 to 1.
+    Raising(Vec2, f32),
     /// In a blow or shot towards a direction, from 0 at its beginning to 1 at its end.
     Striking(Vec2, f32),
 }
@@ -59,9 +99,9 @@ struct Hold {
     in_front: bool,
 }
 
-/// `facing` is where the hero looks, `side` 1 for the hand on that side and -1 for the other.
-fn hold(kind: WeaponKind, stance: Stance, facing: Vec2, side: f32) -> Hold {
-    let side = side * if facing.x < 0.0 { -1.0 } else { 1.0 };
+/// `facing` is where they look, `hand_side` 1 for the hand on that side and -1 for the other.
+fn hold(kind: WeaponKind, stance: Stance, facing: Vec2, hand_side: f32) -> Hold {
+    let side = hand_side * if facing.x < 0.0 { -1.0 } else { 1.0 };
     let from_behind = facing.y > facing.x.abs();
     // Leaning outwards from upright.
     let upright = |lean: f32| FRAC_PI_2 - side * lean;
@@ -102,6 +142,16 @@ fn hold(kind: WeaponKind, stance: Stance, facing: Vec2, side: f32) -> Hold {
             angle: aim.to_angle(),
             in_front: aim.y < 0.5,
         },
+        (WeaponKind::Bow | WeaponKind::Magic(_), Stance::Raising(..)) => ready,
+        (_, Stance::Raising(aim, done)) => {
+            let raised = hold(kind, Stance::Striking(aim, 0.0), facing, hand_side);
+            let turn = (raised.angle - ready.angle + PI).rem_euclid(2.0 * PI) - PI;
+            Hold {
+                grip: ready.grip.lerp(raised.grip, done),
+                angle: ready.angle + turn * done,
+                ..raised
+            }
+        }
         (_, Stance::Striking(aim, done)) => {
             let reach = if kind == WeaponKind::TwoHanded {
                 1.45
@@ -139,44 +189,57 @@ pub fn plugin(app: &mut App) {
 }
 
 fn hold_weapon(
-    session: Res<Session>,
     art: Res<Art>,
-    player: Single<(&Player, &Actor)>,
+    figures: Query<(&Armed, &Actor, &Children)>,
     mut hands: Query<(&Hand, &mut Sprite, &mut Transform)>,
 ) {
-    let (player, actor) = *player;
-    let weapon = session.hero.equipped;
-    let kind = weapon.stats().kind;
-    for (hand, mut sprite, mut transform) in &mut hands {
-        let hidden = hand.second && kind != WeaponKind::TwinBlades;
-        sprite.color.set_alpha(if hidden { 0.0 } else { 1.0 });
-        if hidden {
-            continue;
+    for (armed, actor, children) in &figures {
+        for child in children {
+            if let Ok((hand, sprite, transform)) = hands.get_mut(*child) {
+                show(armed, actor, hand, &art, sprite, transform);
+            }
         }
-        let stance = player.stance(kind, hand.second);
-        let is_drawn = player.draws_bow() && matches!(stance, Stance::Striking(..));
-        let (image, grip) = match kind {
-            WeaponKind::Bow if is_drawn => (&art.drawn_bows[&weapon], DRAWN_BOW_GRIP),
-            WeaponKind::Bow => (&art.weapons[&weapon], BOW_GRIP),
-            _ => (&art.weapons[&weapon], 2.0),
-        };
-        if sprite.image != *image {
-            sprite.image = image.clone();
-        }
-        let side = if hand.second { -1.0 } else { 1.0 };
-        let hold = hold(kind, stance, actor.facing(), side);
-        let turn = Quat::from_rotation_z(hold.angle);
-        // The picture hangs on its left edge, the hero holds it a little further in.
-        let edge = hold.grip - Vec2::from_angle(hold.angle) * grip;
-        // The whole body sinks a little with every stride.
-        let bob = if actor.is_walking() {
-            Vec2::Y
-        } else {
-            Vec2::ZERO
-        };
-        let layer = if hold.in_front { 0.0002 } else { -0.0002 };
-        *transform = Transform::from_translation((edge - bob).extend(layer)).with_rotation(turn);
     }
+}
+
+fn show(
+    armed: &Armed,
+    actor: &Actor,
+    hand: &Hand,
+    art: &Art,
+    mut sprite: Mut<Sprite>,
+    mut transform: Mut<Transform>,
+) {
+    let weapon = armed.weapon;
+    let kind = weapon.stats().kind;
+    let hidden = hand.second && kind != WeaponKind::TwinBlades;
+    sprite.color.set_alpha(if hidden { 0.0 } else { 1.0 });
+    if hidden {
+        return;
+    }
+    let stance = armed.stances[hand.second as usize];
+    let is_drawn = armed.is_drawn && matches!(stance, Stance::Striking(..));
+    let (image, grip) = match kind {
+        WeaponKind::Bow if is_drawn => (&art.drawn_bows[&weapon], DRAWN_BOW_GRIP),
+        WeaponKind::Bow => (&art.weapons[&weapon], BOW_GRIP),
+        _ => (&art.weapons[&weapon], 2.0),
+    };
+    if sprite.image != *image {
+        sprite.image = image.clone();
+    }
+    let side = if hand.second { -1.0 } else { 1.0 };
+    let hold = hold(kind, stance, actor.facing(), side);
+    let turn = Quat::from_rotation_z(hold.angle);
+    // The picture hangs on its left edge, the hero holds it a little further in.
+    let edge = hold.grip - Vec2::from_angle(hold.angle) * grip;
+    // The whole body sinks a little with every stride.
+    let bob = if actor.is_walking() {
+        Vec2::Y
+    } else {
+        Vec2::ZERO
+    };
+    let layer = if hold.in_front { 0.0002 } else { -0.0002 };
+    *transform = Transform::from_translation((edge - bob).extend(layer)).with_rotation(turn);
 }
 
 #[cfg(test)]
@@ -239,5 +302,36 @@ mod tests {
             let hold = hold(WeaponKind::Bow, Stance::Striking(aim, 0.5), aim, 1.0);
             assert!(Vec2::from_angle(hold.angle).dot(aim) > 0.999);
         }
+    }
+
+    #[test]
+    fn raising_a_blade_leads_from_the_hand_into_the_blow() {
+        for kind in BLADES {
+            for aim in [Vec2::X, Vec2::NEG_X, Vec2::NEG_Y] {
+                let at = |stance| hold(kind, stance, aim, 1.0);
+                let ready = at(Stance::Ready);
+                let blow = at(Stance::Striking(aim, 0.0));
+                assert!(gap(at(Stance::Raising(aim, 0.0)), ready) < 0.1);
+                assert!(gap(at(Stance::Raising(aim, 1.0)), blow) < 0.1);
+            }
+        }
+    }
+
+    #[test]
+    fn whoever_attacks_raises_strikes_and_lowers_the_weapon() {
+        let stance = |weapon, windup, since, is_wary| {
+            let mut armed = Armed::with(weapon);
+            armed.attack(Vec2::X, windup, since, is_wary);
+            (armed.stances[0], armed.is_drawn)
+        };
+        let sword = WeaponId::IronSword;
+        assert_eq!(stance(sword, None, 9.0, false).0, Stance::Stowed);
+        assert_eq!(stance(sword, None, 9.0, true).0, Stance::Ready);
+        let raising = Stance::Raising(Vec2::X, 0.5);
+        assert_eq!(stance(sword, Some(0.5), 9.0, true).0, raising);
+        let blow = Stance::Striking(Vec2::X, 0.5);
+        assert_eq!(stance(sword, None, SWING_SECONDS / 2.0, true).0, blow);
+        let (bow, is_drawn) = stance(WeaponId::HuntingBow, Some(0.5), 9.0, true);
+        assert!(is_drawn && matches!(bow, Stance::Striking(..)));
     }
 }

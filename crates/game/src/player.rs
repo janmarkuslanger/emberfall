@@ -11,7 +11,7 @@ use crate::art::{Art, Look, Poses};
 use crate::combat::{Shot, ShotKind, Strike, hits_terrain, spawn_slash};
 use crate::controls::{Control, Controls};
 use crate::foes::Foe;
-use crate::held::{Hand, SWING_SECONDS, Stance};
+use crate::held::{Armed, SWING_SECONDS, Stance, arm};
 use crate::hud::Toasts;
 use crate::light::Light;
 use crate::{Land, Play, Scene, Session};
@@ -100,7 +100,7 @@ impl Player {
     }
 
     /// What the hero does with the weapon in one of their hands.
-    pub fn stance(&self, kind: WeaponKind, second: bool) -> Stance {
+    fn stance(&self, kind: WeaponKind, second: bool) -> Stance {
         let lasts = match kind {
             WeaponKind::Bow => AIM_SECONDS,
             _ => SWING_SECONDS,
@@ -115,7 +115,7 @@ impl Player {
     }
 
     /// Whether the next arrow is already on the string.
-    pub fn draws_bow(&self) -> bool {
+    fn draws_bow(&self) -> bool {
         self.attacks && self.since_strike > 0.12
     }
 
@@ -135,7 +135,9 @@ pub fn plugin(app: &mut App) {
     app.add_systems(OnEnter(Scene::World), spawn)
         .add_systems(
             Update,
-            (use_pack, aim, walk, attack).chain().in_set(Play::Act),
+            (use_pack, aim, walk, attack, show_weapon)
+                .chain()
+                .in_set(Play::Act),
         )
         .add_systems(Update, show_target.in_set(Play::Present));
 }
@@ -155,21 +157,16 @@ fn spawn(
         Transform::default(),
         Visibility::Hidden,
     ));
-    commands
-        .spawn((
-            DespawnOnExit(Scene::World),
-            Player::default(),
-            // A lantern on the belt.
-            Light::flickering(105.0, [255, 196, 130]),
-            Actor::bundle(poses),
-            standing_at(session.position.0, session.position.1),
-        ))
-        .with_children(|parent| {
-            parent.spawn(shadow(&art, 14.0));
-            for hand in Hand::pair() {
-                parent.spawn(hand);
-            }
-        });
+    let mut figure = commands.spawn((
+        DespawnOnExit(Scene::World),
+        Player::default(),
+        // A lantern on the belt.
+        Light::flickering(105.0, [255, 196, 130]),
+        Actor::bundle(poses),
+        standing_at(session.position.0, session.position.1),
+    ));
+    figure.with_child(shadow(&art, 14.0));
+    arm(&mut figure, hero.equipped);
 }
 
 fn use_pack(
@@ -428,6 +425,17 @@ fn attack(
             }
         }
     }
+}
+
+fn show_weapon(session: Res<Session>, mut player: Single<(&Player, &mut Armed)>) {
+    let (player, armed) = &mut *player;
+    let weapon = session.hero.equipped;
+    let kind = weapon.stats().kind;
+    **armed = Armed {
+        weapon,
+        stances: [false, true].map(|second| player.stance(kind, second)),
+        is_drawn: player.draws_bow(),
+    };
 }
 
 /// Distance in world units beyond which nothing is ever on screen.

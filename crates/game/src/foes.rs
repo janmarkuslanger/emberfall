@@ -8,13 +8,14 @@ use emberfall_core::foe::{FoeKind, Tactic};
 use emberfall_core::people::PersonId;
 use emberfall_core::places::{PlaceId, PlaceKind};
 use emberfall_core::quest::{Outcome, QuestId};
-use emberfall_core::weapon::Element;
+use emberfall_core::weapon::{Element, WeaponId};
 use emberfall_core::world::peril;
 use emberfall_core::world::{TILE, garrison, settlement_area, tile_at, tile_centre};
 
 use crate::actor::{Actor, shadow, standing_at};
 use crate::art::Art;
 use crate::combat::{Shot, ShotKind, Wound};
+use crate::held::{Armed, Hand, arm};
 use crate::player::{OUT_OF_SIGHT, Player};
 use crate::{Dice, Land, Play, Scene, Session};
 
@@ -142,6 +143,28 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, show_health.in_set(Play::Present));
 }
 
+/// What a foe is seen to fight with. Beasts and the drowned have only what they were born with.
+fn weapon_of(foe: FoeKind) -> Option<WeaponId> {
+    Some(match foe {
+        FoeKind::Bandit => WeaponId::IronSword,
+        FoeKind::BanditArcher => WeaponId::CrookedBow,
+        FoeKind::Wight => WeaponId::RustySword,
+        FoeKind::BanditChief | FoeKind::BarrowKing | FoeKind::CinderLord => WeaponId::Greatsword,
+        FoeKind::FenWitch => WeaponId::CrackedStaff,
+        FoeKind::TurnedBlade => WeaponId::SteelSword,
+        FoeKind::TurnedArcher => WeaponId::HuntingBow,
+        FoeKind::TurnedMage => WeaponId::EmberStaff,
+        FoeKind::Wolf
+        | FoeKind::Bear
+        | FoeKind::Spider
+        | FoeKind::Scorpion
+        | FoeKind::FrostTroll
+        | FoeKind::Dragon
+        | FoeKind::Drowned
+        | FoeKind::EmberFiend => return None,
+    })
+}
+
 pub fn spawn_foe(
     commands: &mut Commands,
     art: &Art,
@@ -174,44 +197,46 @@ pub fn spawn_foe(
     if let Origin::Quest(quest, _) = origin {
         foe.rise_to(quest);
     }
-    commands
-        .spawn((
-            DespawnOnExit(Scene::World),
-            foe,
-            origin,
-            Actor::bundle(poses.clone()),
-            standing_at(at.x, at.y).with_scale(Vec2::splat(scale).extend(1.0)),
-        ))
-        .with_children(|parent| {
-            parent.spawn(shadow(art, stats.radius * 2.1));
-            let top = match kind {
-                FoeKind::Dragon => 64.0,
-                FoeKind::FrostTroll => 41.0,
-                FoeKind::Wolf | FoeKind::Spider => 21.0,
-                FoeKind::Bear | FoeKind::Scorpion => 26.0,
-                _ => 28.0,
-            };
-            let width = stats.radius * 2.4;
-            for (colour, layer) in [
-                (Color::srgba(0.05, 0.04, 0.06, 0.8), 0.0003),
-                (Color::srgb(0.78, 0.2, 0.18), 0.0004),
-            ] {
-                let mut bar = parent.spawn((
-                    Sprite {
-                        color: colour,
-                        custom_size: Some(Vec2::new(width, 2.0)),
-                        ..default()
-                    },
-                    Anchor::CENTER_LEFT,
-                    Transform::from_xyz(-width / 2.0, top, layer),
-                    Visibility::Hidden,
-                ));
-                if layer > 0.00035 {
-                    bar.insert(HealthBar);
-                }
+    let mut figure = commands.spawn((
+        DespawnOnExit(Scene::World),
+        foe,
+        origin,
+        Actor::bundle(poses.clone()),
+        standing_at(at.x, at.y).with_scale(Vec2::splat(scale).extend(1.0)),
+    ));
+    figure.with_children(|parent| {
+        parent.spawn(shadow(art, stats.radius * 2.1));
+        let top = match kind {
+            FoeKind::Dragon => 64.0,
+            FoeKind::FrostTroll => 41.0,
+            FoeKind::Wolf | FoeKind::Spider => 21.0,
+            FoeKind::Bear | FoeKind::Scorpion => 26.0,
+            _ => 28.0,
+        };
+        let width = stats.radius * 2.4;
+        for (colour, layer) in [
+            (Color::srgba(0.05, 0.04, 0.06, 0.8), 0.0003),
+            (Color::srgb(0.78, 0.2, 0.18), 0.0004),
+        ] {
+            let mut bar = parent.spawn((
+                Sprite {
+                    color: colour,
+                    custom_size: Some(Vec2::new(width, 2.0)),
+                    ..default()
+                },
+                Anchor::CENTER_LEFT,
+                Transform::from_xyz(-width / 2.0, top, layer),
+                Visibility::Hidden,
+            ));
+            if layer > 0.00035 {
+                bar.insert(HealthBar);
             }
-        })
-        .id()
+        }
+    });
+    if let Some(weapon) = weapon_of(kind) {
+        arm(&mut figure, weapon);
+    }
+    figure.id()
 }
 
 fn man_garrisons(
@@ -309,19 +334,26 @@ fn fight(
     mut dice: ResMut<Dice>,
     session: Res<Session>,
     player: Single<&Transform, (With<Player>, Without<Foe>)>,
-    mut foes: Query<(Entity, &mut Foe, &mut Actor, &mut Transform, &mut Sprite)>,
+    mut foes: Query<(
+        Entity,
+        &mut Foe,
+        &mut Actor,
+        &mut Transform,
+        &mut Sprite,
+        Option<&mut Armed>,
+    )>,
     mut wounds: MessageWriter<Wound>,
 ) {
     let dt = time.delta_secs();
     let hero = player.translation.truncate();
     let bodies: Vec<_> = foes
         .iter()
-        .map(|(entity, foe, _, transform, _)| {
+        .map(|(entity, foe, _, transform, ..)| {
             (entity, transform.translation.truncate(), foe.stats().radius)
         })
         .collect();
 
-    for (entity, mut foe, mut actor, mut transform, mut sprite) in &mut foes {
+    for (entity, mut foe, mut actor, mut transform, mut sprite, armed) in &mut foes {
         let stats = foe.stats();
         let at = transform.translation.truncate();
         let towards = hero - at;
@@ -402,6 +434,11 @@ fn fight(
         transform.translation.x = x;
         transform.translation.y = y;
 
+        if let Some(mut armed) = armed {
+            let windup = foe.windup.map(|left| 1.0 - (left / WINDUP).clamp(0.0, 1.0));
+            armed.attack(direction, windup, stats.interval - foe.cooldown, foe.alert);
+        }
+
         actor.velocity = velocity;
         actor.gaze = (foe.alert && foe.running.is_none()).then_some(direction);
         sprite.color = if foe.flinch > 0.0 {
@@ -473,7 +510,7 @@ fn strike(
 
 fn show_health(
     foes: Query<(&Foe, &Children)>,
-    mut bars: Query<(&mut Sprite, &mut Visibility, Has<HealthBar>), Without<Foe>>,
+    mut bars: Query<(&mut Sprite, &mut Visibility, Has<HealthBar>), (Without<Foe>, Without<Hand>)>,
 ) {
     for (foe, children) in &foes {
         let stats = foe.stats();

@@ -5,12 +5,14 @@ use std::collections::HashMap;
 use bevy::prelude::*;
 use emberfall_core::people::PersonId;
 use emberfall_core::quest::{Meeting, Outcome, QuestId};
+use emberfall_core::weapon::WeaponId;
 use emberfall_core::world::{AreaId, TILE, tile_at, tile_centre};
 
 use crate::actor::{Actor, shadow, standing_at};
 use crate::art::Art;
 use crate::combat::Strike;
 use crate::foes::{Foe, Origin, spawn_foe};
+use crate::held::{Armed, arm};
 use crate::hud::Toasts;
 use crate::menu::{Menu, Page};
 use crate::player::HALF_WIDTH;
@@ -37,6 +39,7 @@ const RUNNING: f32 = 150.0;
 #[derive(Component)]
 struct Fellow {
     person: PersonId,
+    fights: bool,
     cooldown: f32,
 }
 
@@ -89,29 +92,36 @@ fn gather_company(
     session: Res<Session>,
     fellows: Query<(Entity, &Fellow)>,
 ) {
-    let wanted: Vec<_> = session.journal.company().map(|(_, c)| c.person).collect();
+    let wanted: Vec<_> = session
+        .journal
+        .company()
+        .map(|(_, companion)| (companion.person, companion.fights))
+        .collect();
     for (entity, fellow) in &fellows {
-        if !wanted.contains(&fellow.person) {
+        if !wanted.contains(&(fellow.person, fellow.fights)) {
             commands.entity(entity).despawn();
         }
     }
     let (x, y) = tile_at(session.position.0, session.position.1);
-    for (i, person) in wanted.into_iter().enumerate() {
+    for (i, (person, fights)) in wanted.into_iter().enumerate() {
         if fellows.iter().any(|(_, fellow)| fellow.person == person) {
             continue;
         }
         let at = tile_centre(land.free_near((x + [-1, 1, 0][i % 3], y)));
-        commands
-            .spawn((
-                DespawnOnExit(Scene::World),
-                Fellow {
-                    person,
-                    cooldown: 0.0,
-                },
-                Actor::bundle(art.people[&person].clone()),
-                standing_at(at.0, at.1),
-            ))
-            .with_child(shadow(&art, 14.0));
+        let mut figure = commands.spawn((
+            DespawnOnExit(Scene::World),
+            Fellow {
+                person,
+                fights,
+                cooldown: 0.0,
+            },
+            Actor::bundle(art.people[&person].clone()),
+            standing_at(at.0, at.1),
+        ));
+        figure.with_child(shadow(&art, 14.0));
+        if fights {
+            arm(&mut figure, WeaponId::IronSword);
+        }
     }
 }
 
@@ -121,19 +131,13 @@ fn accompany(
     land: Res<Land>,
     session: Res<Session>,
     foes: Query<(Entity, &Foe, &Transform), Without<Fellow>>,
-    mut fellows: Query<(&mut Fellow, &mut Actor, &mut Transform)>,
+    mut fellows: Query<(&mut Fellow, &mut Actor, &mut Transform, Option<&mut Armed>)>,
     mut strikes: MessageWriter<Strike>,
 ) {
     let dt = time.delta_secs();
     let hero = Vec2::from(session.position);
-    let fighters: Vec<_> = session
-        .journal
-        .company()
-        .filter(|(_, companion)| companion.fights)
-        .map(|(_, companion)| companion.person)
-        .collect();
     let mut places: Vec<Vec2> = vec![];
-    for (mut fellow, mut actor, mut transform) in &mut fellows {
+    for (mut fellow, mut actor, mut transform, armed) in &mut fellows {
         let at = transform.translation.truncate();
         fellow.cooldown -= dt;
         if at.distance(hero) > LOST {
@@ -146,7 +150,7 @@ fn accompany(
             .iter()
             .filter(|(_, foe, _)| foe.alert && foe.running.is_none())
             .map(|(entity, _, place)| (entity, place.translation.truncate()))
-            .filter(|(_, place)| fighters.contains(&fellow.person) && place.distance(hero) < EAGER)
+            .filter(|(_, place)| fellow.fights && place.distance(hero) < EAGER)
             .min_by(|a, b| at.distance(a.1).total_cmp(&at.distance(b.1)));
         let (goal, near) = foe.map_or((hero, CLOSE), |(_, place)| (place, REACH * 0.8));
         let towards = goal - at;
@@ -178,6 +182,10 @@ fn accompany(
         let (x, y) = land.slide((at.x, at.y), (velocity.x * dt, velocity.y * dt), HALF_WIDTH);
         transform.translation.x = x;
         transform.translation.y = y;
+        if let Some(mut armed) = armed {
+            let aim = towards.normalize_or(Vec2::X);
+            armed.attack(aim, None, INTERVAL - fellow.cooldown, foe.is_some());
+        }
         actor.velocity = velocity;
         actor.gaze = foe.map(|(_, place)| place - at);
         places.push(Vec2::new(x, y));
