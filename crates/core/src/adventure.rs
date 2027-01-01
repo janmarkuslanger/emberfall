@@ -36,6 +36,9 @@ pub struct Adventure {
     pub survey: Survey,
     #[serde(default)]
     pub(crate) thefts: Thefts,
+    /// The beast that follows the hero.
+    #[serde(default)]
+    pub pet: Option<FoeKind>,
 }
 
 /// What the hero takes from a chest or a fallen foe.
@@ -90,6 +93,7 @@ impl Adventure {
             clock: DAY_LENGTH * 0.35,
             tracked: None,
             thefts: Thefts::default(),
+            pet: None,
         }
     }
 

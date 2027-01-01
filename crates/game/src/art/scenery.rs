@@ -584,6 +584,25 @@ pub fn arrow() -> Canvas {
     c
 }
 
+/// A noose with its rope trailing behind, flying right.
+pub fn rope() -> Canvas {
+    const HEMP: Rgb = [206, 172, 112];
+    let mut c = Canvas::new(26, 11);
+    c.ellipse((18.0, 5.5), (6.5, 4.0), HEMP);
+    for y in 0..11 {
+        for x in 0..26 {
+            let (dx, dy) = ((x as f32 + 0.5 - 18.0) / 5.0, (y as f32 + 0.5 - 5.5) / 2.6);
+            if dx.hypot(dy) <= 1.0 {
+                c.set_alpha(x, y, HEMP, 0);
+            }
+        }
+    }
+    c.line((11, 5), (7, 6), HEMP);
+    c.line((7, 6), (3, 4), HEMP);
+    c.line((3, 4), (1, 5), HEMP);
+    c.outline()
+}
+
 /// A glowing ball with a fading tail, flying right.
 pub fn bolt(element: Element) -> Canvas {
     let colour = element_colour(element);

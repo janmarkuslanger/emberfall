@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use bevy::prelude::*;
+use emberfall_core::foe::FoeKind;
 use emberfall_core::people::PersonId;
 use emberfall_core::quest::{Meeting, Outcome, QuestId};
 use emberfall_core::weapon::WeaponId;
@@ -36,10 +37,27 @@ const UNEVENTFUL: f32 = 45.0 * TILE;
 const HORIZON: f32 = 13.0 * TILE;
 const RUNNING: f32 = 150.0;
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum Who {
+    /// Somebody who travels along because of a quest, and whether they fight.
+    Person(PersonId, bool),
+    /// A beast that the hero has tamed.
+    Beast(FoeKind),
+}
+
+impl Who {
+    /// How hard they hit, as a share of what an armed companion does, if they fight at all.
+    fn mettle(self) -> Option<f32> {
+        match self {
+            Self::Person(_, fights) => fights.then_some(1.0),
+            Self::Beast(kind) => Some(kind.mettle()),
+        }
+    }
+}
+
 #[derive(Component)]
-struct Fellow {
-    person: PersonId,
-    fights: bool,
+pub struct Fellow {
+    pub who: Who,
     cooldown: f32,
 }
 
@@ -95,33 +113,39 @@ fn gather_company(
     let wanted: Vec<_> = session
         .journal
         .company()
-        .map(|(_, companion)| (companion.person, companion.fights))
+        .map(|(_, companion)| Who::Person(companion.person, companion.fights))
+        .chain(session.pet.map(Who::Beast))
         .collect();
     for (entity, fellow) in &fellows {
-        if !wanted.contains(&(fellow.person, fellow.fights)) {
+        if !wanted.contains(&fellow.who) {
             commands.entity(entity).despawn();
         }
     }
     let (x, y) = tile_at(session.position.0, session.position.1);
-    for (i, (person, fights)) in wanted.into_iter().enumerate() {
-        if fellows.iter().any(|(_, fellow)| fellow.person == person) {
+    for (i, who) in wanted.into_iter().enumerate() {
+        if fellows.iter().any(|(_, fellow)| fellow.who == who) {
             continue;
         }
         let at = tile_centre(land.free_near((x + [-1, 1, 0][i % 3], y)));
-        let mut figure = commands.spawn((
-            DespawnOnExit(Scene::World),
-            Fellow {
-                person,
-                fights,
-                cooldown: 0.0,
-            },
-            Actor::bundle(art.people[&person].clone()),
-            standing_at(at.0, at.1),
-        ));
-        figure.with_child(shadow(&art, 14.0));
-        if fights {
-            arm(&mut figure, WeaponId::IronSword);
-        }
+        join(&mut commands, &art, who, at.into());
+    }
+}
+
+/// Puts a companion into the world.
+pub fn join(commands: &mut Commands, art: &Art, who: Who, at: Vec2) {
+    let (poses, width) = match who {
+        Who::Person(person, _) => (&art.people[&person], 14.0),
+        Who::Beast(kind) => (&art.foes[&kind], kind.stats().radius * 2.1),
+    };
+    let mut figure = commands.spawn((
+        DespawnOnExit(Scene::World),
+        Fellow { who, cooldown: 0.0 },
+        Actor::bundle(poses.clone()),
+        standing_at(at.x, at.y),
+    ));
+    figure.with_child(shadow(art, width));
+    if let Who::Person(_, true) = who {
+        arm(&mut figure, WeaponId::IronSword);
     }
 }
 
@@ -146,11 +170,12 @@ fn accompany(
             transform.translation = standing_at(x, y).translation;
             continue;
         }
+        let mettle = fellow.who.mettle();
         let foe = foes
             .iter()
             .filter(|(_, foe, _)| foe.alert && foe.running.is_none())
             .map(|(entity, _, place)| (entity, place.translation.truncate()))
-            .filter(|(_, place)| fellow.fights && place.distance(hero) < EAGER)
+            .filter(|(_, place)| mettle.is_some() && place.distance(hero) < EAGER)
             .min_by(|a, b| at.distance(a.1).total_cmp(&at.distance(b.1)));
         let (goal, near) = foe.map_or((hero, CLOSE), |(_, place)| (place, REACH * 0.8));
         let towards = goal - at;
@@ -162,11 +187,13 @@ fn accompany(
         if let Some((target, place)) = foe
             && at.distance(place) < REACH
             && fellow.cooldown <= 0.0
+            && let Some(mettle) = mettle
         {
             fellow.cooldown = INTERVAL;
             strikes.write(Strike {
                 target,
                 damage: (BLOW + BLOW_PER_LEVEL * session.hero.level as f32)
+                    * mettle
                     * session.hero.leadership(),
                 push: towards.normalize_or_zero() * 40.0,
                 burns: false,

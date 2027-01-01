@@ -143,6 +143,9 @@ fn validate(adventure: &Adventure) -> Result<(), &'static str> {
     if !adventure.area.is_valid() {
         return Err("the hero is in a place that does not exist");
     }
+    if adventure.pet.is_some_and(|pet| pet.wildness().is_none()) {
+        return Err("the hero is followed by something that follows nobody");
+    }
     if !(adventure.position.0.is_finite() && adventure.position.1.is_finite()) {
         return Err("the position is not a number");
     }
@@ -190,12 +193,13 @@ mod tests {
 
     #[test]
     fn impossible_states_are_refused() {
-        let broken: [fn(&mut Adventure); 7] = [
+        let broken: [fn(&mut Adventure); 8] = [
             |a| a.hero.equipped = WeaponId::HuntingBow,
             |a| a.hero.health = 0.0,
             |a| a.hero.mana = 1e9,
             |a| a.hero.level = 0,
             |a| a.clock = -1.0,
+            |a| a.pet = Some(crate::foe::FoeKind::Dragon),
             |a| a.area = AreaId::City(PlaceId::WolfDen),
             |a| {
                 a.area = AreaId::Interior(BuildingId {

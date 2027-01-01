@@ -18,7 +18,7 @@ use crate::{Land, Play, Scene, Session};
 
 pub const HALF_WIDTH: f32 = 4.0;
 /// Height of hands and heart above the feet.
-const CHEST_HEIGHT: f32 = 9.0;
+pub const CHEST_HEIGHT: f32 = 9.0;
 /// Foes this close are targeted even by a mage with a short weapon.
 const MIN_TARGET_RANGE: f32 = 120.0;
 const DASH_SPEED: f32 = 330.0;
@@ -93,6 +93,10 @@ impl Player {
     /// Nothing can touch the hero during a dash.
     pub fn is_dashing(&self) -> bool {
         self.dash > 0.0
+    }
+
+    pub fn aim(&self) -> Vec2 {
+        self.aim
     }
 
     pub fn target(&self) -> Option<Entity> {
@@ -253,7 +257,7 @@ fn aim(
 }
 
 /// Whether a shot between two points would not hit terrain.
-fn sees(land: &Land, from: Vec2, to: Vec2) -> bool {
+pub fn sees(land: &Land, from: Vec2, to: Vec2) -> bool {
     let steps = (from.distance(to) / 6.0).ceil().max(1.0);
     (0..steps as i32).all(|step| {
         let at = from.lerp(to, step as f32 / steps);

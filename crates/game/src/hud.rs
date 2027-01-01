@@ -5,6 +5,7 @@ use emberfall_core::adventure::Progress;
 use emberfall_core::adventure::Spoil;
 use emberfall_core::places::PlaceId;
 use emberfall_core::quest::{Event, Goal, QuestId};
+use emberfall_core::skill::SkillId;
 use emberfall_core::weapon::Tier;
 use emberfall_core::weapon::WeaponId;
 use emberfall_core::world::{AreaId, TILE, tile_centre, way_in};
@@ -289,9 +290,14 @@ fn update_labels(
             Label::Mana => format!("{:.0} / {:.0}", hero.mana.floor(), hero.max_mana()),
             Label::Status => format!("{}  Level {}  {} gold", hero.name, hero.level, hero.gold),
             Label::Pack => format!(
-                "{}\n{}\n\nHealth potions [{}]  {}\nMana potions [{}]  {}",
+                "{}\n{}\n\n{}Health potions [{}]  {}\nMana potions [{}]  {}",
                 hero.label_of(hero.equipped),
                 weapon_keys(&hero.weapons, hero.equipped),
+                if hero.knows(SkillId::Taming) {
+                    format!("Rope [{}]\n", controls.label(Control::Rope))
+                } else {
+                    String::new()
+                },
                 controls.label(Control::HealthPotion),
                 hero.health_potions,
                 controls.label(Control::ManaPotion),

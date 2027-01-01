@@ -128,12 +128,18 @@ take a point each on the skill page:
 | Persuasion  | Kestrel Ford          | 3     | Quests pay more gold                      |
 | Stubbornness | World's End          | 1     | Survive one deadly blow a day             |
 | Leadership  | Windhollow            | 3     | Companions hit harder                     |
+| Taming      | Hunter's Lodge        | 3     | Win over beasts with a rope               |
 | Wayfaring   | Caravan's End         | 3     | Walk faster                               |
 | Toughness   | Pinehollow            | 3     | Wounds close faster                       |
 | Parrying    | Saltmeadow Farm       | 3     | Swordsman: some blows do nothing          |
 | Piercing Arrows | Whaler's Hut      | 2     | Archer: arrows fly on through foes        |
 | Focus       | Astronomer's Hut      | 3     | Mage: spells cost less mana               |
 | Flurry      | World's End           | 3     | Samurai: attack sooner again              |
+
+Taming starts with a rope, thrown at wolves, later also at spiders and scorpions and in the end at
+bears. It works or the beast tears itself loose; the weaker the beast and the higher the rank, the
+better the chance. A tamed beast follows you everywhere and fights at your side until you tame
+another one.
 
 A theft works or it does not. If it fails, that person is careful until the next day; if it works,
 their pockets are empty for good. Children are left alone.
@@ -154,6 +160,7 @@ Trails that leave the roads show as gaps between the trees. They lead to places 
 | I / L / M        | Pack / quest log / map     |
 | K                | Skills                     |
 | N                | Small map on or off        |
+| F                | Throw the rope, once you know how to tame beasts |
 | P                | Save                       |
 | Esc              | Pause, close               |
 

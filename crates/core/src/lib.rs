@@ -16,6 +16,7 @@ pub mod quest;
 pub mod save;
 pub mod skill;
 pub mod survey;
+pub mod taming;
 pub mod theft;
 pub mod weapon;
 pub mod world;

@@ -44,9 +44,15 @@ pub struct Wound {
     pub push: Vec2,
 }
 
+/// A foe that the hero's rope has caught.
+#[derive(Message, Clone, Copy)]
+pub struct Roped(pub Entity);
+
 #[derive(Clone, Copy, PartialEq)]
 pub enum ShotKind {
     Arrow,
+    /// Catches beasts instead of hurting them.
+    Rope,
     Spell(Element),
 }
 
@@ -86,6 +92,7 @@ impl ShotKind {
     pub fn speed(self) -> f32 {
         match self {
             Self::Arrow => 300.0,
+            Self::Rope => 220.0,
             Self::Spell(Element::Fire) => 210.0,
             Self::Spell(Element::Lightning) => 380.0,
             Self::Spell(Element::Wind) => 230.0,
@@ -94,7 +101,7 @@ impl ShotKind {
 
     fn light(self) -> Option<Light> {
         match self {
-            Self::Arrow => None,
+            Self::Arrow | Self::Rope => None,
             Self::Spell(element) => {
                 Some(Light::steady(SPELL_GLOW, element_colour(element)).with_strength(0.0))
             }
@@ -119,6 +126,7 @@ impl Shot {
     ) {
         let image = match kind {
             ShotKind::Arrow => &art.arrow,
+            ShotKind::Rope => &art.rope,
             ShotKind::Spell(Element::Fire) => &art.fire,
             ShotKind::Spell(Element::Lightning) => &art.lightning,
             ShotKind::Spell(Element::Wind) => &art.wind,
@@ -170,6 +178,7 @@ pub struct Slash;
 pub fn plugin(app: &mut App) {
     app.add_message::<Strike>()
         .add_message::<Wound>()
+        .add_message::<Roped>()
         .add_systems(
             Update,
             (fly, burn, land_strikes, land_wounds)
@@ -266,6 +275,7 @@ fn fly(
     session: Res<Session>,
     mut strikes: MessageWriter<Strike>,
     mut wounds: MessageWriter<Wound>,
+    mut roped: MessageWriter<Roped>,
 ) {
     let heart = player.translation.truncate() + Vec2::Y * 9.0;
     for (entity, mut shot, mut transform, mut light) in &mut shots {
@@ -290,13 +300,19 @@ fn fly(
         } else {
             let reach = match shot.kind {
                 ShotKind::Spell(Element::Wind) => 11.0,
+                ShotKind::Rope => 7.0,
                 _ => 4.0,
             };
             let hit = foes.iter().find(|(foe_entity, foe, foe_transform)| {
                 !shot.struck.contains(foe_entity)
                     && foe.centre(foe_transform).distance(at) < foe.stats().radius + reach
             });
-            if let Some((target, foe, foe_transform)) = hit {
+            if let Some((target, ..)) = hit
+                && shot.kind == ShotKind::Rope
+            {
+                roped.write(Roped(target));
+                spent = true;
+            } else if let Some((target, foe, foe_transform)) = hit {
                 let push = match shot.kind {
                     ShotKind::Spell(Element::Wind) => 300.0,
                     _ => 70.0,
@@ -394,7 +410,7 @@ fn burn(
     }
 }
 
-fn land_strikes(
+pub fn land_strikes(
     mut commands: Commands,
     mut strikes: MessageReader<Strike>,
     mut foes: Query<(&mut Foe, &Transform)>,

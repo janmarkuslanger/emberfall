@@ -228,6 +228,18 @@ catalogue! {
             lesson: "Do not walk to the mountain. Walk to the next stone, and then be surprised.",
             class: None,
         },
+        Taming => Skill {
+            name: "Taming",
+            ranks: &[
+                "You can throw a rope to tame wolves, best when they are weak",
+                "You can tame spiders and scorpions, and wolves more easily",
+                "You can tame bears, and everything else more easily",
+            ],
+            price: 80,
+            teachers: &[Eirik],
+            lesson: "Here, take my spare rope. Throw it, and then do nothing. Everybody pulls. If it wants to leave, it leaves. If it stays, feed it first and yourself second.",
+            class: None,
+        },
         Toughness => Skill {
             name: "Toughness",
             ranks: &[
@@ -542,6 +554,10 @@ mod tests {
                         hero.health = 1.0;
                         hero.regenerate(1.0);
                         hero.health
+                    }
+                    SkillId::Taming => {
+                        let chance = hero.taming_chance(crate::foe::FoeKind::Wolf, 1.0);
+                        chance.unwrap_or(0.0)
                     }
                     SkillId::Parrying => hero.parry_chance(),
                     SkillId::PiercingArrows => hero.piercing() as f32,

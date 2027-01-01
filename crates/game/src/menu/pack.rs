@@ -27,6 +27,9 @@ pub fn page(adventure: &Adventure) -> View {
     if hero.hides > 0 {
         view = view.note(format!("Bear hides for a smith: {}", hero.hides));
     }
+    if let Some(pet) = adventure.pet {
+        view = view.note(format!("{} follows you", pet.stats().name));
+    }
     view = view.highlight("Attributes grow with use");
     for attribute in Attribute::ALL {
         let (name, value) = (attribute.label(), hero.attribute(attribute));

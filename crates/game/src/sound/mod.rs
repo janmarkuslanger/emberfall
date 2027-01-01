@@ -196,6 +196,7 @@ fn hear_fights(
     }
     cues.0.extend(shots.iter().map(|shot| match shot.kind() {
         ShotKind::Arrow => Sound::Arrow,
+        ShotKind::Rope => Sound::Swing,
         ShotKind::Spell(element) => Sound::Spell(element),
     }));
 }

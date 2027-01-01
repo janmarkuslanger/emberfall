@@ -22,6 +22,7 @@ mod road;
 mod settings;
 mod sound;
 mod storage;
+mod taming;
 mod terrain;
 mod travel;
 
@@ -115,6 +116,7 @@ impl Plugin for EmberfallPlugin {
                     minimap::plugin,
                     outline::plugin,
                     settings::plugin,
+                    taming::plugin,
                 ),
                 road::plugin,
                 terrain::plugin,

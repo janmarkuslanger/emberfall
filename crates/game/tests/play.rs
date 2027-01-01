@@ -1096,3 +1096,40 @@ fn a_strongbox_needs_somebody_who_can_pick_locks() {
     assert!(game.session().is_cracked(spot.place()));
     assert!(game.session().hero.gold > gold);
 }
+
+#[test]
+fn a_roped_wolf_can_become_a_companion_that_fights() {
+    let mut game = Game::start("taming");
+    game.begin();
+    let tile = open_country(&mut game);
+    game.teleport(tile_centre(tile));
+    let session = &mut **game.app.world_mut().resource_mut::<Session>();
+    let at = session.position;
+    session.hero.skills.insert(SkillId::Taming, 1);
+    let spawn = |game: &mut Game, peril: f32| {
+        let at = Vec2::new(at.0, at.1 - 30.0);
+        let mut wolf = Foe::new(FoeKind::Wolf, at, peril);
+        wolf.alert = true;
+        let place = Transform::from_translation(at.extend(0.0));
+        game.app.world_mut().spawn((wolf, place)).id()
+    };
+    let wolf = spawn(&mut game, 1.0);
+    // It may take a few throws, and every one takes time.
+    for _ in 0..60 {
+        game.press(KeyCode::KeyF);
+        game.wait(130);
+        game.app.world_mut().resource_mut::<Session>().hero.health = 1.0e6;
+        if game.session().pet.is_some() {
+            break;
+        }
+    }
+    assert_eq!(game.session().pet, Some(FoeKind::Wolf));
+    assert!(game.app.world().get_entity(wolf).is_err());
+
+    let other = spawn(&mut game, 1.0);
+    game.wait(1500);
+    assert!(
+        game.app.world().get_entity(other).is_err(),
+        "the tamed wolf has not fought for the hero"
+    );
+}
