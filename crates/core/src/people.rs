@@ -499,6 +499,27 @@ catalogue! {
         // Aldermark.
         // Saltmere.
         // Frosthold.
+        Ragna => frosthold::RAGNA,
+        Sverre => frosthold::SVERRE,
+        Hrolf => frosthold::HROLF,
+        Jorunn => frosthold::JORUNN,
+        Vigdis => frosthold::VIGDIS,
+        Arnkel => frosthold::ARNKEL,
+        Ulfhild => frosthold::ULFHILD,
+        Steinar => frosthold::STEINAR,
+        Hallgrim => frosthold::HALLGRIM,
+        Thorgerd => frosthold::THORGERD,
+        Eyvind => frosthold::EYVIND,
+        Bothild => frosthold::BOTHILD,
+        Bothvar => frosthold::BOTHVAR,
+        Tjorvi => frosthold::TJORVI,
+        Inga => frosthold::INGA,
+        Alfdis => frosthold::ALFDIS,
+        Hallstein => frosthold::HALLSTEIN,
+        Ormar => frosthold::ORMAR,
+        Gudrid => frosthold::GUDRID,
+        Aki => frosthold::AKI,
+        Ossur => frosthold::OSSUR,
         // Elarion.
         // Greywater.
         // Qaresh.

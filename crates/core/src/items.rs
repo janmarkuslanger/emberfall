@@ -148,6 +148,18 @@ catalogue! {
         // Aldermark.
         // Saltmere.
         // Frosthold.
+        SkuliTally => frosthold::SKULI_TALLY,
+        HroarPaper => frosthold::HROAR_PAPER,
+        BoneComb => frosthold::BONE_COMB,
+        BirchFlute => frosthold::BIRCH_FLUTE,
+        FoldedPaper => frosthold::FOLDED_PAPER,
+        DicePurse => frosthold::DICE_PURSE,
+        WoodenNine => frosthold::WOODEN_NINE,
+        KolbeinLetter => frosthold::KOLBEIN_LETTER,
+        OutpostReports => frosthold::OUTPOST_REPORTS,
+        AslakBook => frosthold::ASLAK_BOOK,
+        ShipLog => frosthold::SHIP_LOG,
+        HakonLetter => frosthold::HAKON_LETTER,
         // Elarion.
         // Greywater.
         // Qaresh.

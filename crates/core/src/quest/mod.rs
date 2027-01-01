@@ -306,7 +306,7 @@ pub struct Quest {
     pub scene: &'static [(Clue, Spot)],
 }
 
-use tales::{aldermark, country, frosthold, saltmere, wilds, wyrm};
+use tales::{aldermark, cities, country, frosthold, saltmere, wilds, wyrm};
 
 catalogue! {
     QuestId: Quest {
@@ -377,6 +377,16 @@ catalogue! {
         // Aldermark.
         // Saltmere.
         // Frosthold.
+        TheEmptySledge => cities::frosthold::THE_EMPTY_SLEDGE,
+        TheLanternAtTheFork => cities::frosthold::THE_LANTERN_AT_THE_FORK,
+        OneGraveTooMany => cities::frosthold::ONE_GRAVE_TOO_MANY,
+        AllQuietInTheNorth => cities::frosthold::ALL_QUIET_IN_THE_NORTH,
+        TheLampInTheIce => cities::frosthold::THE_LAMP_IN_THE_ICE,
+        NobodyFalls => cities::frosthold::NOBODY_FALLS,
+        WhatTheHeadsmanKept => cities::frosthold::WHAT_THE_HEADSMAN_KEPT,
+        TheThirtiethTime => cities::frosthold::THE_THIRTIETH_TIME,
+        TheBestCoat => cities::frosthold::THE_BEST_COAT,
+        EyvindsWinnings => cities::frosthold::EYVINDS_WINNINGS,
         // Elarion.
         // Greywater.
         // Qaresh.
