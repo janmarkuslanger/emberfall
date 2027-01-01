@@ -103,6 +103,10 @@ impl ShotKind {
 }
 
 impl Shot {
+    pub fn kind(&self) -> ShotKind {
+        self.kind
+    }
+
     pub fn spawn(
         commands: &mut Commands,
         art: &Art,
@@ -159,6 +163,10 @@ impl Fading {
     }
 }
 
+/// The trace of a blade through the air.
+#[derive(Component)]
+pub struct Slash;
+
 pub fn plugin(app: &mut App) {
     app.add_message::<Strike>()
         .add_message::<Wound>()
@@ -174,6 +182,7 @@ pub fn plugin(app: &mut App) {
 pub fn spawn_slash(commands: &mut Commands, art: &Art, from: Vec2, direction: Vec2, reach: f32) {
     commands.spawn((
         DespawnOnExit(Scene::World),
+        Slash,
         Sprite {
             image: art.slash.clone(),
             custom_size: Some(Vec2::new(reach, reach * 1.5)),

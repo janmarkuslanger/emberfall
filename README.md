@@ -152,13 +152,16 @@ Trails that leave the roads show as gaps between the trees. They lead to places 
 | P                | Save                       |
 | Esc              | Pause, close               |
 
-Change any of these under **Keys** in the title or pause menu, except for the mouse, arrows, 1-9
+Change any of these under **Settings > Keys** in the title or pause menu, except for the mouse, arrows, 1-9
 and Esc. A key that is already in use is swapped. The choice is kept in `keys.json` beside the saves
 and applies to every hero.
 
-Bows, magic and mages aim at the nearest foe in sight, marked by a ring on the ground. The pause
-menu turns the music on and off; the choice lasts until the game is closed. Every kind of country,
-cities, villages, houses, caves and ruins have music of their own.
+Bows, magic and mages aim at the nearest foe in sight, marked by a ring on the ground. Every kind
+of country, cities, villages, houses, caves and ruins have music of their own. All sounds are made in
+code, like the music.
+
+**Settings** in the title or pause menu sets the volume of music and sounds and turns full screen on
+and off. The choice is kept in `settings.json` beside the saves and applies to every hero.
 
 Menus work with the mouse or with the arrow keys and Enter. After creating a hero, the game does not save on its own;
 closing the window discards progress since the last save.

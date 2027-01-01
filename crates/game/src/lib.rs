@@ -17,6 +17,8 @@ mod menu;
 mod music;
 mod player;
 mod road;
+mod settings;
+mod sound;
 mod storage;
 mod terrain;
 mod travel;
@@ -34,6 +36,7 @@ pub use foes::Foe;
 pub use menu::{Menu, Moment, Page, Scale};
 pub use music::MusicPlugin;
 pub use player::Player;
+pub use sound::SoundPlugin;
 pub use storage::{Saves, Slot};
 
 #[derive(States, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -83,7 +86,6 @@ impl Plugin for EmberfallPlugin {
     fn build(&self, app: &mut App) {
         app.init_state::<Scene>()
             .init_resource::<art::Art>()
-            .init_resource::<music::MusicOn>()
             .init_resource::<controls::Bindings>()
             .configure_sets(
                 Update,
@@ -106,7 +108,7 @@ impl Plugin for EmberfallPlugin {
                 menu::plugin,
                 player::plugin,
                 held::plugin,
-                hints::plugin,
+                (hints::plugin, settings::plugin),
                 road::plugin,
                 terrain::plugin,
                 travel::plugin,

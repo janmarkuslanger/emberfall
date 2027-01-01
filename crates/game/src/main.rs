@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use emberfall::{EmberfallPlugin, MusicPlugin, Saves};
+use emberfall::{EmberfallPlugin, MusicPlugin, Saves, SoundPlugin};
 
 fn main() -> AppExit {
     let saves = match Saves::in_user_data() {
@@ -23,6 +23,6 @@ fn main() -> AppExit {
                 }),
         )
         .insert_resource(saves)
-        .add_plugins((EmberfallPlugin, MusicPlugin))
+        .add_plugins((EmberfallPlugin, MusicPlugin, SoundPlugin))
         .run()
 }

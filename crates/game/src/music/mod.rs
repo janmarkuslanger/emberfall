@@ -11,7 +11,10 @@ use emberfall_core::places::{PlaceId, PlaceKind};
 use emberfall_core::world::{AreaId, AreaMap, Region, distance, tile_at};
 use pieces::Mood;
 
+pub use synth::{SAMPLE_RATE, to_wav};
+
 use crate::foes::Foe;
+use crate::settings::Settings;
 use crate::{Land, Session};
 
 const LOUDNESS: f32 = 0.55;
@@ -22,16 +25,6 @@ const AFTERMATH: f32 = 4.0;
 const EARSHOT: f32 = 260.0;
 /// Seconds in a new place before its music begins, so that a border does not make it waver.
 const ARRIVAL: f32 = 2.0;
-
-/// Whether the player wants to hear music.
-#[derive(Resource)]
-pub struct MusicOn(pub bool);
-
-impl Default for MusicOn {
-    fn default() -> Self {
-        Self(true)
-    }
-}
 
 /// A piece that is still being composed.
 #[derive(Component)]
@@ -92,7 +85,7 @@ struct Programme {
 
 fn blend(
     time: Res<Time>,
-    on: Res<MusicOn>,
+    settings: Res<Settings>,
     session: Option<Res<Session>>,
     land: Option<Res<Land>>,
     foes: Query<(&Foe, &Transform)>,
@@ -129,8 +122,12 @@ fn blend(
         }
     }
     for (mut piece, mut sink) in &mut pieces {
-        let is_wanted = on.0 && programme.playing == Some(piece.mood);
-        let wanted = if is_wanted { LOUDNESS } else { 0.0 };
+        let is_wanted = programme.playing == Some(piece.mood);
+        let wanted = if is_wanted {
+            LOUDNESS * settings.music.share()
+        } else {
+            0.0
+        };
         let step = LOUDNESS * dt / FADE;
         piece.volume += (wanted - piece.volume).clamp(-step, step);
         sink.set_volume(Volume::Linear(piece.volume));

@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::hero::Class;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Element {
     /// Explodes and leaves the target burning.
     Fire,

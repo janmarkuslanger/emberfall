@@ -11,6 +11,7 @@ use emberfall_core::weapon::WeaponId;
 
 use super::{dialogue, pack, quest_log, skills};
 use crate::controls::{Bindings, Control};
+use crate::settings::Settings;
 use crate::storage::Slot;
 
 pub const SLOTS_IN_A_ROW: usize = 9;
@@ -53,6 +54,8 @@ pub enum Page {
     Forge(PersonId),
     /// A message that has to be acknowledged, and the page to show after that.
     Notice(String, Option<Box<Page>>),
+    /// Sound, window and keys.
+    Settings,
     /// Lists the controls and their keys.
     Keys,
     /// Waits for the key to assign.
@@ -115,7 +118,9 @@ pub enum Action {
     Deepen(SkillId),
     Steal(PersonId),
     Train(PersonId),
-    ToggleMusic,
+    ChangeMusic,
+    ChangeSounds,
+    ToggleFullscreen,
     ResetKeys,
 }
 
@@ -283,6 +288,7 @@ pub fn front_page(
     draft: &Draft,
     read: impl Fn(Slot) -> Saved,
     bindings: &Bindings,
+    settings: &Settings,
 ) -> View {
     match page {
         Page::Create(slot) => create(*slot, draft),
@@ -300,7 +306,8 @@ pub fn front_page(
             .row("Delete for good", Action::Delete(*slot))
         }
         Page::Notice(text, next) => notice(text, next.as_deref()),
-        Page::Keys => keys(bindings, Page::Title),
+        Page::Settings => choices(settings, Page::Title),
+        Page::Keys => keys(bindings),
         Page::PressKey(control) => press_key(*control, bindings),
         _ => title(read),
     }
@@ -318,8 +325,7 @@ fn title(read: impl Fn(Slot) -> Saved) -> View {
             Ok(None) => view.row("- New hero -", Action::Open(Page::Create(slot))),
             Err(_) => view.row("Unreadable save", Action::Open(Page::Hero(slot))),
         })
-        .row("Keys", Action::Open(Page::Keys))
-        .row("Music on / off", Action::ToggleMusic)
+        .row("Settings", Action::Open(Page::Settings))
         .row("Quit", Action::Exit)
 }
 
@@ -405,7 +411,23 @@ fn notice(text: &str, next: Option<&Page>) -> View {
     View::new("Notice", text).row("Continue", action)
 }
 
-fn keys(bindings: &Bindings, back: Page) -> View {
+fn choices(settings: &Settings, back: Page) -> View {
+    let window = if settings.fullscreen { "on" } else { "off" };
+    View::new("Settings", "Choose a line to change it.")
+        .row(
+            format!("Music:  {}", settings.music.label()),
+            Action::ChangeMusic,
+        )
+        .row(
+            format!("Sounds:  {}", settings.sounds.label()),
+            Action::ChangeSounds,
+        )
+        .row(format!("Full screen:  {window}"), Action::ToggleFullscreen)
+        .row("Keys", Action::Open(Page::Keys))
+        .row("Back", Action::Open(back))
+}
+
+fn keys(bindings: &Bindings) -> View {
     let view = View::new(
         "Keys",
         "Choose a line to change its key. The left mouse button always attacks, the arrow keys always walk, 1-9 pick a weapon and Esc opens the menu.",
@@ -417,7 +439,7 @@ fn keys(bindings: &Bindings, back: Page) -> View {
             view.row(text, Action::Open(Page::PressKey(control)))
         })
         .row("Restore the defaults", Action::ResetKeys)
-        .row("Back", Action::Open(back))
+        .row("Back", Action::Open(Page::Settings))
 }
 
 fn press_key(control: Control, bindings: &Bindings) -> View {
@@ -433,7 +455,12 @@ fn press_key(control: Control, bindings: &Bindings) -> View {
 }
 
 /// Pages shown over a running adventure.
-pub fn world_page(page: &Page, adventure: &Adventure, bindings: &Bindings) -> View {
+pub fn world_page(
+    page: &Page,
+    adventure: &Adventure,
+    bindings: &Bindings,
+    settings: &Settings,
+) -> View {
     match page {
         Page::Dead => View::new(
             "You Have Fallen",
@@ -472,7 +499,8 @@ pub fn world_page(page: &Page, adventure: &Adventure, bindings: &Bindings) -> Vi
         Page::Shop(person) => pack::shop(*person, adventure),
         Page::Forge(person) => pack::forge(*person, adventure),
         Page::Notice(text, next) => notice(text, next.as_deref()),
-        Page::Keys => keys(bindings, Page::Pause),
+        Page::Settings => choices(settings, Page::Pause),
+        Page::Keys => keys(bindings),
         Page::PressKey(control) => press_key(*control, bindings),
         Page::Pause
         | Page::Title
@@ -485,8 +513,7 @@ pub fn world_page(page: &Page, adventure: &Adventure, bindings: &Bindings) -> Vi
         .row("Continue", Action::Close)
         .row("Save", Action::Save)
         .row("Load the last save", Action::Reload)
-        .row("Keys", Action::Open(Page::Keys))
-        .row("Music on / off", Action::ToggleMusic)
+        .row("Settings", Action::Open(Page::Settings))
         .row("Save and leave to title", Action::SaveAndLeave),
     }
 }
@@ -508,9 +535,19 @@ mod tests {
             .any(|row| row.action.as_ref() == Some(action))
     }
 
+    fn open(page: &Page, adventure: &Adventure) -> View {
+        world_page(page, adventure, &Bindings::default(), &Settings::default())
+    }
+
     fn front(page: Page, saved: Saved) -> View {
         let read = |_| saved.clone();
-        front_page(&page, &Draft::default(), read, &Bindings::default())
+        front_page(
+            &page,
+            &Draft::default(),
+            read,
+            &Bindings::default(),
+            &Settings::default(),
+        )
     }
 
     #[test]
@@ -560,20 +597,14 @@ mod tests {
         let quest = QuestId::WolvesAtTheGate;
         let offer = Action::Open(Page::Offer(quest, 0));
         let page = Page::Talk(PersonId::Maren);
-        assert!(offers(
-            &world_page(&page, &adventure, &Bindings::default()),
-            &offer
-        ));
+        assert!(offers(&open(&page, &adventure), &offer));
         adventure.accept(quest);
-        assert!(!offers(
-            &world_page(&page, &adventure, &Bindings::default()),
-            &offer
-        ));
+        assert!(!offers(&open(&page, &adventure), &offer));
         for _ in 0..5 {
             adventure.record(Deed::Killed(FoeKind::Wolf));
         }
         assert!(offers(
-            &world_page(&page, &adventure, &Bindings::default()),
+            &open(&page, &adventure),
             &Action::Open(Page::Said(
                 Moment {
                     quest,
@@ -589,11 +620,7 @@ mod tests {
     fn unaffordable_wares_cannot_be_bought() {
         let mut adventure = adventure();
         adventure.hero.gold = 0;
-        let view = world_page(
-            &Page::Shop(PersonId::Bram),
-            &adventure,
-            &Bindings::default(),
-        );
+        let view = open(&Page::Shop(PersonId::Bram), &adventure);
         assert!(
             !view
                 .rows
@@ -604,7 +631,7 @@ mod tests {
 
     #[test]
     fn the_fallen_cannot_save_or_walk_on() {
-        let view = world_page(&Page::Dead, &adventure(), &Bindings::default());
+        let view = open(&Page::Dead, &adventure());
         for forbidden in [Action::Save, Action::SaveAndLeave, Action::Close] {
             assert!(!offers(&view, &forbidden));
         }
@@ -620,6 +647,7 @@ mod tests {
             Page::Skills,
             Page::Journal,
             Page::Map(Scale::World),
+            Page::Settings,
             Page::Keys,
             Page::PressKey(Control::Dash),
         ];
@@ -640,7 +668,7 @@ mod tests {
             }
         }
         for page in pages {
-            let view = world_page(&page, &adventure, &Bindings::default());
+            let view = open(&page, &adventure);
             assert!(
                 view.rows.last().is_some_and(|row| row.action.is_some()),
                 "{page:?}"

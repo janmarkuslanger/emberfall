@@ -303,6 +303,28 @@ fn goal_of(person: PersonId) -> Goal {
 }
 
 #[test]
+fn settings_work_at_once_and_after_a_restart() {
+    let mut game = Game::start("settings");
+    let choose_first = |game: &mut Game| {
+        // The title ends with "Settings" and "Quit".
+        (0..2).for_each(|_| game.press(KeyCode::ArrowUp));
+        game.press(KeyCode::Enter);
+        assert_eq!(game.page(), Some(Page::Settings));
+    };
+    choose_first(&mut game);
+    let file = |game: &Game| {
+        let text = std::fs::read_to_string(game.saves.directory().join("settings.json"));
+        serde_json::from_str::<serde_json::Value>(&text.unwrap()).unwrap()
+    };
+    game.press(KeyCode::Enter);
+    assert_eq!(file(&game)["music"], 5);
+    let mut again = Game::start_with(game.saves.clone());
+    choose_first(&mut again);
+    again.press(KeyCode::Enter);
+    assert_eq!(file(&again)["music"], 0, "one step on from what was saved");
+}
+
+#[test]
 fn the_world_stands_still_while_a_menu_is_open() {
     let mut game = Game::start("pause");
     game.begin();
@@ -434,6 +456,9 @@ fn a_changed_key_works_at_once_and_after_a_restart() {
     assert!(!is_dashing(&mut game, KeyCode::KeyG));
 
     game.press(KeyCode::Escape);
+    (0..3).for_each(|_| game.press(KeyCode::ArrowDown));
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::Settings));
     (0..3).for_each(|_| game.press(KeyCode::ArrowDown));
     game.press(KeyCode::Enter);
     assert_eq!(game.page(), Some(Page::Keys));

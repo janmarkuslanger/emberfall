@@ -16,6 +16,7 @@ use super::parts::{
 use super::{Chosen, CreatedHero, Menu};
 use crate::art::{Art, Look};
 use crate::controls::Bindings;
+use crate::settings::Settings;
 use crate::terrain::Chart;
 use crate::{Saves, Session};
 
@@ -90,6 +91,7 @@ pub(super) fn draw(
     session: Option<Res<Session>>,
     saves: Res<Saves>,
     bindings: Res<Bindings>,
+    settings: Res<Settings>,
     chart: Option<Res<Chart>>,
     mut shown: ResMut<Shown>,
     mut last_page: Local<Option<Page>>,
@@ -108,8 +110,14 @@ pub(super) fn draw(
         return;
     };
     let view = match &session {
-        Some(session) => world_page(page, session, &bindings),
-        None => front_page(page, &draft.0, |slot| saves.read(slot), &bindings),
+        Some(session) => world_page(page, session, &bindings, &settings),
+        None => front_page(
+            page,
+            &draft.0,
+            |slot| saves.read(slot),
+            &bindings,
+            &settings,
+        ),
     };
     shown.view = view;
     // Keep the highlight when the same page is redrawn after a choice.

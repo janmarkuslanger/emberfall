@@ -1,4 +1,4 @@
-//! Reads and writes the saved heroes and the key settings beside them.
+//! Reads and writes the saved heroes and the settings beside them.
 
 use std::env;
 use std::fs;
@@ -8,8 +8,11 @@ use std::path::{Path, PathBuf};
 use bevy::prelude::*;
 use emberfall_core::adventure::Adventure;
 use emberfall_core::save;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 use crate::controls::Bindings;
+use crate::settings::Settings;
 
 /// One of the places a hero can be kept in, counted from zero.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,13 +22,17 @@ impl Slot {
     pub const ALL: [Self; 6] = [Self(0), Self(1), Self(2), Self(3), Self(4), Self(5)];
 }
 
-/// The directory with one file per hero, and the key settings that all of them share.
+/// The directory with one file per hero, and the settings that all of them share.
 #[derive(Resource, Clone)]
 pub struct Saves(PathBuf);
 
 impl Saves {
     pub fn at(directory: impl AsRef<Path>) -> Self {
         Self(directory.as_ref().to_owned())
+    }
+
+    pub fn directory(&self) -> &Path {
+        &self.0
     }
 
     fn path(&self, slot: Slot) -> PathBuf {
@@ -72,25 +79,40 @@ impl Saves {
             .map_err(|error| format!("could not delete {}: {error}", path.display()))
     }
 
-    fn keys_path(&self) -> PathBuf {
-        self.0.join("keys.json")
-    }
-
     /// Returns `None` while the player has not changed any key.
     pub(crate) fn read_keys(&self) -> Result<Option<Bindings>, String> {
-        let path = self.keys_path();
-        let Some(text) = read_if_present(&path)? else {
-            return Ok(None);
-        };
-        serde_json::from_str(&text)
-            .map(Some)
-            .map_err(|error| format!("{}: {error}", path.display()))
+        read_choices(&self.0.join(KEYS))
     }
 
     pub(crate) fn write_keys(&self, bindings: &Bindings) -> Result<(), String> {
-        let json = serde_json::to_string_pretty(bindings).map_err(|error| error.to_string())?;
-        replace(&self.keys_path(), json.as_bytes())
+        write_choices(&self.0.join(KEYS), bindings)
     }
+
+    /// Returns `None` while the player has not changed any setting.
+    pub(crate) fn read_settings(&self) -> Result<Option<Settings>, String> {
+        read_choices(&self.0.join(SETTINGS))
+    }
+
+    pub(crate) fn write_settings(&self, settings: &Settings) -> Result<(), String> {
+        write_choices(&self.0.join(SETTINGS), settings)
+    }
+}
+
+const KEYS: &str = "keys.json";
+const SETTINGS: &str = "settings.json";
+
+fn read_choices<T: DeserializeOwned>(path: &Path) -> Result<Option<T>, String> {
+    let Some(text) = read_if_present(path)? else {
+        return Ok(None);
+    };
+    serde_json::from_str(&text)
+        .map(Some)
+        .map_err(|error| format!("{}: {error}", path.display()))
+}
+
+fn write_choices(path: &Path, choices: &impl Serialize) -> Result<(), String> {
+    let json = serde_json::to_string_pretty(choices).map_err(|error| error.to_string())?;
+    replace(path, json.as_bytes())
 }
 
 fn read_if_present(path: &Path) -> Result<Option<String>, String> {

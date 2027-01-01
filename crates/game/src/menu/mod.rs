@@ -23,7 +23,7 @@ pub use quest_log::{next_chapter, task as describe_task};
 
 use crate::controls::{Bindings, Control, Controls};
 use crate::hud::Toasts;
-use crate::music::MusicOn;
+use crate::settings::Settings;
 use crate::terrain::Picked;
 use crate::{Dice, Saves, Scene, Session, Slot};
 
@@ -63,7 +63,7 @@ pub fn plugin(app: &mut App) {
         .add_message::<Chosen>()
         .add_observer(view::hover)
         .add_observer(view::click)
-        .add_systems(Startup, load_keys)
+        .add_systems(Startup, (load_keys, load_settings))
         .add_systems(OnEnter(Scene::Title), |mut menu: ResMut<Menu>| {
             menu.open(Page::Title);
         })
@@ -94,6 +94,17 @@ fn load_keys(saves: Res<Saves>, mut bindings: ResMut<Bindings>, mut menu: ResMut
         Err(problem) => notify(
             &mut menu,
             &format!("Your keys could not be loaded, so the defaults apply.\n{problem}"),
+        ),
+    }
+}
+
+fn load_settings(saves: Res<Saves>, mut settings: ResMut<Settings>, mut menu: ResMut<Menu>) {
+    match saves.read_settings() {
+        Ok(Some(saved)) => *settings = saved,
+        Ok(None) => {}
+        Err(problem) => notify(
+            &mut menu,
+            &format!("Your settings could not be loaded, so the defaults apply.\n{problem}"),
         ),
     }
 }
@@ -131,6 +142,15 @@ fn keep_keys(saves: &Saves, bindings: &Bindings, menu: &mut Menu) {
         notify(
             menu,
             &format!("The keys work now but will be forgotten when you quit.\n{problem}"),
+        );
+    }
+}
+
+fn keep_settings(saves: &Saves, settings: &Settings, menu: &mut Menu) {
+    if let Err(problem) = saves.write_settings(settings) {
+        notify(
+            menu,
+            &format!("The settings work now but will be forgotten when you quit.\n{problem}"),
         );
     }
 }
@@ -203,7 +223,7 @@ fn carry_out(
     mut toasts: ResMut<Toasts>,
     mut scene: ResMut<NextState<Scene>>,
     mut exit: MessageWriter<AppExit>,
-    mut music: ResMut<MusicOn>,
+    mut settings: ResMut<Settings>,
     mut bindings: ResMut<Bindings>,
     mut dice: Option<ResMut<Dice>>,
 ) {
@@ -248,7 +268,18 @@ fn carry_out(
             Action::Exit => {
                 exit.write(AppExit::Success);
             }
-            Action::ToggleMusic => music.0 = !music.0,
+            Action::ChangeMusic => {
+                settings.music = settings.music.next();
+                keep_settings(&saves, &settings, &mut menu);
+            }
+            Action::ChangeSounds => {
+                settings.sounds = settings.sounds.next();
+                keep_settings(&saves, &settings, &mut menu);
+            }
+            Action::ToggleFullscreen => {
+                settings.fullscreen = !settings.fullscreen;
+                keep_settings(&saves, &settings, &mut menu);
+            }
             Action::ResetKeys => {
                 *bindings = Bindings::default();
                 keep_keys(&saves, &bindings, &mut menu);
