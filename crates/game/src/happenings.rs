@@ -35,11 +35,11 @@ struct Trace {
 #[derive(Resource, Default)]
 struct Ambushes(HashSet<(QuestId, usize)>);
 
-/// Seconds since the hero came here, and who has already spoken up.
+/// Seconds since the hero came here, and whether somebody has already spoken up.
 #[derive(Resource, Default)]
 struct Called {
     waited: f32,
-    quests: HashSet<QuestId>,
+    is_over: bool,
 }
 
 pub fn plugin(app: &mut App) {
@@ -176,7 +176,8 @@ fn lay_ambushes(
     }
 }
 
-/// People in distress do not wait to be asked, but they ask only once per visit.
+/// People in distress do not wait to be asked. Only one of them speaks up per visit, so that the
+/// next one does not interrupt what the first has begun.
 fn call_out(
     time: Res<Time>,
     session: Res<Session>,
@@ -184,7 +185,7 @@ fn call_out(
     mut menu: ResMut<Menu>,
 ) {
     called.waited += time.delta_secs();
-    if called.waited < PATIENCE || menu.page().is_some() {
+    if called.is_over || called.waited < PATIENCE || menu.page().is_some() {
         return;
     }
     let hero = Vec2::from(session.position);
@@ -192,12 +193,11 @@ fn call_out(
         let info = quest.info();
         info.hails
             && session.journal.is_available(*quest, session.hero.level)
-            && !called.quests.contains(quest)
             && info.giver.area() == session.area
             && hero.distance(tile_centre(info.giver.tile()).into()) < EARSHOT
     });
     if let Some(quest) = caller {
-        called.quests.insert(quest);
+        called.is_over = true;
         menu.open(Page::Offer(quest, 0));
     }
 }

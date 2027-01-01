@@ -231,12 +231,15 @@ fn the_way_into_an_area_leads_through_its_doors() {
 
 #[test]
 fn people_stand_far_enough_apart_to_be_told_from_each_other() {
+    let mut close = vec![];
     for (i, a) in PersonId::ALL.into_iter().enumerate() {
         for b in PersonId::ALL.into_iter().skip(i + 1) {
-            let apart = distance(a.tile(), b.tile());
-            assert!(a.area() != b.area() || apart >= 3.0, "{a:?} and {b:?}");
+            if a.area() == b.area() && distance(a.tile(), b.tile()) < 3.0 {
+                close.push((a, b));
+            }
         }
     }
+    assert!(close.is_empty(), "{close:?}");
 }
 
 #[test]
@@ -306,4 +309,39 @@ fn the_far_countries_are_more_perilous_than_home() {
             "caves are like their land"
         );
     }
+}
+
+#[test]
+fn everyone_can_be_walked_up_to_and_spoken_to() {
+    use crate::people::PersonId;
+    use std::collections::HashMap;
+
+    // Across a counter, but no further.
+    const ARMS_LENGTH: f32 = 2.0;
+    let mut people: HashMap<AreaId, Vec<PersonId>> = HashMap::new();
+    for person in PersonId::ALL {
+        people.entry(person.area()).or_default().push(person);
+    }
+    let mut cut_off = vec![];
+    for seed in [1, 42, 1234] {
+        for (area, people) in &people {
+            let map = AreaMap::generate(seed, *area);
+            let start = match area {
+                AreaId::Outdoors => PlaceId::Hearthvale.info().tile,
+                _ => map.portals[0].tile,
+            };
+            let seen = reachable(&map, start);
+            for person in people {
+                let (x, y) = person.tile();
+                let near = (-2..=2).flat_map(|dy| (-2..=2).map(move |dx| (x + dx, y + dy)));
+                let can_stand = near
+                    .filter(|tile| distance(*tile, (x, y)) <= ARMS_LENGTH)
+                    .any(|tile| map.index(tile.0, tile.1).is_some_and(|i| seen[i]));
+                if map.is_solid(x, y) || !can_stand {
+                    cut_off.push((seed, *person, *area));
+                }
+            }
+        }
+    }
+    assert!(cut_off.is_empty(), "{cut_off:#?}");
 }

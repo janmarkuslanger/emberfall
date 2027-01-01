@@ -15,6 +15,7 @@ use emberfall_core::hero::Class;
 use emberfall_core::people::PersonId;
 use emberfall_core::places::PlaceId;
 use emberfall_core::quest::{Deed, Goal, QuestId, QuestState, Spot, Task};
+use emberfall_core::world::distance;
 use emberfall_core::world::{
     AreaId, AreaMap, BuildingId, PropKind, nearest_village, refuge, tile_centre,
 };
@@ -283,7 +284,14 @@ fn slay_a_wolf_without_aiming(name: &str, class: Class) {
     let den = PlaceId::WolfDen.info().tile;
     game.teleport(tile_centre((den.0, den.1 - 3)));
     let xp = game.session().hero.xp;
-    game.app.world_mut().resource_mut::<Session>().hero.health = 80.0;
+    // This is about aiming, not about surviving a pack while standing still.
+    game.app
+        .world_mut()
+        .resource_mut::<Session>()
+        .hero
+        .attributes
+        .health = 1000;
+    game.app.world_mut().resource_mut::<Session>().hero.health = 1000.0;
     // Only the attack key: no mouse and no walking, so nothing else could direct the shot.
     game.key(KeyCode::KeyJ, ButtonState::Pressed);
     let mut targeted = false;
@@ -459,15 +467,28 @@ fn a_farmhouse_opens_to_the_country() {
 
 /// Walks up to somebody and says everything there is to say, always with the first answer.
 fn talk_to(game: &mut Game, person: PersonId) {
-    let tile = person.tile();
+    let (x, y) = person.tile();
     let map = AreaMap::generate(game.session().seed, game.session().area);
-    // Some stand behind a counter.
-    let steps = if map.is_solid(tile.0, tile.1 - 1) {
-        2
-    } else {
-        1
-    };
-    let (x, y) = tile_centre(map.free_near((tile.0, tile.1 - steps)));
+    // Whether one can get there on foot is tested with the world.
+    let beside = [
+        (0, -1),
+        (0, 1),
+        (-1, 0),
+        (1, 0),
+        (0, -2),
+        (0, 2),
+        (-2, 0),
+        (2, 0),
+    ]
+    .map(|(dx, dy)| (x + dx, y + dy))
+    .into_iter()
+    .filter(|tile| map.free_near(*tile) == *tile)
+    // Not at the door, which would be just as close.
+    .find(|tile| {
+        let mut doors = map.portals().iter();
+        doors.all(|door| distance(door.tile, *tile) > distance((x, y), *tile))
+    });
+    let (x, y) = tile_centre(beside.expect("room to stand"));
     game.teleport((x, y));
     game.press(KeyCode::KeyE);
     assert_eq!(game.page(), Some(Page::Talk(person)));

@@ -286,3 +286,22 @@ fn unique_foes_have_exactly_one_lair() {
         assert_eq!(spawns.count(), 1, "{foe:?}");
     }
 }
+
+#[test]
+fn every_city_has_many_quests_of_many_kinds() {
+    use crate::places::{PlaceId, PlaceKind};
+
+    assert_eq!(QuestId::ALL.len(), 144);
+    let titles: BTreeSet<_> = QuestId::ALL.iter().map(|q| q.info().title).collect();
+    assert_eq!(titles.len(), 144, "two quests share a title");
+    let cities = PlaceId::ALL.into_iter();
+    for city in cities.filter(|place| place.info().kind == PlaceKind::City) {
+        let of_city = QuestId::ALL
+            .into_iter()
+            .filter(|quest| quest.info().giver.info().home == city);
+        let genres: Vec<_> = of_city.map(|quest| quest.info().genre.label()).collect();
+        let kinds: BTreeSet<_> = genres.iter().collect();
+        assert!(genres.len() >= 9, "{city:?} has {}", genres.len());
+        assert!(kinds.len() >= 6, "{city:?} only has {kinds:?}");
+    }
+}

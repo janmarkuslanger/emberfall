@@ -180,9 +180,8 @@ pub(crate) const SOMEONE: Person = Person {
 
 /// What the tables of the cities need.
 mod prelude {
-    pub(crate) use super::{Person, Presence, SOMEONE, soul};
+    pub(crate) use super::{Person, Presence, soul};
     pub use crate::hero::{
-        Attribute,
         Gender::{Female, Male},
         Race::{Elf, Human},
     };

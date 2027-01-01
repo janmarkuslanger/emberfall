@@ -306,7 +306,7 @@ pub const WENDEL: Person = soul(
     Male,
     Human,
     SaltmeadowFarm,
-    (0, 3),
+    (-2, 3),
     "I learned my letters at fifty. I recommend it. One sleeps less.",
 )
 .inside(House, 0)

@@ -20,7 +20,7 @@ mod prelude {
     pub use crate::places::PlaceId::*;
     pub use crate::weapon::WeaponId;
     pub use crate::world::PropKind::{
-        Barn, Barracks, GreatHall, House, Shop, Smithy, Tavern, Temple, Tower, TownHouse, Warehouse,
+        Barn, Barracks, GreatHall, House, Smithy, Tavern, Temple, Tower, TownHouse, Warehouse,
     };
 
     use crate::items::ItemId;
