@@ -306,7 +306,7 @@ pub struct Quest {
     pub scene: &'static [(Clue, Spot)],
 }
 
-use tales::{aldermark, country, frosthold, saltmere, wilds, wyrm};
+use tales::{aldermark, cities, country, frosthold, saltmere, wilds, wyrm};
 
 catalogue! {
     QuestId: Quest {
@@ -379,6 +379,16 @@ catalogue! {
         // Frosthold.
         // Elarion.
         // Greywater.
+        TheKnotThatHeld => cities::greywater::THE_KNOT_THAT_HELD,
+        ARopeThatBreaks => cities::greywater::A_ROPE_THAT_BREAKS,
+        FortyLeeches => cities::greywater::FORTY_LEECHES,
+        FalseLights => cities::greywater::FALSE_LIGHTS,
+        TheBookOfOtherNames => cities::greywater::THE_BOOK_OF_OTHER_NAMES,
+        TheBellBelow => cities::greywater::THE_BELL_BELOW,
+        TheLateTobinCrake => cities::greywater::THE_LATE_TOBIN_CRAKE,
+        YesterdaysRing => cities::greywater::YESTERDAYS_RING,
+        TheManTheTideReturned => cities::greywater::THE_MAN_THE_TIDE_RETURNED,
+        WhiteStoneBlackStone => cities::greywater::WHITE_STONE_BLACK_STONE,
         // Qaresh.
         // Ironmoor.
         // Highspire.
