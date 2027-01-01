@@ -240,6 +240,29 @@ mod tests {
     }
 
     #[test]
+    fn a_file_from_before_weapons_could_be_improved_still_loads() {
+        let old = adventure();
+        let text = to_json(&old).unwrap();
+        let mut file: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let hero = file["adventure"]["hero"].as_object_mut().unwrap();
+        assert!(hero.remove("upgrades").is_some() && hero.remove("ore").is_some());
+        let loaded = from_json(&file.to_string()).unwrap();
+        assert_eq!(loaded.hero.ore, 0);
+        assert_eq!(loaded.hero.upgrade_of(loaded.hero.equipped), 0);
+        assert_eq!(loaded.hero.weapons, old.hero.weapons);
+    }
+
+    #[test]
+    fn an_improved_weapon_is_saved() {
+        let mut adventure = adventure();
+        (adventure.hero.gold, adventure.hero.ore) = (100, 5);
+        let weapon = adventure.hero.equipped;
+        assert!(adventure.hero.improve_weapon(weapon));
+        let loaded = from_json(&to_json(&adventure).unwrap()).unwrap();
+        assert_eq!(loaded.hero.upgrade_of(weapon), 1);
+    }
+
+    #[test]
     fn a_stage_that_does_not_exist_is_refused() {
         let mut adventure = adventure();
         adventure.accept(crate::quest::QuestId::WolvesAtTheGate);
