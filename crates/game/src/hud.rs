@@ -3,7 +3,7 @@
 use bevy::prelude::*;
 use emberfall_core::quest::QuestId;
 use emberfall_core::weapon::WeaponId;
-use emberfall_core::world::{TILE, tile_centre};
+use emberfall_core::world::{AreaId, TILE, tile_centre};
 
 use crate::controls::{Control, Controls};
 use crate::folk::Prompt;
@@ -297,11 +297,20 @@ fn quest_marker(session: &Session, quest: QuestId) -> String {
     let (have, need) = session.journal.progress(quest);
     let mut lines = vec![info.title.to_string()];
     if session.journal.is_ready(quest) {
-        lines.push(format!("Return to {}", info.receiver.info().name));
+        let receiver = info.receiver.info().name;
+        lines.push(match info.receiver.building() {
+            Some(building) => format!("Return to {receiver}, {}", building.kind().label()),
+            None => format!("Return to {receiver}"),
+        });
     } else if need > 1 {
         lines.push(format!("{have} / {need}"));
     }
-    let hero = Vec2::from(session.position);
+    if let Some(goal) = receiver_nearby(session, quest) {
+        let way = Vec2::from(tile_centre(goal)) - Vec2::from(session.position);
+        lines.push(format!("{} {:.0}", heading(way), way.length() / TILE));
+        return lines.join("\n");
+    }
+    let hero = Vec2::from(session.outdoors_position());
     let nearest = session
         .journal
         .destinations(quest)
@@ -317,6 +326,19 @@ fn quest_marker(session: &Session, quest: QuestId) -> String {
         });
     }
     lines.join("\n")
+}
+
+/// Inside a city or building, the tile to go to for the reward: the person, or their door.
+fn receiver_nearby(session: &Session, quest: QuestId) -> Option<(i32, i32)> {
+    if session.area == AreaId::Outdoors || !session.journal.is_ready(quest) {
+        return None;
+    }
+    let receiver = quest.info().receiver;
+    if receiver.area() == session.area {
+        return Some(receiver.tile());
+    }
+    let building = receiver.building()?;
+    (building.surroundings() == session.area).then(|| building.doorstep())
 }
 
 /// Compass direction of a vector.
@@ -342,6 +364,34 @@ mod tests {
         ] {
             assert_eq!(heading(way), name);
         }
+    }
+
+    #[test]
+    fn the_way_to_a_reward_leads_to_the_city_then_the_door_then_the_person() {
+        use emberfall_core::adventure::Adventure;
+        use emberfall_core::hero::{Class, Gender, Hero, Race};
+        use emberfall_core::people::PersonId;
+
+        let hero = Hero::new("Liv".into(), Gender::Female, Race::Elf, Class::Mage);
+        let mut session = Session {
+            adventure: Adventure::new(1, hero),
+            slot: crate::Slot::ALL[0],
+        };
+        let letter = QuestId::LetterToTheNorth;
+        assert!(session.journal.accept(letter));
+        assert!(quest_marker(&session, letter).contains("Frosthold  N"));
+
+        let hall = PersonId::Sigrun.building().unwrap();
+        session.area = hall.surroundings();
+        let door = hall.doorstep();
+        session.position = tile_centre((door.0, door.1 - 20));
+        let marker = quest_marker(&session, letter);
+        assert!(marker.contains("Great Hall") && marker.ends_with("\nN 20"));
+
+        session.area = PersonId::Sigrun.area();
+        let (x, y) = PersonId::Sigrun.tile();
+        session.position = tile_centre((x - 5, y));
+        assert!(quest_marker(&session, letter).ends_with("\nE 5"));
     }
 
     #[test]

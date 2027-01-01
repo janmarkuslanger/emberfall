@@ -15,11 +15,14 @@ mod music;
 mod player;
 mod storage;
 mod terrain;
+mod travel;
+
+use std::sync::Arc;
 
 use bevy::prelude::*;
 use emberfall_core::adventure::Adventure;
 use emberfall_core::noise::Rng;
-use emberfall_core::world::{WorldMap, village_square};
+use emberfall_core::world::{AreaId, AreaMap};
 
 pub use combat::Strike;
 pub use controls::Control;
@@ -47,9 +50,14 @@ pub struct Session {
     pub slot: Slot,
 }
 
-/// The generated world of the running playthrough.
+/// The area the hero is in.
 #[derive(Resource, Deref)]
-pub struct Land(pub WorldMap);
+pub struct Land(pub Arc<AreaMap>);
+
+/// The outdoors. Kept in memory while the hero is inside, so that the map can show it and
+/// stepping out takes no time.
+#[derive(Resource, Deref)]
+struct Country(Arc<AreaMap>);
 
 #[derive(Resource, Deref, DerefMut)]
 struct Dice(Rng);
@@ -75,9 +83,11 @@ impl Plugin for EmberfallPlugin {
             .init_resource::<controls::Bindings>()
             .configure_sets(
                 Update,
-                (Play::Act, Play::Resolve, Play::Present)
-                    .chain()
-                    .run_if(in_state(Scene::World).and_then(menu::is_closed)),
+                (Play::Act, Play::Resolve, Play::Present).chain().run_if(
+                    in_state(Scene::World)
+                        .and_then(menu::is_closed)
+                        .and_then(travel::is_staying),
+                ),
             )
             .add_systems(OnEnter(Scene::Loading), load_world)
             .add_plugins((
@@ -91,6 +101,7 @@ impl Plugin for EmberfallPlugin {
                 menu::plugin,
                 player::plugin,
                 terrain::plugin,
+                travel::plugin,
             ));
     }
 }
@@ -98,17 +109,30 @@ impl Plugin for EmberfallPlugin {
 fn load_world(
     mut commands: Commands,
     mut session: ResMut<Session>,
+    country: Option<Res<Country>>,
     mut scene: ResMut<NextState<Scene>>,
 ) {
-    let land = WorldMap::generate(session.seed);
+    let seed = session.seed;
+    let country = match country {
+        Some(known) if known.seed() == seed => known.0.clone(),
+        _ => {
+            let map = Arc::new(AreaMap::generate(seed, AreaId::Outdoors));
+            commands.insert_resource(Country(map.clone()));
+            map
+        }
+    };
+    let enter = |area| match area {
+        AreaId::Outdoors => country.clone(),
+        _ => Arc::new(AreaMap::generate(seed, area)),
+    };
+    let mut land = enter(session.area);
     // A save from an edited file could stand inside a wall.
     let (x, y) = session.position;
     if !land.fits(x, y, player::HALF_WIDTH) {
-        session.position = village_square(emberfall_core::world::nearest_village((x, y)));
+        session.seek_refuge();
+        land = enter(session.area);
     }
-    commands.insert_resource(Dice(Rng::new(
-        session.seed ^ session.clock.to_bits() as u64,
-    )));
+    commands.insert_resource(Dice(Rng::new(seed ^ session.clock.to_bits() as u64)));
     commands.insert_resource(Land(land));
     scene.set(Scene::World);
 }

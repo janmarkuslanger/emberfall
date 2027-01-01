@@ -15,7 +15,9 @@ use emberfall_core::hero::Class;
 use emberfall_core::people::PersonId;
 use emberfall_core::places::PlaceId;
 use emberfall_core::quest::{QuestId, QuestState};
-use emberfall_core::world::tile_centre;
+use emberfall_core::world::{
+    AreaId, AreaMap, BuildingId, PropKind, nearest_village, refuge, tile_centre,
+};
 
 struct Game {
     app: App,
@@ -140,6 +142,22 @@ impl Game {
         self.wait(2);
     }
 
+    /// Stands at the door to an area and walks through it.
+    fn pass_door_to(&mut self, area: AreaId) {
+        let session = self.session();
+        let here = AreaMap::generate(session.seed, session.area);
+        let door = here.portals().iter().find(|portal| portal.to == area);
+        let door = door.expect("a door to that area");
+        self.teleport(tile_centre(door.tile));
+        self.press(KeyCode::KeyE);
+        self.wait(30);
+        assert_eq!(self.scene(), Scene::World);
+        assert_eq!(self.session().area, area);
+        let position = self.hero_position().truncate();
+        let arrival = Vec2::from(tile_centre(door.arrival));
+        assert!(position.distance(arrival) < 2.0, "came out elsewhere");
+    }
+
     /// Puts a wolf right in front of the hero, who faces south, and fights until it is dead.
     fn slay_wolf(&mut self) {
         let at = self.hero_position() - Vec3::Y * 14.0;
@@ -241,8 +259,8 @@ fn a_fallen_hero_wakes_up_in_a_village() {
     game.press(KeyCode::Enter);
     assert_eq!(game.page(), None);
     assert!(!game.session().hero.is_dead());
-    let home = emberfall_core::world::nearest_village(game.session().position);
-    let (x, y) = emberfall_core::world::village_square(home);
+    let (area, (x, y)) = refuge(nearest_village(tile_centre(camp)));
+    assert_eq!(game.session().area, area);
     assert!(game.hero_position().truncate().distance(Vec2::new(x, y)) < 5.0);
 }
 
@@ -305,11 +323,11 @@ fn shrines_and_trainers_make_the_hero_stronger() {
     );
 
     game.app.world_mut().resource_mut::<Session>().hero.gold = 100;
-    let (x, y) = tile_centre(PersonId::Kaya.tile());
+    let (x, y) = tile_centre(PersonId::Aurel.tile());
     game.teleport((x, y - 12.0));
     game.press(KeyCode::KeyE);
     game.press(KeyCode::Enter);
-    assert_eq!(game.session().hero.attributes.speed, before.speed + 1);
+    assert_eq!(game.session().hero.attributes.spirit, before.spirit + 1);
     assert_eq!(game.session().hero.gold, 20);
 }
 
@@ -395,4 +413,43 @@ fn every_hero_has_a_run_of_their_own() {
     assert_eq!(game.page(), Some(Page::Title));
     assert_eq!(gold(&game, first), None);
     assert_eq!(gold(&game, second), Some(222));
+}
+
+#[test]
+fn cities_and_their_buildings_can_be_entered_saved_in_and_left() {
+    let mut game = Game::start("doors");
+    game.begin();
+    let city = AreaId::City(PlaceId::Aldermark);
+    let tavern = BuildingId::find(PlaceId::Aldermark, PropKind::Tavern).unwrap();
+    let tavern = AreaId::Interior(tavern);
+    game.pass_door_to(city);
+    game.pass_door_to(tavern);
+
+    // The innkeeper lives in here, and the save remembers the room.
+    // She stands behind the counter.
+    let (x, y) = PersonId::Hedda.tile();
+    game.teleport(tile_centre((x, y - 2)));
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), Some(Page::Talk(PersonId::Hedda)));
+    game.press(KeyCode::Escape);
+    game.press(KeyCode::KeyP);
+    let saved = game.saves.read(Slot::ALL[0]).unwrap().expect("a save file");
+    assert_eq!(saved.area, tavern);
+    game.press(KeyCode::Escape);
+    (0..2).for_each(|_| game.press(KeyCode::ArrowDown));
+    game.press(KeyCode::Enter);
+    game.wait(3);
+    assert_eq!(game.session().area, tavern);
+
+    game.pass_door_to(city);
+    game.pass_door_to(AreaId::Outdoors);
+}
+
+#[test]
+fn a_farmhouse_opens_to_the_country() {
+    let mut game = Game::start("farm");
+    game.begin();
+    let house = BuildingId::find(PlaceId::GoldenfieldFarm, PropKind::House).unwrap();
+    game.pass_door_to(AreaId::Interior(house));
+    game.pass_door_to(AreaId::Outdoors);
 }

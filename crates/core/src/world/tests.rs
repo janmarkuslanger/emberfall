@@ -1,0 +1,173 @@
+use super::*;
+
+const SEEDS: [u64; 6] = [0, 1, 7, 42, 1234, u64::MAX];
+
+fn outdoors(seed: u64) -> AreaMap {
+    AreaMap::generate(seed, AreaId::Outdoors)
+}
+
+fn reachable(map: &AreaMap, start: (i32, i32)) -> Vec<bool> {
+    let mut seen = vec![false; map.ground.len()];
+    let mut open = vec![start];
+    while let Some((x, y)) = open.pop() {
+        let Some(i) = map.index(x, y) else { continue };
+        if seen[i] || map.is_solid(x, y) {
+            continue;
+        }
+        seen[i] = true;
+        open.extend([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]);
+    }
+    seen
+}
+
+fn assert_connected(map: &AreaMap, start: (i32, i32)) {
+    let seen = reachable(map, start);
+    let has = |tile: (i32, i32)| map.index(tile.0, tile.1).is_some_and(|i| seen[i]);
+    let (seed, id) = (map.seed, map.id);
+    for tile in points_of_interest(id) {
+        assert!(has(tile), "seed {seed}, {id:?}: {tile:?} is cut off");
+    }
+    for portal in &map.portals {
+        assert!(
+            has(portal.tile),
+            "seed {seed}, {id:?}: {portal:?} is cut off"
+        );
+    }
+    for tile in &map.residents {
+        assert!(!map.is_solid(tile.0, tile.1), "{id:?}: {tile:?} is taken");
+    }
+}
+
+#[test]
+fn everything_outdoors_can_be_reached_on_foot() {
+    for seed in SEEDS.into_iter().chain(100..110) {
+        let map = outdoors(seed);
+        let start = PlaceId::Hearthvale.info().tile;
+        assert_connected(&map, start);
+        let seen = reachable(&map, start);
+        let blooms = map.props.iter().flatten().filter(|prop| {
+            prop.kind == PropKind::FrostBloom
+                && map.index(prop.tile.0, prop.tile.1).is_some_and(|i| seen[i])
+        });
+        assert!(blooms.count() > 200, "seed {seed}: too few frost blooms");
+    }
+}
+
+#[test]
+fn everything_in_cities_and_buildings_can_be_reached_on_foot() {
+    for seed in [1, 42] {
+        let areas = all_areas(seed);
+        assert!(areas.len() > 100, "only {} areas", areas.len());
+        for area in areas.into_iter().filter(|area| *area != AreaId::Outdoors) {
+            let map = AreaMap::generate(seed, area);
+            assert_connected(&map, map.portals[0].tile);
+        }
+    }
+}
+
+#[test]
+fn every_door_leads_back_to_where_one_came_from() {
+    let seed = 7;
+    let home = outdoors(seed);
+    let mut areas = vec![home];
+    for place in PlaceId::ALL {
+        if place.info().kind == PlaceKind::City {
+            areas.push(AreaMap::generate(seed, AreaId::City(place)));
+        }
+    }
+    for area in &areas {
+        for portal in area.portals.iter().filter(|p| p.to != AreaId::Outdoors) {
+            let other = AreaMap::generate(seed, portal.to);
+            let (x, y) = portal.arrival;
+            assert!(!other.is_solid(x, y), "{portal:?}");
+            let back = other.portals.iter().find(|back| back.to == area.id);
+            let back = back.expect("a way back");
+            assert_eq!((back.tile, back.arrival), (portal.arrival, portal.tile));
+        }
+    }
+}
+
+#[test]
+fn everyone_stays_in_an_area_that_exists() {
+    for person in PersonId::ALL {
+        assert!(person.area().is_valid());
+        let indoors = person.info().indoors.is_some();
+        assert_eq!(person.building().is_some(), indoors, "{person:?}");
+    }
+}
+
+#[test]
+fn places_keep_their_distance() {
+    for (i, a) in PlaceId::ALL.into_iter().enumerate() {
+        for b in PlaceId::ALL.into_iter().skip(i + 1) {
+            let (one, other) = (a.info(), b.info());
+            let gap = distance(one.tile, other.tile) - (one.radius + other.radius) as f32;
+            assert!(gap > 40.0, "{a:?} and {b:?}");
+        }
+    }
+}
+
+#[test]
+fn generation_is_deterministic_and_depends_on_the_seed() {
+    let (a, b, c) = (outdoors(5), outdoors(5), outdoors(6));
+    assert!(a.ground == b.ground && a.props == b.props);
+    assert!(a.ground != c.ground);
+}
+
+#[test]
+fn the_world_offers_every_landscape() {
+    for seed in SEEDS {
+        let map = outdoors(seed);
+        for ground in [
+            Ground::Water,
+            Ground::Grass,
+            Ground::Forest,
+            Ground::Gloom,
+            Ground::Mire,
+            Ground::Ash,
+            Ground::Tundra,
+            Ground::Snow,
+            Ground::Rock,
+        ] {
+            let count = map.ground.iter().filter(|g| **g == ground).count();
+            let share = count as f32 / map.ground.len() as f32;
+            assert!(share > 0.015, "seed {seed}: {ground:?} covers only {share}");
+        }
+    }
+}
+
+#[test]
+fn bodies_stop_at_walls_slide_along_them_and_never_tunnel() {
+    let mut map = outdoors(1);
+    let (cx, cy) = PlaceId::Hearthvale.info().tile;
+    for y in -3..=3 {
+        map.place(PropKind::Boulder, (cx + 2, cy + y));
+    }
+    let start = tile_centre((cx, cy));
+    let (x, y) = map.slide(start, (500.0, 10.0), 4.0);
+    assert!(x + 4.0 <= (cx + 2) as f32 * TILE, "went through the wall");
+    assert!(y > start.1, "did not slide along the wall");
+}
+
+#[test]
+fn nobody_roams_near_people_on_solid_ground_or_indoors() {
+    let map = outdoors(3);
+    assert_eq!(map.roaming_foe(PlaceId::Hearthvale.info().tile, 0.1), None);
+    assert_eq!(map.roaming_foe((0, 0), 0.1), None);
+    let city = AreaMap::generate(3, AreaId::City(PlaceId::Aldermark));
+    let (width, height) = city.size();
+    for tile in (0..height).flat_map(|y| (0..width).map(move |x| (x, y))) {
+        assert_eq!(city.roaming_foe(tile, 0.1), None);
+    }
+}
+
+#[test]
+fn the_edge_of_the_world_is_closed() {
+    let map = outdoors(9);
+    for i in 0..SIZE {
+        for (x, y) in [(i, 0), (i, SIZE - 1), (0, i), (SIZE - 1, i)] {
+            assert!(map.is_solid(x, y));
+        }
+    }
+    assert!(map.is_solid(-1, 5) && map.is_solid(5, SIZE));
+}

@@ -17,7 +17,7 @@ use pages::{Action, Draft};
 use crate::controls::{Bindings, Control, Controls};
 use crate::hud::Toasts;
 use crate::music::MusicOn;
-use crate::player::Player;
+use crate::terrain::Picked;
 use crate::{Saves, Scene, Session, Slot};
 
 /// The open page, if any. Gameplay pauses while there is one.
@@ -184,7 +184,6 @@ fn carry_out(
     mut exit: MessageWriter<AppExit>,
     mut music: ResMut<MusicOn>,
     mut bindings: ResMut<Bindings>,
-    mut player: Query<(&mut Player, &mut Transform)>,
 ) {
     for Chosen(action) in chosen.read() {
         // Redraw even if the page stays the same: its contents may have changed.
@@ -255,12 +254,7 @@ fn carry_out(
                     }
                     Action::Revive => {
                         session.revive();
-                        for (mut player, mut transform) in &mut player {
-                            *player = Player::default();
-                            transform.translation.x = session.position.0;
-                            transform.translation.y = session.position.1;
-                        }
-                        menu.close();
+                        scene.set(Scene::Loading);
                     }
                     Action::Accept(quest) => {
                         if session.accept(*quest) {
@@ -310,6 +304,7 @@ fn load(
 
 fn enter(commands: &mut Commands, scene: &mut NextState<Scene>, slot: Slot, adventure: Adventure) {
     commands.insert_resource(Session { adventure, slot });
+    commands.insert_resource(Picked::default());
     scene.set(Scene::Loading);
 }
 

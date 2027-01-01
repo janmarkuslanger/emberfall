@@ -3,10 +3,10 @@
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use emberfall_core::hero::BLESSING_POINTS;
-use emberfall_core::people::PersonId;
+use emberfall_core::people::{PersonId, small_talk};
 use emberfall_core::places::{PlaceId, PlaceKind};
 use emberfall_core::quest::Deed;
-use emberfall_core::world::{distance, tile_at, tile_centre};
+use emberfall_core::world::{AreaId, Portal, distance, tile_at, tile_centre};
 
 use crate::actor::{Actor, shadow, standing_at};
 use crate::art::Art;
@@ -14,11 +14,15 @@ use crate::controls::{Control, Controls};
 use crate::hud::Toasts;
 use crate::light::Light;
 use crate::menu::{Menu, Page};
-use crate::player::Player;
+use crate::player::{HALF_WIDTH, Player};
 use crate::terrain::Picked;
-use crate::{Play, Scene, Session};
+use crate::travel::Journey;
+use crate::{Dice, Land, Play, Scene, Session};
 
-const ARMS_LENGTH: f32 = 26.0;
+/// Enough to talk across a counter.
+const ARMS_LENGTH: f32 = 34.0;
+const STROLL_SPEED: f32 = 16.0;
+const STROLL_REACH: f32 = 36.0;
 const BLOOM_HEALS: f32 = 8.0;
 const DISCOVERY_XP: u32 = 10;
 
@@ -28,6 +32,17 @@ pub enum Interactable {
     Chest(PlaceId),
     FrostBloom((i32, i32)),
     Shrine(PlaceId),
+    Door(Portal),
+    /// Someone without a name, and a number that decides what they say.
+    Resident(usize),
+}
+
+/// Ordinary people wander a little around where they belong.
+#[derive(Component)]
+struct Stroller {
+    home: Vec2,
+    walk: Vec2,
+    left: f32,
 }
 
 /// What pressing the interaction key would do right now.
@@ -41,12 +56,43 @@ struct QuestMark(PersonId);
 pub fn plugin(app: &mut App) {
     app.init_resource::<Prompt>()
         .add_systems(OnEnter(Scene::World), settle)
-        .add_systems(Update, (interact, discover).chain().in_set(Play::Act))
+        .add_systems(
+            Update,
+            (interact, discover, stroll).chain().in_set(Play::Act),
+        )
         .add_systems(Update, mark_quests.in_set(Play::Present));
 }
 
-fn settle(mut commands: Commands, art: Res<Art>, session: Res<Session>) {
+fn settle(mut commands: Commands, art: Res<Art>, session: Res<Session>, land: Res<Land>) {
+    for portal in land.portals() {
+        let (x, y) = tile_centre(portal.tile);
+        commands.spawn((
+            DespawnOnExit(Scene::World),
+            Interactable::Door(*portal),
+            Transform::from_xyz(x, y, 0.0),
+        ));
+    }
+    for (i, tile) in land.residents().iter().enumerate() {
+        let (x, y) = tile_centre(*tile);
+        let pick = i + tile.0 as usize;
+        commands
+            .spawn((
+                DespawnOnExit(Scene::World),
+                Interactable::Resident(pick),
+                Stroller {
+                    home: Vec2::new(x, y),
+                    walk: Vec2::ZERO,
+                    left: 0.0,
+                },
+                Actor::bundle(art.residents[pick % art.residents.len()].clone()),
+                standing_at(x, y),
+            ))
+            .with_child(shadow(&art, 14.0));
+    }
     for person in PersonId::ALL {
+        if person.area() != land.id() {
+            continue;
+        }
         let (x, y) = tile_centre(person.tile());
         commands
             .spawn((
@@ -69,6 +115,9 @@ fn settle(mut commands: Commands, art: Res<Art>, session: Res<Session>) {
                     Transform::from_xyz(0.0, 33.0, 1.0).with_scale(Vec3::splat(0.3)),
                 ));
             });
+    }
+    if land.id() != AreaId::Outdoors {
+        return;
     }
     for place in PlaceId::ALL {
         if place.blessing().is_none() {
@@ -114,12 +163,13 @@ fn interact(
     controls: Controls,
     art: Res<Art>,
     player: Single<&Transform, With<Player>>,
-    mut things: Query<(Entity, &Interactable, &GlobalTransform, &mut Sprite)>,
+    mut things: Query<(Entity, &Interactable, &GlobalTransform, Option<&mut Sprite>)>,
     mut session: ResMut<Session>,
     mut prompt: ResMut<Prompt>,
     mut menu: ResMut<Menu>,
     mut toasts: ResMut<Toasts>,
     mut picked: ResMut<Picked>,
+    mut journey: ResMut<Journey>,
 ) {
     let hero = player.translation.truncate();
     let nearest = things
@@ -130,7 +180,7 @@ fn interact(
         })
         .filter(|(distance, ..)| *distance < ARMS_LENGTH)
         .min_by(|a, b| a.0.total_cmp(&b.0));
-    let Some((_, entity, thing, mut sprite)) = nearest else {
+    let Some((_, entity, thing, sprite)) = nearest else {
         prompt.0 = None;
         return;
     };
@@ -141,16 +191,32 @@ fn interact(
         }
         Interactable::Chest(_) => "Open chest".into(),
         Interactable::Shrine(_) => "Pray at the altar".into(),
+        Interactable::Door(portal) => match (session.area, portal.to) {
+            (_, to @ AreaId::City(_)) if session.area == AreaId::Outdoors => {
+                format!("Enter {}", to.name())
+            }
+            (AreaId::Interior(_), _) => "Leave".into(),
+            (from, AreaId::Outdoors) => format!("Leave {}", from.name()),
+            (_, to) => format!("Enter the {}", to.name()),
+        },
+        Interactable::Resident(_) => "Talk".into(),
         Interactable::FrostBloom(_) => "Pick frost bloom".into(),
     };
     prompt.0 = Some(format!("[{}]  {offer}", controls.label(Control::Interact)));
     if !controls.just_pressed(Control::Interact) {
         return;
     }
+    let show = |image: &Handle<Image>| {
+        if let Some(mut sprite) = sprite {
+            sprite.image = image.clone();
+        }
+    };
     match thing {
         Interactable::Person(person) => menu.open(Page::Talk(person)),
+        Interactable::Door(portal) => journey.begin(portal),
+        Interactable::Resident(pick) => toasts.push(small_talk(session.area, pick)),
         Interactable::Chest(place) => {
-            sprite.image = art.open_chest.clone();
+            show(&art.open_chest);
             commands.entity(entity).remove::<Interactable>();
             if let Some((treasure, ready)) = session.open_chest(place) {
                 toasts.push(format!(
@@ -165,7 +231,7 @@ fn interact(
             }
         }
         Interactable::Shrine(place) => {
-            sprite.image = art.spent_altar.clone();
+            show(&art.spent_altar);
             commands.entity(entity).remove::<(Interactable, Light)>();
             if let Some(attribute) = session.pray(place) {
                 toasts.push(format!(
@@ -186,7 +252,50 @@ fn interact(
     }
 }
 
+fn stroll(
+    time: Res<Time>,
+    land: Res<Land>,
+    player: Single<&Transform, With<Player>>,
+    mut dice: ResMut<Dice>,
+    mut strollers: Query<(&mut Stroller, &mut Actor, &mut Transform), Without<Player>>,
+) {
+    let hero = player.translation.truncate();
+    for (mut stroller, mut actor, mut transform) in &mut strollers {
+        let at = transform.translation.truncate();
+        // They stop and look up when the hero comes close.
+        if at.distance(hero) < ARMS_LENGTH {
+            actor.velocity = Vec2::ZERO;
+            actor.gaze = Some(hero - at);
+            continue;
+        }
+        actor.gaze = None;
+        stroller.left -= time.delta_secs();
+        if stroller.left <= 0.0 {
+            stroller.left = dice.range(1.0, 4.0);
+            stroller.walk = if at.distance(stroller.home) > STROLL_REACH {
+                (stroller.home - at).normalize_or_zero()
+            } else if dice.chance(0.6) {
+                Vec2::ZERO
+            } else {
+                Vec2::from_angle(dice.range(0.0, std::f32::consts::TAU))
+            };
+        }
+        let by = stroller.walk * STROLL_SPEED * time.delta_secs();
+        let (x, y) = land.slide((at.x, at.y), (by.x, by.y), HALF_WIDTH);
+        actor.velocity = if (x, y) == (at.x, at.y) {
+            Vec2::ZERO
+        } else {
+            stroller.walk * STROLL_SPEED
+        };
+        transform.translation.x = x;
+        transform.translation.y = y;
+    }
+}
+
 fn discover(mut session: ResMut<Session>, mut toasts: ResMut<Toasts>) {
+    if session.area != AreaId::Outdoors {
+        return;
+    }
     let tile = tile_at(session.position.0, session.position.1);
     for place in PlaceId::ALL {
         let info = place.info();

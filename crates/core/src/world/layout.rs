@@ -3,43 +3,36 @@
 use super::PropKind;
 use crate::places::PlaceKind;
 
+/// Fields of a farm: west, south, east and north edge.
+pub(super) const FIELDS: [(i32, i32, i32, i32); 2] = [(-11, -9, -3, -3), (3, -9, 11, -3)];
+
 type Layout = &'static [(PropKind, (i32, i32))];
 
 pub(super) fn furniture(kind: PlaceKind) -> Layout {
     use PropKind::*;
     match kind {
-        PlaceKind::City => &[
-            (TownHouse, (-10, 11)),
-            (TownHouse, (-3, 13)),
-            (TownHouse, (6, 11)),
-            (TownHouse, (-17, 4)),
-            (TownHouse, (-10, 3)),
-            (TownHouse, (7, 3)),
-            (TownHouse, (13, 4)),
-            (TownHouse, (-17, -5)),
-            (TownHouse, (-10, -6)),
-            (TownHouse, (7, -6)),
-            (TownHouse, (13, -5)),
-            (TownHouse, (-12, -13)),
-            (TownHouse, (-4, -16)),
-            (TownHouse, (4, -13)),
-            (Stall, (-5, 2)),
-            (Stall, (4, 2)),
-            (Stall, (-5, -2)),
-            (Stall, (4, -2)),
-            (Well, (-2, 5)),
-            (Lamp, (-6, 6)),
-            (Lamp, (5, 6)),
-            (Lamp, (-6, -4)),
-            (Lamp, (5, -5)),
-            (Lamp, (-13, 1)),
-            (Lamp, (12, 1)),
-            (Lamp, (2, 11)),
-            (Lamp, (-2, -11)),
-            (Lamp, (-13, 9)),
-            (Lamp, (13, 9)),
-            (Lamp, (-14, -9)),
-            (Lamp, (13, -10)),
+        // Cities have a map and a plan of their own.
+        PlaceKind::City => &[],
+        PlaceKind::Farm => &[
+            (House, (-9, 3)),
+            (Barn, (3, 4)),
+            (Well, (-3, 2)),
+            (Haystack, (10, 3)),
+            (Haystack, (11, 2)),
+            (Haystack, (1, 6)),
+            (Lamp, (-4, 4)),
+            (Fence, (-11, -2)),
+            (Fence, (-10, -2)),
+            (Fence, (-9, -2)),
+            (Fence, (-8, -2)),
+            (Fence, (-7, -2)),
+            (Fence, (-6, -2)),
+            (Fence, (5, -2)),
+            (Fence, (6, -2)),
+            (Fence, (7, -2)),
+            (Fence, (8, -2)),
+            (Fence, (9, -2)),
+            (Fence, (10, -2)),
         ],
         PlaceKind::Village => &[
             (House, (-9, 4)),

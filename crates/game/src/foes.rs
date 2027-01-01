@@ -7,7 +7,7 @@ use bevy::sprite::Anchor;
 use emberfall_core::foe::{FoeKind, Tactic};
 use emberfall_core::places::PlaceId;
 use emberfall_core::weapon::Element;
-use emberfall_core::world::{TILE, tile_at, tile_centre};
+use emberfall_core::world::{AreaId, TILE, tile_at, tile_centre};
 
 use crate::actor::{Actor, shadow, standing_at};
 use crate::art::Art;
@@ -152,6 +152,9 @@ fn man_garrisons(
     mut manned: ResMut<Manned>,
     foes: Query<(Entity, &Origin)>,
 ) {
+    if session.area != AreaId::Outdoors {
+        return;
+    }
     let hero = Vec2::from(session.position);
     for place in PlaceId::ALL {
         let centre = place.info().tile;

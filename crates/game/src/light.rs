@@ -9,7 +9,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use emberfall_core::adventure::DAY_LENGTH;
 use emberfall_core::places::{PlaceId, PlaceKind};
-use emberfall_core::world::{Ground, TILE, tile_at, tile_centre};
+use emberfall_core::world::{AreaId, Ground, TILE, tile_at, tile_centre};
 
 use crate::ambience::VIEW_HEIGHT;
 use crate::art::Rgb;
@@ -23,6 +23,8 @@ const HEIGHT: usize = VIEW_HEIGHT as usize / GRAIN as usize + 6;
 /// Above the world and its effects, below the interface.
 const DEPTH: f32 = 45.0;
 const DARK: [f32; 3] = [8.0, 10.0, 22.0];
+/// Share of the darkness that stays out of a city by day.
+const CITY_RELIEF: f32 = 0.85;
 /// How strongly lights colour what they fall on.
 const TINT: f32 = 0.13;
 
@@ -119,9 +121,24 @@ fn shelter(place: PlaceId, at: Vec2) -> f32 {
     ((info.radius as f32 + 6.0 - distance) / 8.0).clamp(0.0, 1.0)
 }
 
+/// By night even a city is dark between its lamps.
+fn by_hour(open: f32) -> f32 {
+    (1.45 - open * 0.9).min(1.0)
+}
+
+fn city_relief(open: f32) -> f32 {
+    CITY_RELIEF * by_hour(open)
+}
+
 /// Settlements keep the dark at bay, cities most of all.
-fn gloom(clock: f32, ground: Ground, at: Vec2) -> f32 {
+fn gloom(clock: f32, area: AreaId, ground: Ground, at: Vec2) -> f32 {
     let open = darkness_at(clock);
+    match area {
+        AreaId::Outdoors => {}
+        AreaId::City(_) => return open * (1.0 - city_relief(open)),
+        // Rooms are lit by their own fires at any hour.
+        AreaId::Interior(_) => return 0.5,
+    }
     let region = match ground {
         Ground::Gloom => 0.16,
         Ground::Mire | Ground::Bog | Ground::Ash => 0.1,
@@ -130,13 +147,12 @@ fn gloom(clock: f32, ground: Ground, at: Vec2) -> f32 {
     let mut share = 1.0_f32;
     for place in PlaceId::ALL {
         let relief = match place.info().kind {
-            PlaceKind::City => 0.85,
+            PlaceKind::City => CITY_RELIEF,
             PlaceKind::Village => 0.45,
-            PlaceKind::Hamlet => 0.25,
+            PlaceKind::Hamlet | PlaceKind::Farm => 0.25,
             _ => continue,
         };
-        // By night even a city is dark between its lamps.
-        let relief = relief * (1.45 - open * 0.9).min(1.0);
+        let relief = relief * by_hour(open);
         share = share.min(1.0 - relief * shelter(place, at));
     }
     ((open + region) * share).min(0.95)
@@ -163,16 +179,21 @@ fn shine(
     mut images: ResMut<Assets<Image>>,
     map: Single<(&LightMap, &Transform)>,
     lights: Query<(Entity, &Light, &GlobalTransform)>,
-    mut settled: Local<Option<f32>>,
+    mut settled: Local<Option<(AreaId, f32)>>,
 ) {
     let (map, transform) = *map;
     let centre = transform.translation.truncate();
 
     let hero = Vec2::from(session.position);
     let (x, y) = tile_at(hero.x, hero.y);
-    let wanted = gloom(session.clock, land.ground(x, y), hero);
+    let wanted = gloom(session.clock, land.id(), land.ground(x, y), hero);
     // Regions change from tile to tile, but eyes take a moment to adjust.
-    let ambient = settled.get_or_insert(wanted);
+    if settled.is_none_or(|(area, _)| area != land.id()) {
+        *settled = Some((land.id(), wanted));
+    }
+    let Some((_, ambient)) = settled.as_mut() else {
+        return;
+    };
     *ambient += (wanted - *ambient) * (time.delta_secs() * 1.5).min(1.0);
 
     let half = Vec2::new(WIDTH as f32, HEIGHT as f32) * GRAIN / 2.0;
@@ -212,7 +233,12 @@ fn shine(
                 (column as f32 + 0.5) * GRAIN - half.x,
                 half.y - (row as f32 + 0.5) * GRAIN,
             );
-        *pixel = veil(*ambient, &glows, at);
+        let (x, y) = tile_at(at.x, at.y);
+        // No light gets through the walls of a room.
+        *pixel = match land.ground(x, y) {
+            Ground::Void => [0; 4],
+            _ => veil(*ambient, &glows, at),
+        };
     }
 }
 
@@ -253,16 +279,20 @@ mod tests {
     #[test]
     fn cities_are_brighter_than_villages_and_the_wilds() {
         for clock in [0.0, DAY_LENGTH / 2.0] {
-            let at = |place| gloom(clock, Ground::Grass, centre_of(place));
-            let (city, village) = (at(PlaceId::Aldermark), at(PlaceId::Hearthvale));
-            let wilds = at(PlaceId::WolfDen);
+            let at = |area, place| gloom(clock, area, Ground::Grass, centre_of(place));
+            let city = at(AreaId::City(PlaceId::Aldermark), PlaceId::Aldermark);
+            let village = at(AreaId::Outdoors, PlaceId::Hearthvale);
+            let wilds = at(AreaId::Outdoors, PlaceId::WolfDen);
             assert!(city < village && village < wilds, "at {clock}");
         }
     }
 
     #[test]
     fn nights_are_darker_than_days_but_never_black() {
-        let at = |clock| gloom(clock, Ground::Gloom, centre_of(PlaceId::SpiderHollow));
+        let at = |clock| {
+            let hollow = centre_of(PlaceId::SpiderHollow);
+            gloom(clock, AreaId::Outdoors, Ground::Gloom, hollow)
+        };
         assert!(at(0.0) > at(DAY_LENGTH / 2.0));
         assert!(at(0.0) <= 0.95);
     }

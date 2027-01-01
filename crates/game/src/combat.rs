@@ -5,7 +5,7 @@ use bevy::sprite::Anchor;
 use emberfall_core::quest::Deed;
 use emberfall_core::weapon::{Element, WeaponKind};
 
-use emberfall_core::world::WorldMap;
+use emberfall_core::world::AreaMap;
 
 use crate::art::{Art, element_colour};
 use crate::foes::Foe;
@@ -15,7 +15,7 @@ use crate::menu::{Menu, Page};
 use crate::player::Player;
 use crate::{Dice, Land, Play, Scene, Session};
 
-const EFFECT_DEPTH: f32 = 20.0;
+const EFFECT_DEPTH: f32 = 32.0;
 const BURN_SECONDS: f32 = 3.0;
 /// Share of a spell's damage dealt by explosions and lightning leaps.
 const SPLASH: f32 = 0.6;
@@ -66,7 +66,7 @@ const FLIGHT_HEIGHT: f32 = 9.0;
 
 /// Whether terrain stops a shot. What counts is the ground below it: someone standing right below
 /// a cliff on the screen has their chest drawn over the rock, but is not inside it.
-pub fn hits_terrain(land: &WorldMap, at: Vec2) -> bool {
+pub fn hits_terrain(land: &AreaMap, at: Vec2) -> bool {
     land.blocks_shots(at.x, at.y - FLIGHT_HEIGHT)
 }
 
@@ -498,11 +498,11 @@ fn fade(
 mod tests {
     use super::*;
     use crate::player::HALF_WIDTH;
-    use emberfall_core::world::{Ground, TILE, tile_centre};
+    use emberfall_core::world::{AreaId, Ground, TILE, tile_centre};
 
     #[test]
     fn standing_against_a_cliff_does_not_block_shots() {
-        let land = WorldMap::generate(1);
+        let land = AreaMap::generate(1, AreaId::Outdoors);
         let foot_of_a_cliff = (100..600)
             .flat_map(|y| (100..600).map(move |x| (x, y)))
             .find(|(x, y)| {

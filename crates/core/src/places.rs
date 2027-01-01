@@ -33,6 +33,18 @@ pub enum PlaceId {
     ShrineOfMight,
     ShrineOfHaste,
     ShrineOfTheSoul,
+    GoldenfieldFarm,
+    OakhillFarm,
+    SaltmeadowFarm,
+    MossbackFarm,
+    SouthmeadFarm,
+    HighcroftFarm,
+    GnarledHollow,
+    SunkenGraves,
+    HighwaymensCamp,
+    FrostfangDen,
+    EmberPit,
+    HollowTower,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,6 +54,8 @@ pub enum PlaceKind {
     Village,
     /// A house or two far from everyone else.
     Hamlet,
+    /// Fields, a house and a barn beside a road.
+    Farm,
     Den,
     Camp,
     Barrow,
@@ -55,7 +69,7 @@ pub enum PlaceKind {
 impl PlaceKind {
     /// Whether people live there. Foes keep away.
     pub fn is_settled(self) -> bool {
-        matches!(self, Self::City | Self::Village | Self::Hamlet)
+        matches!(self, Self::City | Self::Village | Self::Hamlet | Self::Farm)
     }
 }
 
@@ -63,7 +77,7 @@ impl PlaceKind {
 pub struct Place {
     pub name: &'static str,
     pub kind: PlaceKind,
-    /// Centre tile; `y` grows northwards.
+    /// Centre tile outdoors; `y` grows northwards.
     pub tile: (i32, i32),
     /// Radius of the clearing in tiles.
     pub radius: i32,
@@ -83,7 +97,7 @@ pub struct Treasure {
 pub const CHEST_OFFSET: (i32, i32) = (0, 4);
 
 impl PlaceId {
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 40] = [
         Self::Hearthvale,
         Self::Pinehollow,
         Self::Frosthold,
@@ -112,18 +126,36 @@ impl PlaceId {
         Self::ShrineOfMight,
         Self::ShrineOfHaste,
         Self::ShrineOfTheSoul,
+        Self::GoldenfieldFarm,
+        Self::OakhillFarm,
+        Self::SaltmeadowFarm,
+        Self::MossbackFarm,
+        Self::SouthmeadFarm,
+        Self::HighcroftFarm,
+        Self::GnarledHollow,
+        Self::SunkenGraves,
+        Self::HighwaymensCamp,
+        Self::FrostfangDen,
+        Self::EmberPit,
+        Self::HollowTower,
     ];
 
     /// Visible roads between the places people travel to.
-    pub const ROADS: [(Self, Self); 13] = [
-        (Self::Hearthvale, Self::Aldermark),
-        (Self::Hearthvale, Self::Pinehollow),
+    pub const ROADS: [(Self, Self); 19] = [
+        (Self::Hearthvale, Self::GoldenfieldFarm),
+        (Self::GoldenfieldFarm, Self::Aldermark),
+        (Self::Hearthvale, Self::MossbackFarm),
+        (Self::MossbackFarm, Self::Pinehollow),
+        (Self::Hearthvale, Self::SouthmeadFarm),
         (Self::Hearthvale, Self::WolfDen),
         (Self::Hearthvale, Self::FenHut),
-        (Self::Aldermark, Self::Millbrook),
-        (Self::Aldermark, Self::Saltmere),
+        (Self::Aldermark, Self::OakhillFarm),
+        (Self::OakhillFarm, Self::Millbrook),
+        (Self::Aldermark, Self::SaltmeadowFarm),
+        (Self::SaltmeadowFarm, Self::Saltmere),
         (Self::Aldermark, Self::RavenKeep),
-        (Self::Aldermark, Self::CrowsRest),
+        (Self::Aldermark, Self::HighcroftFarm),
+        (Self::HighcroftFarm, Self::CrowsRest),
         (Self::CrowsRest, Self::Frosthold),
         (Self::Millbrook, Self::AshenWatch),
         (Self::Millbrook, Self::AshhandCamp),
@@ -132,7 +164,7 @@ impl PlaceId {
     ];
 
     /// Ways to hidden places. They cross water and rock but leave no road to follow.
-    pub const TRAILS: [(Self, Self); 15] = [
+    pub const TRAILS: [(Self, Self); 21] = [
         (Self::Pinehollow, Self::KingsBarrow),
         (Self::KingsBarrow, Self::NorthStone),
         (Self::Frosthold, Self::WyrmsPeak),
@@ -148,6 +180,12 @@ impl PlaceId {
         (Self::AshenWatch, Self::ShrineOfMight),
         (Self::HuntersLodge, Self::ShrineOfHaste),
         (Self::HagHollow, Self::ShrineOfTheSoul),
+        (Self::Pinehollow, Self::GnarledHollow),
+        (Self::FenHut, Self::SunkenGraves),
+        (Self::OakhillFarm, Self::HighwaymensCamp),
+        (Self::CrowsRest, Self::FrostfangDen),
+        (Self::AshenWatch, Self::EmberPit),
+        (Self::RavenKeep, Self::HollowTower),
     ];
 
     pub fn info(self) -> Place {
@@ -159,34 +197,46 @@ impl PlaceId {
             radius,
         };
         match self {
-            Self::Hearthvale => place("Hearthvale", Village, (340, 265), 12),
-            Self::Pinehollow => place("Pinehollow", Village, (215, 400), 12),
-            Self::Frosthold => place("Frosthold", City, (450, 600), 22),
-            Self::WolfDen => place("Wolf Den", Den, (400, 215), 6),
-            Self::AshhandCamp => place("Ashhand Camp", Camp, (580, 305), 9),
-            Self::KingsBarrow => place("Barrow of Kings", Barrow, (170, 560), 9),
-            Self::TrollPass => place("Troll Pass", Den, (620, 615), 7),
-            Self::WyrmsPeak => place("Wyrm's Peak", Lair, (380, 705), 11),
-            Self::SouthStone => place("Emberfall Stone", StandingStone, (345, 110), 4),
-            Self::EastStone => place("Sunward Stone", StandingStone, (700, 500), 4),
-            Self::NorthStone => place("Starfall Stone", StandingStone, (85, 660), 4),
-            Self::Aldermark => place("Aldermark", City, (435, 375), 22),
-            Self::Saltmere => place("Saltmere", City, (665, 400), 22),
-            Self::Millbrook => place("Millbrook", Hamlet, (480, 260), 7),
-            Self::CrowsRest => place("Crow's Rest", Hamlet, (335, 495), 7),
-            Self::FenHut => place("Fen Hut", Hamlet, (185, 190), 7),
-            Self::HuntersLodge => place("Hunter's Lodge", Hamlet, (110, 335), 7),
-            Self::AshenWatch => place("Ashen Watch", Hamlet, (560, 165), 7),
-            Self::SpiderHollow => place("Spider Hollow", Den, (65, 410), 7),
-            Self::HagHollow => place("Hag Hollow", Den, (80, 120), 7),
-            Self::DrownedChapel => place("Drowned Chapel", Ruin, (230, 90), 9),
-            Self::CinderMaw => place("Cinder Maw", Lair, (680, 90), 11),
-            Self::RavenKeep => place("Raven Keep", Ruin, (540, 475), 9),
-            Self::ShrineOfEndurance => place("Shrine of Endurance", Shrine, (440, 120), 5),
-            Self::ShrineOfTheMind => place("Shrine of the Mind", Shrine, (240, 660), 5),
-            Self::ShrineOfMight => place("Shrine of Might", Shrine, (700, 205), 5),
-            Self::ShrineOfHaste => place("Shrine of Haste", Shrine, (50, 265), 5),
-            Self::ShrineOfTheSoul => place("Shrine of the Soul", Shrine, (50, 45), 5),
+            Self::Hearthvale => place("Hearthvale", Village, (680, 530), 12),
+            Self::Pinehollow => place("Pinehollow", Village, (430, 800), 12),
+            Self::Frosthold => place("Frosthold", City, (900, 1200), 18),
+            Self::WolfDen => place("Wolf Den", Den, (800, 430), 6),
+            Self::AshhandCamp => place("Ashhand Camp", Camp, (1160, 610), 9),
+            Self::KingsBarrow => place("Barrow of Kings", Barrow, (340, 1120), 9),
+            Self::TrollPass => place("Troll Pass", Den, (1240, 1230), 7),
+            Self::WyrmsPeak => place("Wyrm's Peak", Lair, (760, 1410), 11),
+            Self::SouthStone => place("Emberfall Stone", StandingStone, (690, 220), 4),
+            Self::EastStone => place("Sunward Stone", StandingStone, (1400, 1000), 4),
+            Self::NorthStone => place("Starfall Stone", StandingStone, (170, 1320), 4),
+            Self::Aldermark => place("Aldermark", City, (870, 750), 18),
+            Self::Saltmere => place("Saltmere", City, (1330, 800), 18),
+            Self::Millbrook => place("Millbrook", Hamlet, (960, 520), 7),
+            Self::CrowsRest => place("Crow's Rest", Hamlet, (670, 990), 7),
+            Self::FenHut => place("Fen Hut", Hamlet, (370, 380), 7),
+            Self::HuntersLodge => place("Hunter's Lodge", Hamlet, (220, 670), 7),
+            Self::AshenWatch => place("Ashen Watch", Hamlet, (1120, 330), 7),
+            Self::SpiderHollow => place("Spider Hollow", Den, (130, 820), 7),
+            Self::HagHollow => place("Hag Hollow", Den, (160, 240), 7),
+            Self::DrownedChapel => place("Drowned Chapel", Ruin, (460, 180), 9),
+            Self::CinderMaw => place("Cinder Maw", Lair, (1360, 180), 11),
+            Self::RavenKeep => place("Raven Keep", Ruin, (1080, 950), 9),
+            Self::ShrineOfEndurance => place("Shrine of Endurance", Shrine, (880, 240), 5),
+            Self::ShrineOfTheMind => place("Shrine of the Mind", Shrine, (480, 1320), 5),
+            Self::ShrineOfMight => place("Shrine of Might", Shrine, (1400, 410), 5),
+            Self::ShrineOfHaste => place("Shrine of Haste", Shrine, (100, 530), 5),
+            Self::ShrineOfTheSoul => place("Shrine of the Soul", Shrine, (100, 90), 5),
+            Self::GoldenfieldFarm => place("Goldenfield Farm", Farm, (765, 635), 15),
+            Self::OakhillFarm => place("Oakhill Farm", Farm, (960, 650), 15),
+            Self::SaltmeadowFarm => place("Saltmeadow Farm", Farm, (1110, 780), 15),
+            Self::MossbackFarm => place("Mossback Farm", Farm, (575, 660), 15),
+            Self::SouthmeadFarm => place("Southmead Farm", Farm, (690, 380), 15),
+            Self::HighcroftFarm => place("Highcroft Farm", Farm, (775, 860), 15),
+            Self::GnarledHollow => place("Gnarled Hollow", Den, (290, 920), 7),
+            Self::SunkenGraves => place("Sunken Graves", Barrow, (290, 230), 9),
+            Self::HighwaymensCamp => place("Highwaymen's Camp", Camp, (1060, 690), 9),
+            Self::FrostfangDen => place("Frostfang Den", Den, (600, 1180), 7),
+            Self::EmberPit => place("Ember Pit", Den, (1240, 260), 7),
+            Self::HollowTower => place("Hollow Tower", Ruin, (1280, 1100), 9),
         }
     }
 
@@ -247,6 +297,45 @@ impl PlaceId {
                 (BanditArcher, (3, 4)),
                 (Wight, (0, 1)),
             ],
+            Self::GnarledHollow => &[
+                (Spider, (-3, 1)),
+                (Spider, (3, 1)),
+                (Spider, (0, -3)),
+                (Wight, (0, 2)),
+            ],
+            Self::SunkenGraves => &[
+                (Drowned, (-5, -1)),
+                (Drowned, (5, -1)),
+                (Drowned, (0, -5)),
+                (Wight, (-3, 2)),
+                (Wight, (3, 2)),
+            ],
+            Self::HighwaymensCamp => &[
+                (Bandit, (-5, 0)),
+                (Bandit, (5, 0)),
+                (Bandit, (0, 2)),
+                (BanditArcher, (-3, 5)),
+                (BanditArcher, (3, 5)),
+            ],
+            Self::FrostfangDen => &[
+                (Wight, (0, 2)),
+                (Wolf, (-3, 1)),
+                (Wolf, (3, 1)),
+                (Wolf, (0, -3)),
+            ],
+            Self::EmberPit => &[
+                (EmberFiend, (-3, 1)),
+                (EmberFiend, (3, 1)),
+                (EmberFiend, (0, -3)),
+                (EmberFiend, (0, 2)),
+            ],
+            Self::HollowTower => &[
+                (Wight, (-4, -2)),
+                (Wight, (4, -2)),
+                (Wight, (0, -4)),
+                (Wight, (0, 2)),
+                (BanditArcher, (0, 5)),
+            ],
             _ => &[],
         }
     }
@@ -270,6 +359,12 @@ impl PlaceId {
             Self::DrownedChapel => chest(110, 2, 2, false),
             Self::CinderMaw => chest(300, 3, 3, false),
             Self::RavenKeep => chest(160, 2, 1, false),
+            Self::GnarledHollow => chest(95, 2, 1, false),
+            Self::SunkenGraves => chest(120, 2, 2, false),
+            Self::HighwaymensCamp => chest(130, 2, 0, false),
+            Self::FrostfangDen => chest(150, 2, 1, false),
+            Self::EmberPit => chest(170, 2, 2, false),
+            Self::HollowTower => chest(220, 3, 2, false),
             _ => None,
         }
     }

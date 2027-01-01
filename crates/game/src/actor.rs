@@ -7,8 +7,9 @@ use crate::Play;
 use crate::art::{Art, Poses};
 
 /// Draw order of things standing on the ground: further south is drawn in front.
+/// Stays between flat things on the ground (1) and the weather (30) everywhere in the world.
 pub fn depth(y: f32) -> f32 {
-    10.0 - y * 0.001
+    28.0 - y * 0.001
 }
 
 /// Places something by the point where it touches the ground.
@@ -80,5 +81,18 @@ fn animate(time: Res<Time>, mut actors: Query<(&mut Actor, &mut Sprite, &mut Tra
         if sprite.image != pose {
             sprite.image = pose;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use emberfall_core::world::{SIZE, TILE};
+
+    #[test]
+    fn things_stand_above_the_ground_and_below_the_weather_everywhere() {
+        let north = SIZE as f32 * TILE;
+        assert!(depth(north) > 2.0 && depth(0.0) < 30.0);
+        assert!(depth(100.0) > depth(101.0), "further south is in front");
     }
 }

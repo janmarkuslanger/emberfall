@@ -5,13 +5,13 @@ use std::collections::{HashMap, HashSet};
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use emberfall_core::noise::hash_unit;
-use emberfall_core::world::{CHUNK, Ground, Prop, PropKind, SIZE, TILE, tile_at};
+use emberfall_core::world::{CHUNK, Ground, Prop, PropKind, SIZE, TILE, Weather, tile_at};
 
 use crate::actor::standing_at;
 use crate::art::{Art, Canvas, Rgb, shade};
 use crate::folk::Interactable;
 use crate::light::Light;
-use crate::{Land, Play, Scene, Session};
+use crate::{Country, Land, Play, Scene, Session};
 
 /// Chunks kept around the hero in every direction.
 const VIEW: i32 = 2;
@@ -20,7 +20,7 @@ const PIXELS: i32 = TILE as i32;
 #[derive(Resource, Default)]
 struct LoadedChunks(HashMap<(i32, i32), Entity>);
 
-/// Frost blooms already gathered; they regrow when the world is loaded again.
+/// Frost blooms already gathered; they regrow when a save is loaded.
 #[derive(Resource, Default)]
 pub struct Picked(pub HashSet<(i32, i32)>);
 
@@ -37,18 +37,24 @@ pub fn plugin(app: &mut App) {
 
 fn unroll(
     mut commands: Commands,
-    land: Res<Land>,
+    country: Res<Country>,
     mut images: ResMut<Assets<Image>>,
     mut loaded: ResMut<LoadedChunks>,
-    mut picked: ResMut<Picked>,
 ) {
     // The chunk entities themselves were despawned with the previous scene.
     loaded.0.clear();
-    picked.0.clear();
+    // The map only has to be drawn again in another world.
+    if !country.is_changed() {
+        return;
+    }
     let mut chart = Canvas::new(SIZE, SIZE);
     for y in 0..SIZE {
         for x in 0..SIZE {
-            chart.set(x, SIZE - 1 - y, shade(base_colour(land.ground(x, y)), 1.25));
+            chart.set(
+                x,
+                SIZE - 1 - y,
+                shade(base_colour(country.ground(x, y)), 1.25),
+            );
         }
     }
     commands.insert_resource(Chart(images.add(chart.into_image())));
@@ -109,7 +115,7 @@ fn spawn_chunk(
                     continue;
                 }
                 let mut entity = parent.spawn((
-                    Sprite::from_image(prop_image(art, prop)),
+                    Sprite::from_image(prop_image(land, art, prop)),
                     Anchor::BOTTOM_CENTER,
                     prop_transform(prop),
                 ));
@@ -124,24 +130,21 @@ fn spawn_chunk(
         .id()
 }
 
-fn prop_image(art: &Art, prop: &Prop) -> Handle<Image> {
-    if prop.kind == PropKind::TownHouse && is_snow_country(prop.tile.1) {
-        art.snowy_town_house.clone()
-    } else {
-        art.props[&prop.kind].clone()
-    }
-}
-
-fn is_snow_country(tile_y: i32) -> bool {
-    tile_y > SIZE * 7 / 10
+fn prop_image(land: &Land, art: &Art, prop: &Prop) -> Handle<Image> {
+    let snowed_in = land.weather(prop.tile) == Weather::Snow;
+    let snowy = art.snowy_props.get(&prop.kind).filter(|_| snowed_in);
+    snowy.unwrap_or(&art.props[&prop.kind]).clone()
 }
 
 fn prop_transform(prop: &Prop) -> Transform {
     let (width, _) = prop.kind.footprint();
-    standing_at(
-        (prop.tile.0 as f32 + width as f32 / 2.0) * TILE,
-        prop.tile.1 as f32 * TILE + 1.0,
-    )
+    let x = (prop.tile.0 as f32 + width as f32 / 2.0) * TILE;
+    let y = prop.tile.1 as f32 * TILE;
+    if prop.kind.is_flat() {
+        Transform::from_xyz(x, y, 1.0)
+    } else {
+        standing_at(x, y + 1.0)
+    }
 }
 
 fn prop_light(kind: PropKind) -> Option<Light> {
@@ -149,7 +152,11 @@ fn prop_light(kind: PropKind) -> Option<Light> {
     Some(match kind {
         PropKind::Campfire => Light::flickering(100.0, WARM),
         PropKind::Lamp => Light::steady(92.0, [255, 206, 130]),
-        PropKind::House | PropKind::TownHouse => Light::steady(58.0, WARM),
+        PropKind::Barn | PropKind::Warehouse => return None,
+        building if building.is_building() => Light::steady(58.0, WARM),
+        PropKind::Hearth => Light::flickering(120.0, WARM),
+        PropKind::Forge => Light::flickering(100.0, [255, 130, 60]),
+        PropKind::Candles => Light::flickering(64.0, [255, 206, 130]),
         PropKind::StandingStone => Light::steady(70.0, [110, 210, 240]),
         PropKind::GlowShroom => Light::steady(34.0, [90, 220, 200]),
         PropKind::FrostBloom => Light::steady(26.0, [150, 210, 255]),
@@ -176,6 +183,10 @@ fn base_colour(ground: Ground) -> Rgb {
         Ground::Bridge => [88, 64, 46],
         Ground::Flagstone => [72, 74, 82],
         Ground::Cobble => [136, 126, 112],
+        Ground::Field => [118, 100, 50],
+        Ground::Planks => [104, 76, 52],
+        Ground::InnerWall => [128, 112, 92],
+        Ground::Void => [7, 7, 11],
     }
 }
 
@@ -199,12 +210,18 @@ fn pixel_colour(land: &Land, x: i32, y: i32) -> Rgb {
     let straight = tile(x, y);
     // Looking up a slightly displaced tile frays the borders between landscapes.
     let fray = |salt: u64| (hash_unit(seed ^ salt, x / 2, y / 2) * 7.0) as i32 - 3;
-    let ground = match straight {
-        Ground::Bridge | Ground::Rock => straight,
-        _ => match tile(x + fray(11), y + fray(23)) {
-            Ground::Bridge | Ground::Rock => straight,
-            other => other,
-        },
+    // Anything built has straight edges.
+    let is_straight = |ground| {
+        matches!(
+            ground,
+            Ground::Bridge | Ground::Rock | Ground::Planks | Ground::InnerWall | Ground::Void
+        )
+    };
+    let frayed = tile(x + fray(11), y + fray(23));
+    let ground = if is_straight(straight) || is_straight(frayed) {
+        straight
+    } else {
+        frayed
     };
     let base = base_colour(ground);
     let grain = hash_unit(seed ^ 5, x, y);
@@ -245,6 +262,33 @@ fn pixel_colour(land: &Land, x: i32, y: i32) -> Rgb {
         Ground::Bridge => {
             let plank = if ix % 5 == 0 { 0.65 } else { 1.0 };
             shade(base, plank * (0.92 + 0.14 * grain))
+        }
+        Ground::Void => base,
+        Ground::InnerWall => {
+            // Only walls with a room to the south show their face.
+            if matches!(tile(x, y - PIXELS), Ground::InnerWall | Ground::Void) {
+                [38, 32, 34]
+            } else if !(2..13).contains(&iy) || ix == 0 {
+                [70, 50, 36]
+            } else {
+                shade(base, 0.9 + 0.08 * patch)
+            }
+        }
+        Ground::Planks => {
+            let board = y.div_euclid(4);
+            let joint = (x + 23 * board).rem_euclid(37) == 0;
+            let tone = 0.88 + 0.2 * hash_unit(seed ^ 81, (x + 23 * board).div_euclid(37), board);
+            let gap = y.rem_euclid(4) == 0 || joint;
+            shade(base, if gap { 0.68 } else { tone })
+        }
+        Ground::Field => {
+            let furrow = y.rem_euclid(5) < 2;
+            let ears = grain > 0.8;
+            let tone = if furrow { 0.62 } else { 1.0 };
+            shade(
+                base,
+                tone * (0.9 + 0.1 * patch) + if ears { 0.3 } else { 0.0 },
+            )
         }
         Ground::Lava => {
             let crust = hash_unit(seed ^ 61, x.div_euclid(4), y.div_euclid(3));

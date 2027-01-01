@@ -3,8 +3,18 @@
 A 2D top-down open-world RPG in a dark northern setting, written in Rust with [Bevy](https://bevy.org).
 
 Create a hero, carry a lantern through a gloomy generated world and take on quests for the people
-scattered across it. Three walled cities offer light, merchants and trainers. Between them lie the
-spider-ridden Gloomwood, the Black Fen, the burning Ashlands and the frozen north with its wyrm.
+scattered across it.
+
+## The world
+
+The open country is one continuous map without loading screens: the Heartlands and Greenwood with
+their villages and farms, and around them the dangerous lands, namely the spider-ridden Gloomwood,
+the Black Fen, the burning Ashlands, the Barrow Moors and the Frozen North with its wyrm. The name
+of a region appears on entering it.
+
+Three walled cities, Aldermark, Saltmere and Frosthold, are maps of their own behind a gate. Every
+building in cities, villages and farms can be entered: stand at the door and press the interact
+key. Shops, taverns and smithies are furnished and inhabited but have no services yet.
 
 ## Run
 
@@ -46,7 +56,7 @@ leave the roads show as gaps between the trees.
 | J or left mouse  | Attack (hold)              |
 | Mouse            | Aim blades                 |
 | Left Shift       | Dash, untouchable meanwhile |
-| E                | Talk, open, pick           |
+| E                | Talk, open, pick, enter and leave |
 | 1-9              | Switch weapon              |
 | Q / R            | Health / mana potion       |
 | I / L / M        | Pack / journal / map       |
@@ -80,6 +90,11 @@ are refused, not converted.
 - `crates/game`: the Bevy side. Rendering, input, real-time combat, menus and the save files. All
   graphics are drawn (`src/art`) and all music is composed (`src/music`) in code; there are no
   asset files.
+
+The world consists of areas (`AreaId`): the outdoors, a map per city and a map per building. Each
+is generated from the seed of the hero when entered, and portals connect them. Only the outdoors
+stays in memory. City plans are tables in `world/city.rs`; rooms are drawn as text in
+`world/interior.rs`.
 
 New quests, places, people, weapons and foes are entries in the tables in `crates/core/src`.
 

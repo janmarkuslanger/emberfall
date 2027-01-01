@@ -7,7 +7,7 @@ use bevy::prelude::*;
 use bevy::tasks::futures::check_ready;
 use bevy::tasks::{AsyncComputeTaskPool, Task};
 use emberfall_core::places::PlaceId;
-use emberfall_core::world::{TILE, tile_centre};
+use emberfall_core::world::{AreaId, TILE, tile_centre};
 use synth::Mood;
 
 use crate::Session;
@@ -101,7 +101,7 @@ fn blend(
         }
         if *fighting > 0.0 {
             mood = Mood::Battle;
-        } else if is_settled(hero) {
+        } else if session.area != AreaId::Outdoors || is_settled(hero) {
             mood = Mood::Settlement;
         }
     } else {

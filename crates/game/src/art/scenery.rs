@@ -3,12 +3,12 @@ use emberfall_core::weapon::{Element, WeaponId, WeaponKind};
 use emberfall_core::world::PropKind;
 
 use super::canvas::{Canvas, Rgb, shade};
+use super::{buildings, furniture};
 
-const SNOW: Rgb = [232, 240, 248];
+pub const SNOW: Rgb = [232, 240, 248];
 const TRUNK: Rgb = [84, 60, 44];
-const STONE: Rgb = [104, 106, 118];
-const WOOD: Rgb = [96, 68, 46];
-const PLASTER: Rgb = [172, 156, 130];
+pub const STONE: Rgb = [104, 106, 118];
+pub const WOOD: Rgb = [96, 68, 46];
 
 pub fn prop(kind: PropKind) -> Canvas {
     match kind {
@@ -16,8 +16,6 @@ pub fn prop(kind: PropKind) -> Canvas {
         PropKind::SnowyPine => pine(true),
         PropKind::Birch => birch(),
         PropKind::Boulder => boulder(),
-        PropKind::House => house(WOOD, [88, 66, 44]),
-        PropKind::TownHouse => house(PLASTER, [70, 82, 108]),
         PropKind::Stall => stall(),
         PropKind::Well => well(),
         PropKind::Lamp => lamp(),
@@ -32,6 +30,8 @@ pub fn prop(kind: PropKind) -> Canvas {
         PropKind::Tomb => tomb(),
         PropKind::StandingStone => standing_stone(),
         PropKind::FrostBloom => frost_bloom(),
+        PropKind::Gate => buildings::gate(),
+        _ => buildings::building(kind, false).unwrap_or_else(|| furniture::furniture(kind)),
     }
 }
 
@@ -83,37 +83,6 @@ fn boulder() -> Canvas {
     c.ellipse((9.0, 8.0), (7.0, 5.0), STONE);
     c.ellipse((7.5, 6.0), (3.5, 2.0), shade(STONE, 1.25));
     c.line((11, 8), (14, 12), shade(STONE, 0.6));
-    c.outline()
-}
-
-pub fn snowy_town_house() -> Canvas {
-    house(PLASTER, [204, 214, 228])
-}
-
-/// A house with the door in its south wall.
-fn house(walls: Rgb, roof: Rgb) -> Canvas {
-    let mut c = Canvas::new(74, 66);
-    c.rect(6, 34, 62, 30, walls);
-    for y in (36..64).step_by(5) {
-        c.rect(6, y, 62, 1, shade(walls, 0.8));
-    }
-    c.rect(6, 34, 3, 30, shade(WOOD, 0.6));
-    c.rect(65, 34, 3, 30, shade(WOOD, 0.6));
-    c.triangle((37.0, 2.0), (0.0, 38.0), (74.0, 38.0), roof);
-    c.triangle((37.0, 2.0), (37.0, 38.0), (74.0, 38.0), shade(roof, 0.86));
-    for row in 1..6 {
-        let y = 2 + row * 6;
-        c.line((37 - row * 6, y), (37 + row * 6, y), shade(roof, 0.76));
-    }
-    c.line((37, 2), (0, 38), shade(WOOD, 0.55));
-    c.line((37, 2), (73, 38), shade(WOOD, 0.55));
-    c.rect(31, 45, 12, 19, [58, 40, 30]);
-    c.rect(40, 54, 1, 2, [210, 176, 90]);
-    for x in [14, 50] {
-        c.rect(x, 45, 10, 9, [58, 40, 30]);
-        c.rect(x + 1, 46, 8, 7, [250, 196, 96]);
-        c.rect(x + 4, 46, 1, 7, [58, 40, 30]);
-    }
     c.outline()
 }
 

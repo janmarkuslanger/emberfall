@@ -1,7 +1,9 @@
 //! Every picture in the game is drawn in code at startup; there are no asset files.
 
+mod buildings;
 mod canvas;
 mod creatures;
+mod furniture;
 mod people;
 mod scenery;
 
@@ -43,7 +45,10 @@ pub struct Art {
     pub foes: HashMap<FoeKind, Poses>,
     pub people: HashMap<PersonId, Poses>,
     pub props: HashMap<PropKind, Handle<Image>>,
-    pub snowy_town_house: Handle<Image>,
+    /// Buildings with snow on their roofs.
+    pub snowy_props: HashMap<PropKind, Handle<Image>>,
+    /// People without a name.
+    pub residents: [Poses; 8],
     pub altar: Handle<Image>,
     pub spent_altar: Handle<Image>,
     pub target_ring: Handle<Image>,
@@ -61,7 +66,6 @@ pub struct Art {
 
 impl FromWorld for Art {
     fn from_world(world: &mut World) -> Self {
-        use PropKind::*;
         let mut images = world.resource_mut::<Assets<Image>>();
         let images = &mut *images;
         let foes = FoeKind::ALL.map(|foe| {
@@ -76,29 +80,13 @@ impl FromWorld for Art {
         });
         let people =
             PersonId::ALL.map(|person| (person, Poses::of(&Look::of_person(person), images)));
-        let props = [
-            Pine,
-            SnowyPine,
-            Birch,
-            Boulder,
-            House,
-            Tent,
-            Campfire,
-            TownHouse,
-            Stall,
-            Well,
-            Lamp,
-            Wall,
-            Column,
-            DeadTree,
-            CharredTree,
-            GlowShroom,
-            Vent,
-            Tomb,
-            StandingStone,
-            FrostBloom,
-        ]
-        .map(|kind| (kind, images.add(scenery::prop(kind).into_image())));
+        let residents = std::array::from_fn(|i| Poses::of(&Look::of_resident(i), images));
+        let props = PropKind::ALL.map(|kind| (kind, images.add(scenery::prop(kind).into_image())));
+        let snowy_props = PropKind::ALL
+            .into_iter()
+            .filter_map(|kind| Some((kind, buildings::building(kind, true)?)))
+            .map(|(kind, canvas)| (kind, images.add(canvas.into_image())))
+            .collect();
         let weapons =
             WeaponId::ALL.map(|weapon| (weapon, images.add(scenery::weapon(weapon).into_image())));
         let mut add = |canvas: Canvas| images.add(canvas.into_image());
@@ -107,7 +95,8 @@ impl FromWorld for Art {
             people: people.into(),
             props: props.into(),
             weapons: weapons.into(),
-            snowy_town_house: add(scenery::snowy_town_house()),
+            snowy_props,
+            residents,
             altar: add(scenery::altar(true)),
             spent_altar: add(scenery::altar(false)),
             target_ring: add(scenery::target_ring()),

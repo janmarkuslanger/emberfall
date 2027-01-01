@@ -117,6 +117,45 @@ impl Look {
         }
     }
 
+    /// Ordinary townsfolk and farmers in plain clothes.
+    pub fn of_resident(number: usize) -> Self {
+        const CLOTHES: [(Rgb, Rgb); 8] = [
+            ([112, 84, 62], LEATHER),
+            ([84, 98, 84], [60, 52, 44]),
+            ([126, 104, 78], [92, 52, 44]),
+            ([82, 84, 104], LEATHER),
+            ([122, 70, 58], [70, 60, 54]),
+            ([96, 92, 88], [120, 92, 52]),
+            ([72, 92, 96], LEATHER),
+            ([140, 122, 92], [74, 66, 60]),
+        ];
+        let gender = Gender::ALL[number % 2];
+        let race = if number % 5 == 3 {
+            Race::Elf
+        } else {
+            Race::Human
+        };
+        let base = Self::person(gender, race);
+        let (cloth, trim) = CLOTHES[number % CLOTHES.len()];
+        Self {
+            hair: match number % 4 {
+                0 => [176, 172, 168],
+                1 => [58, 42, 34],
+                _ => base.hair,
+            },
+            beard: base.beard && number % 4 != 2,
+            robe: gender == Gender::Female,
+            headgear: if number % 8 == 6 {
+                Headgear::Hood
+            } else {
+                Headgear::None
+            },
+            cloth,
+            trim,
+            ..base
+        }
+    }
+
     /// `None` for foes that are not humanoid.
     pub fn of_foe(foe: FoeKind) -> Option<Self> {
         let outlaw = Self::person(Gender::Male, Race::Human);

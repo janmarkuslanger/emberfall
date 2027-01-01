@@ -272,7 +272,7 @@ fn map_picture(panel: &mut ChildSpawnerCommands, session: &Session, chart: &Char
                 let tile = Vec2::new(info.tile.0 as f32, info.tile.1 as f32);
                 pin(tile, size, colour, Some(info.name));
             }
-            let hero = Vec2::from(session.position) / TILE;
+            let hero = Vec2::from(session.outdoors_position()) / TILE;
             pin(hero, 9.0, Color::srgb(0.9, 0.2, 0.2), None);
         });
 }

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::adventure::{Adventure, DAY_LENGTH};
 
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 #[derive(Serialize)]
 struct SaveFile<'a> {
@@ -93,6 +93,9 @@ fn validate(adventure: &Adventure) -> Result<(), &'static str> {
     if !(0.0..DAY_LENGTH).contains(&adventure.clock) {
         return Err("the time of day is out of range");
     }
+    if !adventure.area.is_valid() {
+        return Err("the hero is in a place that does not exist");
+    }
     if !(adventure.position.0.is_finite() && adventure.position.1.is_finite()) {
         return Err("the position is not a number");
     }
@@ -106,6 +109,7 @@ mod tests {
     use crate::places::PlaceId;
     use crate::quest::{Deed, QuestId};
     use crate::weapon::WeaponId;
+    use crate::world::{AreaId, BuildingId};
 
     fn adventure() -> Adventure {
         let hero = Hero::new("Astrid".into(), Gender::Female, Race::Elf, Class::Samurai);
@@ -141,12 +145,19 @@ mod tests {
 
     #[test]
     fn impossible_states_are_refused() {
-        let broken: [fn(&mut Adventure); 5] = [
+        let broken: [fn(&mut Adventure); 7] = [
             |a| a.hero.equipped = WeaponId::HuntingBow,
             |a| a.hero.health = 0.0,
             |a| a.hero.mana = 1e9,
             |a| a.hero.level = 0,
             |a| a.clock = -1.0,
+            |a| a.area = AreaId::City(PlaceId::WolfDen),
+            |a| {
+                a.area = AreaId::Interior(BuildingId {
+                    place: PlaceId::Aldermark,
+                    number: 999,
+                })
+            },
         ];
         for breakage in broken {
             let mut adventure = adventure();

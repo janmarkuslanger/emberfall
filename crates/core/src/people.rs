@@ -1,6 +1,7 @@
 use crate::hero::{Attribute, Gender, Race};
 use crate::places::PlaceId;
 use crate::weapon::WeaponId;
+use crate::world::{AreaId, BuildingId, PropKind, entry, refuge, settlement_centre};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PersonId {
@@ -34,7 +35,9 @@ pub struct Person {
     pub gender: Gender,
     pub race: Race,
     pub home: PlaceId,
-    /// Tile offset from the centre of the home village.
+    /// The kind of building they stay in, or `None` for under the open sky.
+    pub indoors: Option<PropKind>,
+    /// Tile offset from the centre of the home, or from the door when indoors.
     pub offset: (i32, i32),
     pub greeting: &'static str,
     /// Weapons for sale. Anyone with wares also sells potions.
@@ -47,6 +50,36 @@ pub struct Person {
 
 pub const HEALTH_POTION_PRICE: u32 = 18;
 pub const MANA_POTION_PRICE: u32 = 15;
+
+/// What people without a name have to say. `pick` chooses among the lines that fit the area.
+pub fn small_talk(area: AreaId, pick: usize) -> &'static str {
+    const CITY: [&str; 6] = [
+        "Stay inside the walls after dark. That is all the wisdom I have.",
+        "They say the roads are worse than last winter. They say that every winter.",
+        "You smell of the road. Good. Means you came back from it.",
+        "The lamps burn all night now. Nobody asks what the oil costs.",
+        "My cousin went into the Gloomwood for firewood. We do not speak of it.",
+        "Watch your purse at the market, traveller.",
+    ];
+    const INDOORS: [&str; 4] = [
+        "Close the door, will you? You are letting the night in.",
+        "Warm your hands first, then tell me what you want.",
+        "Not much to see here. That is what I like about it.",
+        "Mind the floor. I just swept it.",
+    ];
+    const FARM: [&str; 4] = [
+        "The wolves took two sheep this week. They are getting bolder.",
+        "Grain does not care about wars. It wants rain and somebody to cut it.",
+        "We bar the barn at dusk, and ourselves with it.",
+        "Long way to the city from here. Longer at night.",
+    ];
+    let lines: &[&str] = match area {
+        AreaId::City(_) => &CITY,
+        AreaId::Interior(_) => &INDOORS,
+        AreaId::Outdoors => &FARM,
+    };
+    lines[pick % lines.len()]
+}
 
 impl PersonId {
     pub const ALL: [Self; 21] = [
@@ -84,6 +117,7 @@ impl PersonId {
             gender: Male,
             race: Human,
             home: Hearthvale,
+            indoors: None,
             offset: (0, 0),
             greeting: "",
             wares: &[],
@@ -127,7 +161,7 @@ impl PersonId {
                 gender: Male,
                 race: Human,
                 home: Aldermark,
-                offset: (-4, 1),
+                offset: (-4, 2),
                 greeting: "Steel, strings and sparks. If it keeps you alive, I sell it.",
                 wares: &[
                     IronSword, Greatsword, HuntingBow, EmberStaff, SparkStaff, GaleStaff,
@@ -171,7 +205,8 @@ impl PersonId {
                 gender: Female,
                 race: Human,
                 home: Frosthold,
-                offset: (0, 8),
+                indoors: Some(PropKind::GreatHall),
+                offset: (0, 10),
                 greeting: "You came this far north and still have all your fingers. Good. I can use you.",
                 ..someone
             },
@@ -181,7 +216,8 @@ impl PersonId {
                 gender: Male,
                 race: Human,
                 home: Frosthold,
-                offset: (-4, 1),
+                indoors: Some(PropKind::Smithy),
+                offset: (-3, 4),
                 greeting: "Cold makes honest steel. Look all you like, but pay before you swing.",
                 wares: &[
                     SteelSword,
@@ -208,7 +244,8 @@ impl PersonId {
                 gender: Female,
                 race: Human,
                 home: Aldermark,
-                offset: (10, 8),
+                indoors: Some(PropKind::Tavern),
+                offset: (-5, 9),
                 greeting: "Warm soup, cold ale and something stronger for the road. What will it be?",
                 potions: true,
                 ..someone
@@ -219,7 +256,8 @@ impl PersonId {
                 gender: Male,
                 race: Human,
                 home: Aldermark,
-                offset: (-13, -8),
+                indoors: Some(PropKind::Barracks),
+                offset: (0, 5),
                 greeting: "Your stance is a mess. I can fix that. It will hurt, and it will cost you.",
                 teaches: Some(Attribute::Strength),
                 ..someone
@@ -230,7 +268,8 @@ impl PersonId {
                 gender: Female,
                 race: Elf,
                 home: Aldermark,
-                offset: (11, -9),
+                indoors: Some(PropKind::Tower),
+                offset: (1, 3),
                 greeting: "Most people are cups. I teach them to become wells.",
                 teaches: Some(Attribute::Mana),
                 ..someone
@@ -252,7 +291,8 @@ impl PersonId {
                 gender: Male,
                 race: Human,
                 home: Aldermark,
-                offset: (0, 8),
+                indoors: Some(PropKind::GreatHall),
+                offset: (0, 10),
                 greeting: "These walls keep the dark out. Lately the dark has started to knock.",
                 ..someone
             },
@@ -282,7 +322,8 @@ impl PersonId {
                 gender: Female,
                 race: Human,
                 home: Frosthold,
-                offset: (11, -9),
+                indoors: Some(PropKind::Barracks),
+                offset: (0, 5),
                 greeting: "Stand in the snow until you stop shivering. Then we begin.",
                 teaches: Some(Attribute::Health),
                 ..someone
@@ -310,7 +351,8 @@ impl PersonId {
                 gender: Male,
                 race: Human,
                 home: Saltmere,
-                offset: (11, -9),
+                indoors: Some(PropKind::Tavern),
+                offset: (2, 5),
                 greeting: "I had a crew of twelve. I still hear them singing when the fog is thick.",
                 ..someone
             },
@@ -320,7 +362,7 @@ impl PersonId {
                 gender: Female,
                 race: Elf,
                 home: Saltmere,
-                offset: (-13, -8),
+                offset: (6, 0),
                 greeting: "You walk like someone carrying a house. Let me show you how to run.",
                 teaches: Some(Attribute::Speed),
                 ..someone
@@ -328,9 +370,26 @@ impl PersonId {
         }
     }
 
+    /// The building they stay in, if any.
+    pub fn building(self) -> Option<BuildingId> {
+        let person = self.info();
+        BuildingId::find(person.home, person.indoors?)
+    }
+
+    pub fn area(self) -> AreaId {
+        match self.building() {
+            Some(building) => AreaId::Interior(building),
+            None => refuge(self.info().home).0,
+        }
+    }
+
+    /// Where they stand in their area.
     pub fn tile(self) -> (i32, i32) {
         let person = self.info();
-        let (x, y) = person.home.info().tile;
+        let (x, y) = match self.building() {
+            Some(building) => entry(building),
+            None => settlement_centre(person.home),
+        };
         (x + person.offset.0, y + person.offset.1)
     }
 }

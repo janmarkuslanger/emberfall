@@ -3,7 +3,7 @@
 use bevy::camera::ScalingMode;
 use bevy::prelude::*;
 use emberfall_core::adventure::DAY_LENGTH;
-use emberfall_core::world::{Ground, SIZE, TILE, tile_at};
+use emberfall_core::world::{TILE, Weather, tile_at};
 
 use crate::player::Player;
 use crate::{Land, Play, Scene, Session};
@@ -56,12 +56,24 @@ fn spawn_weather(mut commands: Commands) {
 }
 
 pub fn follow_hero(
+    land: Res<Land>,
     player: Single<&Transform, (With<Player>, Without<Camera>)>,
     mut camera: Single<&mut Transform, With<Camera>>,
 ) {
-    let edge = SIZE as f32 * TILE - VIEW_HEIGHT;
-    camera.translation.x = player.translation.x.clamp(VIEW_HEIGHT, edge);
-    camera.translation.y = (player.translation.y + 10.0).clamp(VIEW_HEIGHT / 2.0, edge);
+    let (width, height) = land.size();
+    // Half the width of a 16:9 view.
+    let half = Vec2::new(VIEW_HEIGHT * 8.0 / 9.0, VIEW_HEIGHT / 2.0);
+    camera.translation.x = keep_inside(player.translation.x, half.x, width as f32 * TILE);
+    camera.translation.y = keep_inside(player.translation.y + 10.0, half.y, height as f32 * TILE);
+}
+
+/// Keeps a view within an area, or centred on one that is smaller than the view.
+fn keep_inside(at: f32, half_view: f32, size: f32) -> f32 {
+    if size <= 2.0 * half_view {
+        size / 2.0
+    } else {
+        at.clamp(half_view, size - half_view)
+    }
 }
 
 fn pass_time(time: Res<Time>, mut session: ResMut<Session>) {
@@ -76,14 +88,8 @@ fn snow(
     camera: Single<&Transform, (With<Camera>, Without<Flake>)>,
     mut flakes: Query<(&Flake, &mut Transform, &mut Sprite)>,
 ) {
-    let (x, y) = tile_at(session.position.0, session.position.1);
-    // Roads and clearings have their own ground, so look at the surroundings as well.
-    let around = |ground| {
-        [(0, 0), (4, 0), (-4, 0), (0, 4), (0, -4)]
-            .iter()
-            .any(|(dx, dy)| land.ground(x + dx, y + dy) == ground)
-    };
-    let (snowing, ashfall) = (around(Ground::Snow), around(Ground::Ash));
+    let weather = land.weather(tile_at(session.position.0, session.position.1));
+    let falling = weather != Weather::Clear;
     let centre = camera.translation.truncate();
     let corner = centre - FLAKE_AREA / 2.0;
     for (flake, mut transform, mut sprite) in &mut flakes {
@@ -92,9 +98,9 @@ fn snow(
         let wrapped = corner + (moved - corner).rem_euclid(FLAKE_AREA);
         transform.translation = wrapped.extend(transform.translation.z);
         let alpha = sprite.color.alpha();
-        let wanted = if snowing || ashfall { 0.8 } else { 0.0 };
-        if snowing || ashfall {
-            let grey = if ashfall { 0.45 } else { 1.0 };
+        let wanted = if falling { 0.8 } else { 0.0 };
+        if falling {
+            let grey = if weather == Weather::Ash { 0.45 } else { 1.0 };
             sprite.color = Color::srgba(grey, grey, grey, alpha);
         }
         sprite

@@ -5,7 +5,7 @@ use crate::people::{HEALTH_POTION_PRICE, MANA_POTION_PRICE, PersonId};
 use crate::places::{PlaceId, Treasure};
 use crate::quest::{Deed, Journal, QuestId};
 use crate::weapon::WeaponId;
-use crate::world::{nearest_village, village_square};
+use crate::world::{AreaId, Portal, nearest_village, outdoors_position, refuge, tile_centre};
 
 /// Length of a full day in seconds of play.
 pub const DAY_LENGTH: f32 = 600.0;
@@ -16,6 +16,8 @@ pub struct Adventure {
     pub seed: u64,
     pub hero: Hero,
     pub journal: Journal,
+    /// The map the hero is on, and where on it.
+    pub area: AreaId,
     pub position: (f32, f32),
     /// Seconds into the current day; 0 is midnight.
     pub clock: f32,
@@ -42,11 +44,13 @@ impl Ware {
 
 impl Adventure {
     pub fn new(seed: u64, hero: Hero) -> Self {
+        let (area, position) = refuge(PlaceId::Hearthvale);
         Self {
             seed,
             hero,
             journal: Journal::default(),
-            position: village_square(PlaceId::Hearthvale),
+            area,
+            position,
             clock: DAY_LENGTH * 0.35,
             tracked: None,
         }
@@ -144,7 +148,22 @@ impl Adventure {
         self.hero.gold -= self.hero.gold / 10;
         self.hero.health = self.hero.max_health();
         self.hero.mana = self.hero.max_mana();
-        self.position = village_square(nearest_village(self.position));
+        self.seek_refuge();
+    }
+
+    /// Moves the hero to the nearest settlement.
+    pub fn seek_refuge(&mut self) {
+        (self.area, self.position) = refuge(nearest_village(self.outdoors_position()));
+    }
+
+    pub fn walk_through(&mut self, portal: Portal) {
+        self.area = portal.to;
+        self.position = tile_centre(portal.arrival);
+    }
+
+    /// Where the hero is on the map of the outdoors, even inside a city or building.
+    pub fn outdoors_position(&self) -> (f32, f32) {
+        outdoors_position(self.area, self.position)
     }
 }
 
@@ -250,7 +269,10 @@ mod tests {
         adventure.revive();
         assert_eq!(adventure.hero.gold, 95);
         assert!(!adventure.hero.is_dead());
-        assert_eq!(adventure.position, village_square(PlaceId::Frosthold));
+        assert_eq!(
+            (adventure.area, adventure.position),
+            refuge(PlaceId::Frosthold)
+        );
     }
 
     #[test]
