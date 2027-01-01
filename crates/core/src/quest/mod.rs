@@ -387,6 +387,16 @@ catalogue! {
         NothingToDeclare => cities::saltmere::NOTHING_TO_DECLARE,
         SevenStrokes => cities::saltmere::SEVEN_STROKES,
         // Frosthold.
+        TheEmptySledge => cities::frosthold::THE_EMPTY_SLEDGE,
+        TheLanternAtTheFork => cities::frosthold::THE_LANTERN_AT_THE_FORK,
+        OneGraveTooMany => cities::frosthold::ONE_GRAVE_TOO_MANY,
+        AllQuietInTheNorth => cities::frosthold::ALL_QUIET_IN_THE_NORTH,
+        TheLampInTheIce => cities::frosthold::THE_LAMP_IN_THE_ICE,
+        NobodyFalls => cities::frosthold::NOBODY_FALLS,
+        WhatTheHeadsmanKept => cities::frosthold::WHAT_THE_HEADSMAN_KEPT,
+        TheThirtiethTime => cities::frosthold::THE_THIRTIETH_TIME,
+        TheBestCoat => cities::frosthold::THE_BEST_COAT,
+        EyvindsWinnings => cities::frosthold::EYVINDS_WINNINGS,
         // Elarion.
         FourAtThePool => cities::elarion::FOUR_AT_THE_POOL,
         SilkForTheUncounted => cities::elarion::SILK_FOR_THE_UNCOUNTED,

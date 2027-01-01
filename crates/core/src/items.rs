@@ -162,6 +162,18 @@ catalogue! {
         GreenGlass => saltmere::GREEN_GLASS,
         GullsEye => saltmere::GULLS_EYE,
         // Frosthold.
+        SkuliTally => frosthold::SKULI_TALLY,
+        HroarPaper => frosthold::HROAR_PAPER,
+        BoneComb => frosthold::BONE_COMB,
+        BirchFlute => frosthold::BIRCH_FLUTE,
+        FoldedPaper => frosthold::FOLDED_PAPER,
+        DicePurse => frosthold::DICE_PURSE,
+        WoodenNine => frosthold::WOODEN_NINE,
+        KolbeinLetter => frosthold::KOLBEIN_LETTER,
+        OutpostReports => frosthold::OUTPOST_REPORTS,
+        AslakBook => frosthold::ASLAK_BOOK,
+        ShipLog => frosthold::SHIP_LOG,
+        HakonLetter => frosthold::HAKON_LETTER,
         // Elarion.
         NaerisLetter => elarion::NAERIS_LETTER,
         CrossingSong => elarion::CROSSING_SONG,
