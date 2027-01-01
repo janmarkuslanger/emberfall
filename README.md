@@ -1,0 +1,85 @@
+# Emberfall
+
+A 2D top-down open-world RPG in a dark northern setting, written in Rust with [Bevy](https://bevy.org).
+
+Create a hero, carry a lantern through a gloomy generated world and take on quests for the people
+scattered across it. Three walled cities offer light, merchants and trainers. Between them lie the
+spider-ridden Gloomwood, the Black Fen, the burning Ashlands and the frozen north with its wyrm.
+
+## Run
+
+```sh
+cargo run --release
+```
+
+## Your hero
+
+- **Gender:** man or woman. **Race:** human (+health, +strength) or elf (+mana, +speed).
+- **Class:** each class starts with higher attributes and deals 25 % more damage with its weapons.
+
+| Class     | Strong in         | Weapons                                |
+|-----------|-------------------|----------------------------------------|
+| Mage      | Mana, spirit      | Fire, lightning and wind staffs        |
+| Archer    | Speed             | Bows                                   |
+| Swordsman | Health, strength  | One- and two-handed swords             |
+| Samurai   | Balanced, fast    | Two swords at once (samurai only)      |
+
+Health and mana set the size of your reserves. Mana also drives spell damage, strength drives
+blades and bows, and speed drives walking, attack rate and bows. Mana returns by itself a moment
+after the last spell; spirit makes it return sooner and faster.
+
+Attributes rise in three ways:
+
+- **Levels:** each grants two points to spend in the pack.
+- **Trainers:** five masters across the world each teach one attribute for gold. Every lesson
+  raises the price of the next.
+- **Shrines:** hidden in the wilds, each blesses an attribute once.
+
+The map shows cities and villages from the start. Everything else has to be found; trails that
+leave the roads show as gaps between the trees.
+
+## Controls
+
+| Default key      | Action                     |
+|------------------|----------------------------|
+| WASD / arrows    | Walk                       |
+| J or left mouse  | Attack (hold)              |
+| Mouse            | Aim blades and bows        |
+| Left Shift       | Dash, untouchable meanwhile |
+| E                | Talk, open, pick           |
+| 1-9              | Switch weapon              |
+| Q / R            | Health / mana potion       |
+| I / L / M        | Pack / journal / map       |
+| P                | Save                       |
+| Esc              | Pause, close               |
+
+Change any of these under **Keys** in the title or pause menu, except for the mouse, arrows, 1-9
+and Esc. A key that is already in use is swapped. The choice is kept in `keys.json` beside the save
+file and applies to every hero.
+
+Mages, and all magic, aim at the nearest foe in sight, marked by a ring on the ground. The pause
+menu turns the music on and off; the choice lasts until the game is closed.
+
+Menus work with the mouse or with the arrow keys and Enter. The game does not save on its own;
+closing the window discards progress since the last save.
+
+## Save file
+
+One JSON file, versioned: `~/Library/Application Support/emberfall/save.json` on macOS,
+`$XDG_DATA_HOME/emberfall/save.json` (or `~/.local/share/...`) on Linux and
+`%APPDATA%\emberfall\save.json` on Windows. Saves of another version are refused, not converted.
+
+## Code
+
+- `crates/core`: the rules, free of engine and I/O. Heroes, weapons, foes, world generation,
+  quests and the save schema.
+- `crates/game`: the Bevy side. Rendering, input, real-time combat, menus and the save file. All
+  graphics are drawn (`src/art`) and all music is composed (`src/music`) in code; there are no
+  asset files.
+
+New quests, places, people, weapons and foes are entries in the tables in `crates/core/src`.
+
+```sh
+cargo test --workspace
+cargo clippy --workspace --all-targets
+```

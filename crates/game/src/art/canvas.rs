@@ -1,0 +1,127 @@
+use bevy::asset::RenderAssetUsages;
+use bevy::prelude::*;
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+
+pub type Rgb = [u8; 3];
+
+/// Scales the brightness of a colour.
+pub fn shade(colour: Rgb, factor: f32) -> Rgb {
+    colour.map(|channel| (channel as f32 * factor).clamp(0.0, 255.0) as u8)
+}
+
+/// A small transparent pixel drawing. The origin is the top left corner.
+#[derive(Clone)]
+pub struct Canvas {
+    width: i32,
+    height: i32,
+    pixels: Vec<[u8; 4]>,
+}
+
+impl Canvas {
+    pub fn new(width: i32, height: i32) -> Self {
+        Self {
+            width,
+            height,
+            pixels: vec![[0; 4]; (width * height) as usize],
+        }
+    }
+
+    fn index(&self, x: i32, y: i32) -> Option<usize> {
+        ((0..self.width).contains(&x) && (0..self.height).contains(&y))
+            .then(|| (y * self.width + x) as usize)
+    }
+
+    pub fn set_alpha(&mut self, x: i32, y: i32, [r, g, b]: Rgb, alpha: u8) {
+        if let Some(i) = self.index(x, y) {
+            self.pixels[i] = [r, g, b, alpha];
+        }
+    }
+
+    pub fn set(&mut self, x: i32, y: i32, colour: Rgb) {
+        self.set_alpha(x, y, colour, 255);
+    }
+
+    pub fn rect(&mut self, x: i32, y: i32, width: i32, height: i32, colour: Rgb) {
+        for py in y..y + height {
+            for px in x..x + width {
+                self.set(px, py, colour);
+            }
+        }
+    }
+
+    pub fn ellipse(&mut self, centre: (f32, f32), radii: (f32, f32), colour: Rgb) {
+        for y in 0..self.height {
+            for x in 0..self.width {
+                let dx = (x as f32 + 0.5 - centre.0) / radii.0;
+                let dy = (y as f32 + 0.5 - centre.1) / radii.1;
+                if dx * dx + dy * dy <= 1.0 {
+                    self.set(x, y, colour);
+                }
+            }
+        }
+    }
+
+    pub fn triangle(&mut self, a: (f32, f32), b: (f32, f32), c: (f32, f32), colour: Rgb) {
+        let side = |p: (f32, f32), q: (f32, f32), x: f32, y: f32| {
+            (q.0 - p.0) * (y - p.1) - (q.1 - p.1) * (x - p.0)
+        };
+        for y in 0..self.height {
+            for x in 0..self.width {
+                let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                let signs = [side(a, b, px, py), side(b, c, px, py), side(c, a, px, py)];
+                if signs.iter().all(|s| *s >= 0.0) || signs.iter().all(|s| *s <= 0.0) {
+                    self.set(x, y, colour);
+                }
+            }
+        }
+    }
+
+    pub fn line(&mut self, from: (i32, i32), to: (i32, i32), colour: Rgb) {
+        let steps = (to.0 - from.0).abs().max((to.1 - from.1).abs()).max(1);
+        for step in 0..=steps {
+            let x = from.0 + (to.0 - from.0) * step / steps;
+            let y = from.1 + (to.1 - from.1) * step / steps;
+            self.set(x, y, colour);
+        }
+    }
+
+    /// Copies the left half onto the right half, flipped.
+    pub fn mirror(&mut self) {
+        for y in 0..self.height {
+            for x in 0..self.width / 2 {
+                let (from, to) = (y * self.width + x, y * self.width + self.width - 1 - x);
+                self.pixels[to as usize] = self.pixels[from as usize];
+            }
+        }
+    }
+
+    /// Draws a dark border around everything opaque so sprites stand out from the ground.
+    pub fn outline(mut self) -> Self {
+        let source = self.clone();
+        let filled = |x: i32, y: i32| source.index(x, y).is_some_and(|i| source.pixels[i][3] > 0);
+        for y in 0..self.height {
+            for x in 0..self.width {
+                let touches =
+                    filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1);
+                if touches && !filled(x, y) {
+                    self.set_alpha(x, y, [16, 15, 22], 230);
+                }
+            }
+        }
+        self
+    }
+
+    pub fn into_image(self) -> Image {
+        Image::new(
+            Extent3d {
+                width: self.width as u32,
+                height: self.height as u32,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            self.pixels.into_flattened(),
+            TextureFormat::Rgba8UnormSrgb,
+            RenderAssetUsages::RENDER_WORLD,
+        )
+    }
+}

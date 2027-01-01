@@ -1,0 +1,573 @@
+use serde::{Deserialize, Serialize};
+
+use crate::weapon::{Weapon, WeaponId, WeaponKind};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Gender {
+    Male,
+    Female,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Race {
+    Human,
+    Elf,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Class {
+    Mage,
+    Archer,
+    Swordsman,
+    Samurai,
+}
+
+impl Gender {
+    pub const ALL: [Self; 2] = [Self::Male, Self::Female];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Male => "Man",
+            Self::Female => "Woman",
+        }
+    }
+}
+
+impl Race {
+    pub const ALL: [Self; 2] = [Self::Human, Self::Elf];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Human => "Human",
+            Self::Elf => "Elf",
+        }
+    }
+
+    fn bonus(self) -> Attributes {
+        match self {
+            Self::Human => Attributes::new(20, 0, 2, 0, 0),
+            Self::Elf => Attributes::new(0, 20, 0, 2, 2),
+        }
+    }
+}
+
+impl Class {
+    pub const ALL: [Self; 4] = [Self::Mage, Self::Archer, Self::Swordsman, Self::Samurai];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Mage => "Mage",
+            Self::Archer => "Archer",
+            Self::Swordsman => "Swordsman",
+            Self::Samurai => "Samurai",
+        }
+    }
+
+    pub fn summary(self) -> &'static str {
+        match self {
+            Self::Mage => "Commands fire, lightning and wind. Deep mana, frail body.",
+            Self::Archer => "Strikes from afar with the bow. Quick on their feet.",
+            Self::Swordsman => "Master of one- and two-handed swords. Tough and strong.",
+            Self::Samurai => "Wields two swords at once. Fast, balanced, relentless.",
+        }
+    }
+
+    fn bonus(self) -> Attributes {
+        match self {
+            Self::Mage => Attributes::new(-10, 60, -2, 0, 5),
+            Self::Archer => Attributes::new(0, 0, 1, 4, 0),
+            Self::Swordsman => Attributes::new(40, -10, 4, 0, 0),
+            Self::Samurai => Attributes::new(15, 0, 2, 2, 1),
+        }
+    }
+
+    /// Classes hit harder with the weapons they trained with.
+    pub fn favours(self, kind: WeaponKind) -> bool {
+        match self {
+            Self::Mage => matches!(kind, WeaponKind::Magic(_)),
+            Self::Archer => kind == WeaponKind::Bow,
+            Self::Swordsman => matches!(kind, WeaponKind::OneHanded | WeaponKind::TwoHanded),
+            Self::Samurai => kind == WeaponKind::TwinBlades,
+        }
+    }
+
+    fn starting_weapons(self) -> Vec<WeaponId> {
+        use WeaponId::*;
+        match self {
+            Self::Mage => vec![EmberStaff, SparkStaff, GaleStaff],
+            Self::Archer => vec![HuntingBow, IronSword],
+            Self::Swordsman => vec![IronSword, Greatsword],
+            Self::Samurai => vec![TwinKatanas],
+        }
+    }
+
+    /// The legendary weapon this class finds in the barrow.
+    pub fn heirloom(self) -> WeaponId {
+        match self {
+            Self::Mage => WeaponId::InfernoStaff,
+            Self::Archer => WeaponId::FrostwoodBow,
+            Self::Swordsman => WeaponId::DragonboneGreatsword,
+            Self::Samurai => WeaponId::MoonlitKatanas,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Attributes {
+    pub health: i32,
+    pub mana: i32,
+    pub strength: i32,
+    pub speed: i32,
+    /// Governs how soon and how fast mana returns.
+    pub spirit: i32,
+}
+
+impl Attributes {
+    const BASE: Self = Self::new(100, 50, 10, 10, 10);
+
+    const fn new(health: i32, mana: i32, strength: i32, speed: i32, spirit: i32) -> Self {
+        Self {
+            health,
+            mana,
+            strength,
+            speed,
+            spirit,
+        }
+    }
+
+    fn plus(self, other: Self) -> Self {
+        Self::new(
+            self.health + other.health,
+            self.mana + other.mana,
+            self.strength + other.strength,
+            self.speed + other.speed,
+            self.spirit + other.spirit,
+        )
+    }
+
+    pub fn starting(race: Race, class: Class) -> Self {
+        Self::BASE.plus(race.bonus()).plus(class.bonus())
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Attribute {
+    Health,
+    Mana,
+    Strength,
+    Speed,
+    Spirit,
+}
+
+impl Attribute {
+    pub const ALL: [Self; 5] = [
+        Self::Health,
+        Self::Mana,
+        Self::Strength,
+        Self::Speed,
+        Self::Spirit,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Health => "Health",
+            Self::Mana => "Mana",
+            Self::Strength => "Strength",
+            Self::Speed => "Speed",
+            Self::Spirit => "Spirit",
+        }
+    }
+
+    pub fn effect(self) -> &'static str {
+        match self {
+            Self::Health => "how much you can endure",
+            Self::Mana => "mana pool and spell damage",
+            Self::Strength => "sword and bow damage",
+            Self::Speed => "walking, attack rate, bows",
+            Self::Spirit => "mana returns sooner and faster",
+        }
+    }
+
+    /// How much one attribute point adds.
+    pub fn step(self) -> i32 {
+        match self {
+            Self::Health | Self::Mana => 10,
+            Self::Strength | Self::Speed | Self::Spirit => 1,
+        }
+    }
+}
+
+pub const POINTS_PER_LEVEL: u32 = 2;
+pub const POTION_RESTORES: f32 = 60.0;
+/// Attribute points a shrine grants.
+pub const BLESSING_POINTS: i32 = 2;
+/// Share of the normal mana recovery while still catching breath after a spell.
+const BREATHLESS_RECOVERY: f32 = 0.35;
+pub const MAX_NAME_LENGTH: usize = 16;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Hero {
+    pub name: String,
+    pub gender: Gender,
+    pub race: Race,
+    pub class: Class,
+    pub attributes: Attributes,
+    pub level: u32,
+    pub xp: u32,
+    pub unspent_points: u32,
+    pub gold: u32,
+    pub health: f32,
+    pub mana: f32,
+    pub weapons: Vec<WeaponId>,
+    pub equipped: WeaponId,
+    pub health_potions: u32,
+    pub mana_potions: u32,
+    /// Lessons taken from trainers; each one makes the next more expensive.
+    pub lessons: u32,
+    /// Seconds until mana recovers at full speed again.
+    #[serde(skip)]
+    breathless: f32,
+}
+
+impl Hero {
+    pub fn new(name: String, gender: Gender, race: Race, class: Class) -> Self {
+        let attributes = Attributes::starting(race, class);
+        let weapons = class.starting_weapons();
+        Self {
+            name,
+            gender,
+            race,
+            class,
+            attributes,
+            level: 1,
+            xp: 0,
+            unspent_points: 0,
+            gold: 25,
+            health: attributes.health as f32,
+            mana: attributes.mana as f32,
+            equipped: weapons[0],
+            weapons,
+            health_potions: 2,
+            mana_potions: 1,
+            lessons: 0,
+            breathless: 0.0,
+        }
+    }
+
+    pub fn max_health(&self) -> f32 {
+        self.attributes.health as f32
+    }
+
+    pub fn max_mana(&self) -> f32 {
+        self.attributes.mana as f32
+    }
+
+    pub fn is_dead(&self) -> bool {
+        self.health <= 0.0
+    }
+
+    /// Walking speed in world units per second.
+    pub fn walk_speed(&self) -> f32 {
+        70.0 + 3.0 * self.attributes.speed as f32
+    }
+
+    pub fn weapon(&self) -> Weapon {
+        self.equipped.stats()
+    }
+
+    /// Damage of one strike: strength drives blades, strength and speed drive bows, mana drives
+    /// magic, and a class does a quarter more with the weapons it favours.
+    pub fn strike_damage(&self, weapon: WeaponId) -> f32 {
+        let weapon = weapon.stats();
+        let strength = (self.attributes.strength - 10) as f32;
+        let speed = (self.attributes.speed - 10) as f32;
+        let bonus = match weapon.kind {
+            WeaponKind::OneHanded | WeaponKind::TwoHanded | WeaponKind::TwinBlades => {
+                0.04 * strength
+            }
+            WeaponKind::Bow => 0.02 * strength + 0.03 * speed,
+            WeaponKind::Magic(_) => 0.005 * (self.attributes.mana - 50) as f32,
+        };
+        let training = if self.class.favours(weapon.kind) {
+            1.25
+        } else {
+            1.0
+        };
+        weapon.damage * (1.0 + bonus) * training
+    }
+
+    /// Seconds between attacks with the equipped weapon.
+    pub fn attack_interval(&self) -> f32 {
+        self.weapon().interval / (1.0 + 0.02 * (self.attributes.speed - 10) as f32)
+    }
+
+    /// Pays the mana for one attack. Returns false, spending nothing, when there is too little.
+    pub fn pay_attack(&mut self) -> bool {
+        let cost = self.weapon().mana;
+        if self.mana < cost {
+            return false;
+        }
+        self.mana -= cost;
+        if cost > 0.0 {
+            self.breathless = self.recovery_delay();
+        }
+        true
+    }
+
+    /// Seconds after a spell until mana recovers at full speed.
+    fn recovery_delay(&self) -> f32 {
+        1.5 / (1.0 + 0.08 * (self.attributes.spirit - 10).max(0) as f32)
+    }
+
+    /// Mana recovered per second once the hero has caught their breath.
+    pub fn mana_recovery(&self) -> f32 {
+        let share = 0.05 + 0.01 * (self.attributes.spirit - 10) as f32;
+        self.max_mana() * share.max(0.02)
+    }
+
+    pub fn regenerate(&mut self, seconds: f32) {
+        let breathless = self.breathless.min(seconds);
+        self.breathless -= breathless;
+        let effective = breathless * BREATHLESS_RECOVERY + (seconds - breathless);
+        self.mana = (self.mana + self.mana_recovery() * effective).min(self.max_mana());
+        self.health = (self.health + seconds).min(self.max_health());
+    }
+
+    pub fn heal(&mut self, amount: f32) {
+        self.health = (self.health + amount).min(self.max_health());
+    }
+
+    /// Returns false when there is no potion or nothing to heal.
+    pub fn drink_health(&mut self) -> bool {
+        if self.health_potions == 0 || self.health >= self.max_health() {
+            return false;
+        }
+        self.health_potions -= 1;
+        self.heal(POTION_RESTORES);
+        true
+    }
+
+    /// Returns false when there is no potion or nothing to restore.
+    pub fn drink_mana(&mut self) -> bool {
+        if self.mana_potions == 0 || self.mana >= self.max_mana() {
+            return false;
+        }
+        self.mana_potions -= 1;
+        self.mana = (self.mana + POTION_RESTORES).min(self.max_mana());
+        true
+    }
+
+    pub fn xp_for_next_level(&self) -> u32 {
+        40 + 40 * self.level
+    }
+
+    /// Adds experience and returns the number of levels gained. A level refreshes the hero.
+    pub fn gain_xp(&mut self, amount: u32) -> u32 {
+        self.xp += amount;
+        let before = self.level;
+        while self.xp >= self.xp_for_next_level() {
+            self.xp -= self.xp_for_next_level();
+            self.level += 1;
+            self.unspent_points += POINTS_PER_LEVEL;
+        }
+        if self.level > before {
+            self.health = self.max_health();
+            self.mana = self.max_mana();
+        }
+        self.level - before
+    }
+
+    pub fn attribute(&self, attribute: Attribute) -> i32 {
+        match attribute {
+            Attribute::Health => self.attributes.health,
+            Attribute::Mana => self.attributes.mana,
+            Attribute::Strength => self.attributes.strength,
+            Attribute::Speed => self.attributes.speed,
+            Attribute::Spirit => self.attributes.spirit,
+        }
+    }
+
+    /// Spends one attribute point. Returns false when none is left.
+    pub fn raise(&mut self, attribute: Attribute) -> bool {
+        if self.unspent_points == 0 {
+            return false;
+        }
+        self.unspent_points -= 1;
+        self.improve(attribute, 1);
+        true
+    }
+
+    /// Price of the next lesson with a trainer.
+    pub fn lesson_price(&self) -> u32 {
+        80 + 60 * self.lessons
+    }
+
+    /// Permanently adds attribute points, whatever they were earned with.
+    pub fn improve(&mut self, attribute: Attribute, points: i32) {
+        let step = attribute.step() * points;
+        match attribute {
+            Attribute::Health => {
+                self.attributes.health += step;
+                self.health += step as f32;
+            }
+            Attribute::Mana => {
+                self.attributes.mana += step;
+                self.mana += step as f32;
+            }
+            Attribute::Strength => self.attributes.strength += step,
+            Attribute::Speed => self.attributes.speed += step,
+            Attribute::Spirit => self.attributes.spirit += step,
+        }
+    }
+
+    /// Adds a weapon to the pack; a duplicate is turned into half its price in gold.
+    pub fn receive_weapon(&mut self, weapon: WeaponId) {
+        if self.weapons.contains(&weapon) {
+            self.gold += weapon.stats().price / 2;
+        } else {
+            self.weapons.push(weapon);
+        }
+    }
+
+    /// Returns false when the weapon is not owned or the class cannot use it.
+    pub fn equip(&mut self, weapon: WeaponId) -> bool {
+        let allowed = self.weapons.contains(&weapon) && weapon.usable_by(self.class);
+        if allowed {
+            self.equipped = weapon;
+        }
+        allowed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hero(race: Race, class: Class) -> Hero {
+        Hero::new("Test".into(), Gender::Female, race, class)
+    }
+
+    #[test]
+    fn each_class_leads_in_its_own_attribute() {
+        for race in Race::ALL {
+            let best = |attribute: Attribute| {
+                Class::ALL
+                    .into_iter()
+                    .max_by_key(|class| hero(race, *class).attribute(attribute))
+            };
+            assert_eq!(best(Attribute::Mana), Some(Class::Mage));
+            assert_eq!(best(Attribute::Spirit), Some(Class::Mage));
+            assert_eq!(best(Attribute::Speed), Some(Class::Archer));
+            assert_eq!(best(Attribute::Strength), Some(Class::Swordsman));
+            assert_eq!(best(Attribute::Health), Some(Class::Swordsman));
+        }
+    }
+
+    #[test]
+    fn every_class_starts_with_a_favoured_weapon_it_can_use() {
+        for class in Class::ALL {
+            let hero = hero(Race::Human, class);
+            assert!(class.favours(hero.weapon().kind));
+            assert!(hero.weapons.iter().all(|weapon| weapon.usable_by(class)));
+            assert!(class.favours(class.heirloom().stats().kind));
+        }
+    }
+
+    #[test]
+    fn only_a_samurai_can_wield_two_swords() {
+        for class in Class::ALL {
+            let mut hero = hero(Race::Elf, class);
+            hero.receive_weapon(WeaponId::MoonlitKatanas);
+            assert_eq!(
+                hero.equip(WeaponId::MoonlitKatanas),
+                class == Class::Samurai
+            );
+        }
+    }
+
+    #[test]
+    fn attributes_drive_the_matching_weapons() {
+        let gain = |attribute, weapon| {
+            let mut hero = hero(Race::Human, Class::Swordsman);
+            let before = hero.strike_damage(weapon);
+            hero.unspent_points = 1;
+            assert!(hero.raise(attribute));
+            hero.strike_damage(weapon) - before
+        };
+        assert!(gain(Attribute::Strength, WeaponId::IronSword) > 0.0);
+        assert!(gain(Attribute::Speed, WeaponId::HuntingBow) > 0.0);
+        assert!(gain(Attribute::Mana, WeaponId::EmberStaff) > 0.0);
+        assert_eq!(gain(Attribute::Mana, WeaponId::IronSword), 0.0);
+    }
+
+    #[test]
+    fn spells_cannot_be_cast_without_mana() {
+        let mut mage = hero(Race::Elf, Class::Mage);
+        mage.mana = mage.weapon().mana - 0.5;
+        let before = mage.mana;
+        assert!(!mage.pay_attack());
+        assert_eq!(mage.mana, before);
+        mage.mana = mage.weapon().mana;
+        assert!(mage.pay_attack());
+        assert_eq!(mage.mana, 0.0);
+    }
+
+    #[test]
+    fn mana_returns_on_its_own_sooner_and_faster_with_more_spirit() {
+        let recovered = |spirit, seconds| {
+            let mut mage = hero(Race::Human, Class::Mage);
+            mage.attributes.spirit = spirit;
+            mage.mana = mage.weapon().mana;
+            assert!(mage.pay_attack());
+            mage.regenerate(seconds);
+            mage.mana
+        };
+        assert!(recovered(10, 1.0) > 0.0, "some mana returns right away");
+        assert!(
+            recovered(10, 3.0) > 3.0 * recovered(10, 1.0),
+            "a rest pays off"
+        );
+        assert!(recovered(20, 1.0) > recovered(10, 1.0));
+        assert_eq!(
+            recovered(20, 1000.0),
+            hero(Race::Human, Class::Mage).max_mana()
+        );
+    }
+
+    #[test]
+    fn recovery_does_not_depend_on_the_frame_rate() {
+        let mut coarse = hero(Race::Elf, Class::Mage);
+        coarse.mana = 20.0;
+        coarse.pay_attack();
+        let mut fine = coarse.clone();
+        coarse.regenerate(2.0);
+        (0..200).for_each(|_| fine.regenerate(0.01));
+        assert!((coarse.mana - fine.mana).abs() < 0.05);
+    }
+
+    #[test]
+    fn a_large_reward_can_grant_several_levels() {
+        let mut hero = hero(Race::Human, Class::Archer);
+        hero.health = 1.0;
+        assert_eq!(hero.gain_xp(80 + 120 + 5), 2);
+        assert_eq!((hero.level, hero.xp), (3, 5));
+        assert_eq!(hero.unspent_points, 2 * POINTS_PER_LEVEL);
+        assert_eq!(hero.health, hero.max_health());
+    }
+
+    #[test]
+    fn potions_are_kept_when_useless_and_never_overheal() {
+        let mut hero = hero(Race::Human, Class::Archer);
+        assert!(!hero.drink_health());
+        assert_eq!(hero.health_potions, 2);
+        hero.health -= 5.0;
+        assert!(hero.drink_health());
+        assert_eq!(hero.health, hero.max_health());
+        assert_eq!(hero.health_potions, 1);
+    }
+
+    #[test]
+    fn points_cannot_be_overspent() {
+        assert!(!hero(Race::Human, Class::Mage).raise(Attribute::Mana));
+    }
+}

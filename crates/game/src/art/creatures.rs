@@ -1,0 +1,124 @@
+use super::canvas::{Canvas, Rgb, shade};
+
+/// A wolf in profile, facing right.
+pub fn wolf(step: usize) -> Canvas {
+    let fur: Rgb = [112, 116, 128];
+    let dark = shade(fur, 0.65);
+    let mut c = Canvas::new(26, 18);
+    let stride: [i32; 4] = match step {
+        1 => [-2, 1, -1, 2],
+        2 => [1, -2, 2, -1],
+        _ => [0, 0, 0, 0],
+    };
+    for (i, shift) in stride.into_iter().enumerate() {
+        let x = [6, 8, 15, 17][i];
+        let colour = if i % 2 == 0 { dark } else { fur };
+        c.line((x, 10), (x + shift, 16), colour);
+        c.line((x + 1, 10), (x + 1 + shift, 16), colour);
+    }
+    c.ellipse((12.0, 9.0), (7.5, 3.8), fur);
+    c.ellipse((17.0, 7.5), (3.5, 3.5), shade(fur, 0.85));
+    c.ellipse((11.0, 11.0), (5.0, 1.8), shade(fur, 1.3));
+    c.triangle((5.0, 7.0), (0.5, 11.0), (6.5, 10.0), dark);
+    c.ellipse((19.5, 5.5), (3.0, 2.8), fur);
+    c.rect(21, 6, 4, 2, shade(fur, 1.2));
+    c.set(24, 6, [20, 18, 22]);
+    c.triangle((17.0, 4.0), (18.0, 0.8), (19.5, 3.5), dark);
+    c.triangle((19.0, 3.5), (20.5, 0.8), (21.5, 4.0), dark);
+    c.set(20, 5, [250, 210, 90]);
+    c.outline()
+}
+
+pub fn spider(step: usize) -> Canvas {
+    let shell: Rgb = [66, 54, 78];
+    let mut c = Canvas::new(30, 20);
+    let lift = [0, 1, -1][step];
+    for (i, (knee, foot)) in [
+        ((5, 4), (1, 9)),
+        ((4, 7), (0, 13)),
+        ((5, 9), (1, 17)),
+        ((8, 10), (5, 18)),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let shift = if i % 2 == 0 { lift } else { -lift };
+        c.line((12, 10), (knee.0, knee.1 + shift), shade(shell, 0.8));
+        c.line(
+            (knee.0, knee.1 + shift),
+            (foot.0, foot.1 + shift),
+            shade(shell, 1.3),
+        );
+    }
+    c.ellipse((15.0, 7.0), (6.0, 5.5), shell);
+    c.ellipse((15.0, 13.0), (4.0, 3.5), shade(shell, 1.25));
+    c.rect(14, 3, 1, 5, [170, 60, 110]);
+    c.set(13, 12, [255, 80, 90]);
+    c.set(12, 14, [255, 80, 90]);
+    c.rect(13, 16, 1, 2, [210, 200, 190]);
+    c.mirror();
+    c.outline()
+}
+
+pub fn troll(step: usize) -> Canvas {
+    let fur: Rgb = [186, 204, 216];
+    let dark = shade(fur, 0.72);
+    let mut c = Canvas::new(36, 38);
+    c.rect(9, 27, 6, 9, dark);
+    c.ellipse((18.0, 20.0), (10.5, 11.0), fur);
+    c.ellipse((5.5, 20.0), (3.5, 10.0), dark);
+    c.ellipse((5.5, 29.0), (3.5, 3.0), [120, 130, 150]);
+    c.ellipse((18.0, 24.0), (6.0, 6.0), shade(fur, 1.12));
+    c.ellipse((18.0, 9.0), (6.5, 7.0), fur);
+    c.rect(13, 8, 5, 5, [128, 140, 160]);
+    c.rect(14, 8, 2, 2, [240, 90, 60]);
+    c.rect(14, 12, 4, 2, [40, 34, 44]);
+    c.set(15, 11, [240, 240, 220]);
+    c.triangle((12.0, 5.0), (9.0, 0.5), (15.0, 3.0), [90, 84, 80]);
+    c.mirror();
+    match step {
+        1 => c.rect(9, 33, 6, 3, [90, 100, 120]),
+        2 => c.rect(21, 33, 6, 3, [90, 100, 120]),
+        _ => {}
+    }
+    c.outline()
+}
+
+/// The dragon, seen from the front with spread wings that beat between steps.
+pub fn dragon(step: usize) -> Canvas {
+    let scale: Rgb = [58, 52, 70];
+    let wing: Rgb = [96, 36, 44];
+    let bone = shade(scale, 1.5);
+    let mut c = Canvas::new(84, 60);
+    let tip = [14.0, 5.0, 24.0][step];
+    c.triangle((36.0, 24.0), (2.0, tip), (14.0, tip + 26.0), wing);
+    c.triangle(
+        (36.0, 24.0),
+        (14.0, tip + 22.0),
+        (26.0, 42.0),
+        shade(wing, 0.85),
+    );
+    c.triangle((36.0, 24.0), (26.0, 36.0), (38.0, 44.0), shade(wing, 0.7));
+    for end in [(2, tip as i32), (14, tip as i32 + 24), (26, 41)] {
+        c.line((36, 24), end, bone);
+        c.line((36, 25), (end.0, end.1 + 1), bone);
+    }
+    c.ellipse((42.0, 36.0), (10.0, 14.0), scale);
+    c.ellipse((42.0, 38.0), (5.5, 11.0), [140, 104, 84]);
+    for y in [30, 34, 38, 42, 46] {
+        c.rect(37, y, 5, 1, [110, 78, 66]);
+    }
+    c.ellipse((34.0, 50.0), (4.5, 6.0), shade(scale, 0.85));
+    for x in [30, 33, 36] {
+        c.rect(x, 54, 2, 3, [214, 206, 186]);
+    }
+    c.ellipse((42.0, 20.0), (5.0, 10.0), scale);
+    c.ellipse((42.0, 12.0), (7.0, 7.0), shade(scale, 1.15));
+    c.ellipse((42.0, 18.0), (4.0, 5.0), shade(scale, 1.35));
+    c.triangle((38.0, 8.0), (31.0, 0.5), (41.0, 6.0), [200, 190, 170]);
+    c.rect(37, 11, 3, 2, [255, 176, 40]);
+    c.set(39, 12, [60, 10, 10]);
+    c.set(40, 20, [255, 120, 30]);
+    c.mirror();
+    c.outline()
+}

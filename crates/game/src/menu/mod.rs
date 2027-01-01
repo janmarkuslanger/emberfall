@@ -1,0 +1,297 @@
+//! Menus: a page is open or the world runs, never both.
+
+mod pages;
+mod view;
+
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use bevy::input::ButtonState;
+use bevy::input::keyboard::KeyboardInput;
+use bevy::prelude::*;
+use emberfall_core::adventure::Adventure;
+use emberfall_core::hero::{Class, Gender, Hero, Race};
+
+pub use pages::Page;
+use pages::{Action, Draft};
+
+use crate::controls::{Bindings, Control, Controls};
+use crate::hud::Toasts;
+use crate::music::MusicOn;
+use crate::player::Player;
+use crate::{SaveSlot, Scene, Session};
+
+/// The open page, if any. Gameplay pauses while there is one.
+#[derive(Resource, Default)]
+pub struct Menu(Option<Page>);
+
+impl Menu {
+    pub fn page(&self) -> Option<&Page> {
+        self.0.as_ref()
+    }
+
+    pub fn open(&mut self, page: Page) {
+        self.0 = Some(page);
+    }
+
+    pub fn close(&mut self) {
+        self.0 = None;
+    }
+}
+
+#[derive(Resource, Default)]
+struct CreatedHero(Draft);
+
+/// The player picked a menu row.
+#[derive(Message)]
+struct Chosen(Action);
+
+pub fn is_closed(menu: Res<Menu>) -> bool {
+    menu.0.is_none()
+}
+
+pub fn plugin(app: &mut App) {
+    app.init_resource::<Menu>()
+        .init_resource::<CreatedHero>()
+        .init_resource::<view::Shown>()
+        .add_message::<Chosen>()
+        .add_observer(view::hover)
+        .add_observer(view::click)
+        .add_systems(Startup, load_keys)
+        .add_systems(OnEnter(Scene::Title), |mut menu: ResMut<Menu>| {
+            menu.open(Page::Title);
+        })
+        .add_systems(OnEnter(Scene::World), |mut menu: ResMut<Menu>| menu.close())
+        .add_systems(
+            PreUpdate,
+            (
+                view::navigate.run_if(not(is_closed)),
+                view::type_name,
+                shortcuts.run_if(in_state(Scene::World)),
+                // Later than the shortcuts, so that a newly assigned key does nothing yet.
+                assign_key,
+                carry_out,
+                view::draw,
+                view::highlight,
+            )
+                .chain()
+                .after(bevy::input::InputSystems),
+        );
+}
+
+fn load_keys(slot: Res<SaveSlot>, mut bindings: ResMut<Bindings>, mut menu: ResMut<Menu>) {
+    match slot.read_keys() {
+        Ok(Some(saved)) => *bindings = saved,
+        Ok(None) => {}
+        Err(problem) => notify(
+            &mut menu,
+            &format!("Your keys could not be loaded, so the defaults apply.\n{problem}"),
+        ),
+    }
+}
+
+/// Assigns the next key pressed while a page waits for it.
+fn assign_key(
+    mut typed: MessageReader<KeyboardInput>,
+    slot: Res<SaveSlot>,
+    mut bindings: ResMut<Bindings>,
+    mut menu: ResMut<Menu>,
+) {
+    let Some(&Page::PressKey(control)) = menu.page() else {
+        typed.clear();
+        return;
+    };
+    for key in typed.read() {
+        if key.state != ButtonState::Pressed || key.repeat {
+            continue;
+        }
+        if key.key_code == KeyCode::Escape {
+            menu.open(Page::Keys);
+            break;
+        }
+        if bindings.assign(control, key.key_code, &key.logical_key) {
+            menu.open(Page::Keys);
+            keep_keys(&slot, &bindings, &mut menu);
+            break;
+        }
+    }
+    typed.clear();
+}
+
+fn keep_keys(slot: &SaveSlot, bindings: &Bindings, menu: &mut Menu) {
+    if let Err(problem) = slot.write_keys(bindings) {
+        notify(
+            menu,
+            &format!("The keys work now but will be forgotten when you quit.\n{problem}"),
+        );
+    }
+}
+
+/// Keys that open and close pages during play.
+fn shortcuts(
+    keys: Res<ButtonInput<KeyCode>>,
+    controls: Controls,
+    mut menu: ResMut<Menu>,
+    mut chosen: MessageWriter<Chosen>,
+) {
+    if matches!(menu.page(), Some(Page::Dead | Page::PressKey(_))) {
+        return;
+    }
+    if keys.just_pressed(KeyCode::Escape) {
+        if menu.0.is_some() {
+            menu.close();
+        } else {
+            menu.open(Page::Pause);
+        }
+        return;
+    }
+    if controls.just_pressed(Control::Save) && menu.0.is_none() {
+        chosen.write(Chosen(Action::Save));
+        return;
+    }
+    for (control, page) in [
+        (Control::Pack, Page::Pack),
+        (Control::Journal, Page::Journal),
+        (Control::Map, Page::Map),
+    ] {
+        if !controls.just_pressed(control) {
+            continue;
+        }
+        if menu.page() == Some(&page) {
+            menu.close();
+        } else if matches!(
+            menu.page(),
+            None | Some(Page::Pack | Page::Journal | Page::Map)
+        ) {
+            menu.open(page);
+        }
+    }
+}
+
+fn after<T: Copy + PartialEq, const N: usize>(all: [T; N], current: T) -> T {
+    let now = all.iter().position(|item| *item == current).unwrap_or(0);
+    all[(now + 1) % N]
+}
+
+fn carry_out(
+    mut commands: Commands,
+    mut chosen: MessageReader<Chosen>,
+    mut menu: ResMut<Menu>,
+    mut draft: ResMut<CreatedHero>,
+    mut session: Option<ResMut<Session>>,
+    slot: Res<SaveSlot>,
+    mut toasts: ResMut<Toasts>,
+    mut scene: ResMut<NextState<Scene>>,
+    mut exit: MessageWriter<AppExit>,
+    mut music: ResMut<MusicOn>,
+    mut bindings: ResMut<Bindings>,
+    mut player: Query<(&mut Player, &mut Transform)>,
+) {
+    for Chosen(action) in chosen.read() {
+        // Redraw even if the page stays the same: its contents may have changed.
+        menu.set_changed();
+        match action {
+            Action::Open(page) => menu.open(page.clone()),
+            Action::Close => menu.close(),
+            Action::NextGender => draft.0.gender = after(Gender::ALL, draft.0.gender),
+            Action::NextRace => draft.0.race = after(Race::ALL, draft.0.race),
+            Action::NextClass => draft.0.class = after(Class::ALL, draft.0.class),
+            Action::Begin => {
+                let Draft {
+                    name,
+                    gender,
+                    race,
+                    class,
+                } = draft.0.clone();
+                let hero = Hero::new(name.trim().into(), gender, race, class);
+                // Only the variety of the seed matters, so its low bits are enough.
+                let seed = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map_or(0, |elapsed| elapsed.as_nanos() as u64);
+                commands.insert_resource(Session(Adventure::new(seed, hero)));
+                scene.set(Scene::Loading);
+            }
+            Action::Load => match slot.read() {
+                Ok(Some(adventure)) => {
+                    commands.insert_resource(Session(adventure));
+                    scene.set(Scene::Loading);
+                }
+                Ok(None) => notify(&mut menu, "There is no saved adventure yet."),
+                Err(problem) => notify(&mut menu, &problem),
+            },
+            Action::Exit => {
+                exit.write(AppExit::Success);
+            }
+            Action::ToggleMusic => music.0 = !music.0,
+            Action::ResetKeys => {
+                *bindings = Bindings::default();
+                keep_keys(&slot, &bindings, &mut menu);
+            }
+            Action::LeaveToTitle => leave(&mut commands, &mut scene),
+            _ => {
+                let Some(session) = &mut session else {
+                    continue;
+                };
+                match action {
+                    Action::Save => match slot.write(session) {
+                        Ok(()) => {
+                            toasts.push("Saved");
+                            menu.close();
+                        }
+                        Err(problem) => notify(&mut menu, &problem),
+                    },
+                    // Leaving without a save would lose progress, so a failure keeps us here.
+                    Action::SaveAndLeave => match slot.write(session) {
+                        Ok(()) => leave(&mut commands, &mut scene),
+                        Err(problem) => notify(&mut menu, &problem),
+                    },
+                    Action::Revive => {
+                        session.revive();
+                        for (mut player, mut transform) in &mut player {
+                            *player = Player::default();
+                            transform.translation.x = session.position.0;
+                            transform.translation.y = session.position.1;
+                        }
+                        menu.close();
+                    }
+                    Action::Accept(quest) => {
+                        if session.accept(*quest) {
+                            toasts.push(format!("New quest: {}", quest.info().title));
+                        }
+                        menu.close();
+                    }
+                    Action::HandIn(quest) => {
+                        if let Some(levels) = session.hand_in(*quest) {
+                            toasts.levels(levels, session.hero.level);
+                            menu.open(Page::Thanks(*quest));
+                        }
+                    }
+                    Action::Track(quest) => session.tracked = Some(*quest),
+                    Action::Buy(ware) => {
+                        session.buy(*ware);
+                    }
+                    Action::Equip(weapon) => {
+                        session.hero.equip(*weapon);
+                    }
+                    Action::Train(trainer) => {
+                        session.train(*trainer);
+                    }
+                    Action::Raise(attribute) => {
+                        session.hero.raise(*attribute);
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+}
+
+/// Shows a message on top of the current page and returns to it afterwards.
+fn notify(menu: &mut Menu, text: &str) {
+    let back = menu.0.take().map(Box::new);
+    menu.open(Page::Notice(text.into(), back));
+}
+
+fn leave(commands: &mut Commands, scene: &mut NextState<Scene>) {
+    commands.remove_resource::<Session>();
+    scene.set(Scene::Title);
+}

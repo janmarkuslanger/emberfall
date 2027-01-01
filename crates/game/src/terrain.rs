@@ -1,0 +1,283 @@
+//! Streams the ground and its scenery in around the hero.
+
+use std::collections::{HashMap, HashSet};
+
+use bevy::prelude::*;
+use bevy::sprite::Anchor;
+use emberfall_core::noise::hash_unit;
+use emberfall_core::world::{CHUNK, Ground, Prop, PropKind, SIZE, TILE, tile_at};
+
+use crate::actor::standing_at;
+use crate::art::{Art, Canvas, Rgb, shade};
+use crate::folk::Interactable;
+use crate::light::Light;
+use crate::{Land, Play, Scene, Session};
+
+/// Chunks kept around the hero in every direction.
+const VIEW: i32 = 2;
+const PIXELS: i32 = TILE as i32;
+
+#[derive(Resource, Default)]
+struct LoadedChunks(HashMap<(i32, i32), Entity>);
+
+/// Frost blooms already gathered; they regrow when the world is loaded again.
+#[derive(Resource, Default)]
+pub struct Picked(pub HashSet<(i32, i32)>);
+
+/// The world drawn from above, one pixel per tile.
+#[derive(Resource)]
+pub struct Chart(pub Handle<Image>);
+
+pub fn plugin(app: &mut App) {
+    app.init_resource::<LoadedChunks>()
+        .init_resource::<Picked>()
+        .add_systems(OnEnter(Scene::World), (unroll, stream_chunks).chain())
+        .add_systems(Update, stream_chunks.in_set(Play::Present));
+}
+
+fn unroll(
+    mut commands: Commands,
+    land: Res<Land>,
+    mut images: ResMut<Assets<Image>>,
+    mut loaded: ResMut<LoadedChunks>,
+    mut picked: ResMut<Picked>,
+) {
+    // The chunk entities themselves were despawned with the previous scene.
+    loaded.0.clear();
+    picked.0.clear();
+    let mut chart = Canvas::new(SIZE, SIZE);
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            chart.set(x, SIZE - 1 - y, shade(base_colour(land.ground(x, y)), 1.25));
+        }
+    }
+    commands.insert_resource(Chart(images.add(chart.into_image())));
+}
+
+fn stream_chunks(
+    mut commands: Commands,
+    session: Res<Session>,
+    land: Res<Land>,
+    art: Res<Art>,
+    picked: Res<Picked>,
+    mut images: ResMut<Assets<Image>>,
+    mut loaded: ResMut<LoadedChunks>,
+) {
+    let (x, y) = tile_at(session.position.0, session.position.1);
+    let centre = (x.div_euclid(CHUNK), y.div_euclid(CHUNK));
+    // One chunk of slack keeps a hero on a border from reloading chunks back and forth.
+    loaded.0.retain(|chunk, entity| {
+        let keep = (chunk.0 - centre.0).abs().max((chunk.1 - centre.1).abs()) <= VIEW + 1;
+        if !keep {
+            commands.entity(*entity).despawn();
+        }
+        keep
+    });
+    for cy in centre.1 - VIEW..=centre.1 + VIEW {
+        for cx in centre.0 - VIEW..=centre.0 + VIEW {
+            loaded.0.entry((cx, cy)).or_insert_with(|| {
+                let ground = images.add(paint_chunk(&land, (cx, cy)).into_image());
+                spawn_chunk(&mut commands, &land, &art, &picked, (cx, cy), ground)
+            });
+        }
+    }
+}
+
+fn spawn_chunk(
+    commands: &mut Commands,
+    land: &Land,
+    art: &Art,
+    picked: &Picked,
+    chunk: (i32, i32),
+    ground: Handle<Image>,
+) -> Entity {
+    let side = CHUNK as f32 * TILE;
+    commands
+        .spawn((
+            DespawnOnExit(Scene::World),
+            Transform::default(),
+            Visibility::default(),
+        ))
+        .with_children(|parent| {
+            parent.spawn((
+                Sprite::from_image(ground),
+                Anchor::BOTTOM_LEFT,
+                Transform::from_xyz(chunk.0 as f32 * side, chunk.1 as f32 * side, 0.0),
+            ));
+            for prop in land.props_in_chunk(chunk) {
+                if prop.kind == PropKind::FrostBloom && picked.0.contains(&prop.tile) {
+                    continue;
+                }
+                let mut entity = parent.spawn((
+                    Sprite::from_image(prop_image(art, prop)),
+                    Anchor::BOTTOM_CENTER,
+                    prop_transform(prop),
+                ));
+                if let Some(light) = prop_light(prop.kind) {
+                    entity.insert(light);
+                }
+                if prop.kind == PropKind::FrostBloom {
+                    entity.insert(Interactable::FrostBloom(prop.tile));
+                }
+            }
+        })
+        .id()
+}
+
+fn prop_image(art: &Art, prop: &Prop) -> Handle<Image> {
+    if prop.kind == PropKind::TownHouse && is_snow_country(prop.tile.1) {
+        art.snowy_town_house.clone()
+    } else {
+        art.props[&prop.kind].clone()
+    }
+}
+
+fn is_snow_country(tile_y: i32) -> bool {
+    tile_y > SIZE * 7 / 10
+}
+
+fn prop_transform(prop: &Prop) -> Transform {
+    let (width, _) = prop.kind.footprint();
+    standing_at(
+        (prop.tile.0 as f32 + width as f32 / 2.0) * TILE,
+        prop.tile.1 as f32 * TILE + 1.0,
+    )
+}
+
+fn prop_light(kind: PropKind) -> Option<Light> {
+    const WARM: Rgb = [255, 176, 92];
+    Some(match kind {
+        PropKind::Campfire => Light::flickering(100.0, WARM),
+        PropKind::Lamp => Light::steady(92.0, [255, 206, 130]),
+        PropKind::House | PropKind::TownHouse => Light::steady(58.0, WARM),
+        PropKind::StandingStone => Light::steady(70.0, [110, 210, 240]),
+        PropKind::GlowShroom => Light::steady(34.0, [90, 220, 200]),
+        PropKind::FrostBloom => Light::steady(26.0, [150, 210, 255]),
+        PropKind::Vent => Light::flickering(44.0, [255, 110, 40]),
+        _ => return None,
+    })
+}
+
+fn base_colour(ground: Ground) -> Rgb {
+    match ground {
+        Ground::Water => [26, 44, 62],
+        Ground::Sand => [106, 98, 80],
+        Ground::Grass => [70, 78, 50],
+        Ground::Forest => [46, 62, 46],
+        Ground::Gloom => [36, 46, 48],
+        Ground::Mire => [62, 62, 44],
+        Ground::Bog => [36, 50, 38],
+        Ground::Ash => [58, 52, 54],
+        Ground::Lava => [226, 88, 26],
+        Ground::Tundra => [96, 92, 76],
+        Ground::Snow => [164, 174, 190],
+        Ground::Rock => [72, 74, 84],
+        Ground::Road => [94, 80, 64],
+        Ground::Bridge => [88, 64, 46],
+        Ground::Flagstone => [72, 74, 82],
+        Ground::Cobble => [136, 126, 112],
+    }
+}
+
+fn paint_chunk(land: &Land, chunk: (i32, i32)) -> Canvas {
+    let side = CHUNK * PIXELS;
+    let (left, bottom) = (chunk.0 * side, chunk.1 * side);
+    let mut canvas = Canvas::new(side, side);
+    for py in 0..side {
+        for px in 0..side {
+            let colour = pixel_colour(land, left + px, bottom + py);
+            canvas.set(px, side - 1 - py, colour);
+        }
+    }
+    canvas
+}
+
+/// Colour of one pixel of ground, addressed in world units.
+fn pixel_colour(land: &Land, x: i32, y: i32) -> Rgb {
+    let seed = land.seed();
+    let tile = |x: i32, y: i32| land.ground(x.div_euclid(PIXELS), y.div_euclid(PIXELS));
+    let straight = tile(x, y);
+    // Looking up a slightly displaced tile frays the borders between landscapes.
+    let fray = |salt: u64| (hash_unit(seed ^ salt, x / 2, y / 2) * 7.0) as i32 - 3;
+    let ground = match straight {
+        Ground::Bridge | Ground::Rock => straight,
+        _ => match tile(x + fray(11), y + fray(23)) {
+            Ground::Bridge | Ground::Rock => straight,
+            other => other,
+        },
+    };
+    let base = base_colour(ground);
+    let grain = hash_unit(seed ^ 5, x, y);
+    let patch = hash_unit(seed ^ 9, x.div_euclid(5), y.div_euclid(4));
+    let (ix, iy) = (x.rem_euclid(PIXELS), y.rem_euclid(PIXELS));
+    match ground {
+        Ground::Water | Ground::Bog => {
+            let wave = hash_unit(seed ^ 31, x.div_euclid(6), y.div_euclid(2));
+            if wave > 0.94 {
+                shade(base, 1.35)
+            } else {
+                shade(base, 0.97 + 0.06 * patch)
+            }
+        }
+        Ground::Rock if tile(x, y - PIXELS) != Ground::Rock => {
+            // The southern side of a mountain is a cliff face.
+            let crack = hash_unit(seed ^ 41, x.div_euclid(3), y.div_euclid(7));
+            shade(base, 0.45 + 0.2 * crack + 0.015 * iy as f32)
+        }
+        Ground::Rock => {
+            let snow_line = y > SIZE * PIXELS * 6 / 10;
+            let top = if snow_line { [116, 126, 146] } else { base };
+            // A dark rim and a lit ledge inside it set mountains apart from the ground around.
+            let near_edge = |reach: i32| {
+                [(reach, 0), (-reach, 0), (0, reach)]
+                    .into_iter()
+                    .any(|(dx, dy)| tile(x + dx, y + dy) != Ground::Rock)
+            };
+            let relief = if near_edge(2) {
+                0.5
+            } else if near_edge(5) {
+                1.18
+            } else {
+                1.0
+            };
+            shade(top, relief * (0.85 + 0.12 * patch + 0.1 * grain))
+        }
+        Ground::Bridge => {
+            let plank = if ix % 5 == 0 { 0.65 } else { 1.0 };
+            shade(base, plank * (0.92 + 0.14 * grain))
+        }
+        Ground::Lava => {
+            let crust = hash_unit(seed ^ 61, x.div_euclid(4), y.div_euclid(3));
+            if crust > 0.72 {
+                [70, 34, 30]
+            } else {
+                shade(base, 0.85 + 0.35 * patch)
+            }
+        }
+        Ground::Cobble => {
+            // Every other row of stones is shifted by half a stone.
+            let row = y.div_euclid(5);
+            let shifted = x + 3 * (row & 1);
+            let gap = shifted.rem_euclid(6) == 0 || y.rem_euclid(5) == 0;
+            let stone = hash_unit(seed ^ 71, shifted.div_euclid(6), row);
+            shade(base, if gap { 0.76 } else { 0.9 + 0.18 * stone })
+        }
+        Ground::Flagstone => {
+            let gap = ix % 8 == 0 || iy % 8 == 0;
+            let slab = hash_unit(seed ^ 51, x.div_euclid(8), y.div_euclid(8));
+            shade(base, if gap { 0.7 } else { 0.9 + 0.2 * slab })
+        }
+        Ground::Snow => shade(
+            base,
+            0.95 + 0.05 * patch + if grain > 0.985 { 0.12 } else { 0.0 },
+        ),
+        Ground::Grass | Ground::Forest | Ground::Tundra | Ground::Gloom | Ground::Mire => {
+            let tuft = grain > 0.93;
+            shade(base, 0.92 + 0.14 * patch + if tuft { 0.25 } else { 0.0 })
+        }
+        Ground::Sand | Ground::Road | Ground::Ash => shade(
+            base,
+            0.92 + 0.1 * patch + if grain > 0.95 { -0.18 } else { 0.0 },
+        ),
+    }
+}

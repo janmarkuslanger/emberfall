@@ -1,0 +1,509 @@
+use emberfall_core::noise::hash_unit;
+use emberfall_core::weapon::{Element, WeaponId, WeaponKind};
+use emberfall_core::world::PropKind;
+
+use super::canvas::{Canvas, Rgb, shade};
+
+const SNOW: Rgb = [232, 240, 248];
+const TRUNK: Rgb = [84, 60, 44];
+const STONE: Rgb = [104, 106, 118];
+const WOOD: Rgb = [96, 68, 46];
+const PLASTER: Rgb = [172, 156, 130];
+
+pub fn prop(kind: PropKind) -> Canvas {
+    match kind {
+        PropKind::Pine => pine(false),
+        PropKind::SnowyPine => pine(true),
+        PropKind::Birch => birch(),
+        PropKind::Boulder => boulder(),
+        PropKind::House => house(WOOD, [88, 66, 44]),
+        PropKind::TownHouse => house(PLASTER, [70, 82, 108]),
+        PropKind::Stall => stall(),
+        PropKind::Well => well(),
+        PropKind::Lamp => lamp(),
+        PropKind::Wall => wall(),
+        PropKind::Column => column(),
+        PropKind::DeadTree => bare_tree([82, 74, 64]),
+        PropKind::CharredTree => bare_tree([40, 36, 38]),
+        PropKind::GlowShroom => glow_shroom(),
+        PropKind::Vent => vent(),
+        PropKind::Tent => tent(),
+        PropKind::Campfire => campfire(),
+        PropKind::Tomb => tomb(),
+        PropKind::StandingStone => standing_stone(),
+        PropKind::FrostBloom => frost_bloom(),
+    }
+}
+
+fn pine(snowy: bool) -> Canvas {
+    let green: Rgb = if snowy { [48, 72, 76] } else { [28, 56, 44] };
+    let mut c = Canvas::new(26, 40);
+    c.rect(11, 32, 4, 7, TRUNK);
+    for (top, bottom, half) in [(18.0, 34.0, 12.0), (10.0, 25.0, 9.5), (1.0, 16.0, 7.0)] {
+        c.triangle(
+            (13.0, top),
+            (13.0 - half, bottom),
+            (13.0 + half, bottom),
+            green,
+        );
+        c.triangle(
+            (13.0, top + 2.0),
+            (13.0, bottom),
+            (13.0 + half, bottom),
+            shade(green, 0.78),
+        );
+        if snowy {
+            c.triangle(
+                (13.0, top),
+                (13.0 - half * 0.55, top + 7.0),
+                (13.0 + half * 0.45, top + 6.0),
+                SNOW,
+            );
+        }
+    }
+    c.outline()
+}
+
+fn birch() -> Canvas {
+    let leaf: Rgb = [132, 88, 40];
+    let mut c = Canvas::new(28, 36);
+    c.rect(12, 18, 4, 17, [214, 210, 200]);
+    for (x, y) in [(12, 22), (14, 26), (12, 30)] {
+        c.rect(x, y, 2, 1, [60, 56, 56]);
+    }
+    c.ellipse((14.0, 12.0), (11.5, 10.0), shade(leaf, 0.8));
+    c.ellipse((12.0, 10.0), (9.0, 8.0), leaf);
+    c.ellipse((10.0, 7.5), (4.5, 3.5), shade(leaf, 1.2));
+    c.outline()
+}
+
+fn boulder() -> Canvas {
+    let mut c = Canvas::new(20, 17);
+    c.ellipse((10.0, 9.5), (8.5, 6.5), shade(STONE, 0.75));
+    c.ellipse((9.0, 8.0), (7.0, 5.0), STONE);
+    c.ellipse((7.5, 6.0), (3.5, 2.0), shade(STONE, 1.25));
+    c.line((11, 8), (14, 12), shade(STONE, 0.6));
+    c.outline()
+}
+
+pub fn snowy_town_house() -> Canvas {
+    house(PLASTER, [204, 214, 228])
+}
+
+/// A house with the door in its south wall.
+fn house(walls: Rgb, roof: Rgb) -> Canvas {
+    let mut c = Canvas::new(74, 66);
+    c.rect(6, 34, 62, 30, walls);
+    for y in (36..64).step_by(5) {
+        c.rect(6, y, 62, 1, shade(walls, 0.8));
+    }
+    c.rect(6, 34, 3, 30, shade(WOOD, 0.6));
+    c.rect(65, 34, 3, 30, shade(WOOD, 0.6));
+    c.triangle((37.0, 2.0), (0.0, 38.0), (74.0, 38.0), roof);
+    c.triangle((37.0, 2.0), (37.0, 38.0), (74.0, 38.0), shade(roof, 0.86));
+    for row in 1..6 {
+        let y = 2 + row * 6;
+        c.line((37 - row * 6, y), (37 + row * 6, y), shade(roof, 0.76));
+    }
+    c.line((37, 2), (0, 38), shade(WOOD, 0.55));
+    c.line((37, 2), (73, 38), shade(WOOD, 0.55));
+    c.rect(31, 45, 12, 19, [58, 40, 30]);
+    c.rect(40, 54, 1, 2, [210, 176, 90]);
+    for x in [14, 50] {
+        c.rect(x, 45, 10, 9, [58, 40, 30]);
+        c.rect(x + 1, 46, 8, 7, [250, 196, 96]);
+        c.rect(x + 4, 46, 1, 7, [58, 40, 30]);
+    }
+    c.outline()
+}
+
+fn stall() -> Canvas {
+    let mut c = Canvas::new(38, 30);
+    c.rect(3, 10, 2, 19, WOOD);
+    c.rect(33, 10, 2, 19, WOOD);
+    c.rect(2, 19, 34, 8, shade(WOOD, 1.15));
+    c.rect(2, 19, 34, 1, shade(WOOD, 1.5));
+    for (x, colour) in [
+        (6, [176, 60, 50]),
+        (11, [206, 170, 80]),
+        (16, [90, 130, 80]),
+        (21, [110, 130, 170]),
+        (26, [176, 110, 60]),
+    ] {
+        c.rect(x, 16, 4, 3, colour);
+    }
+    for stripe in 0..6 {
+        let cloth = if stripe % 2 == 0 {
+            [150, 48, 46]
+        } else {
+            [206, 196, 172]
+        };
+        c.rect(1 + stripe * 6, 3, 6, 8, cloth);
+        c.rect(1 + stripe * 6, 11, 5, 1, shade(cloth, 0.8));
+    }
+    c.outline()
+}
+
+fn well() -> Canvas {
+    let mut c = Canvas::new(24, 30);
+    c.rect(4, 8, 2, 14, WOOD);
+    c.rect(18, 8, 2, 14, WOOD);
+    c.triangle((12.0, 1.0), (1.0, 10.0), (23.0, 10.0), [70, 82, 108]);
+    c.ellipse((12.0, 23.0), (10.0, 6.0), STONE);
+    c.ellipse((12.0, 21.0), (7.5, 3.5), [24, 34, 50]);
+    c.line((12, 10), (12, 19), [190, 180, 150]);
+    c.outline()
+}
+
+fn lamp() -> Canvas {
+    let iron: Rgb = [52, 52, 62];
+    let mut c = Canvas::new(11, 34);
+    c.rect(5, 10, 1, 22, iron);
+    c.rect(3, 31, 5, 2, iron);
+    c.rect(3, 3, 5, 7, [255, 206, 110]);
+    c.rect(4, 4, 3, 4, [255, 244, 200]);
+    c.rect(2, 2, 7, 1, iron);
+    c.rect(3, 10, 5, 1, iron);
+    c.set(5, 1, iron);
+    c.outline()
+}
+
+/// Exactly one tile wide and without an outline, so neighbours join up seamlessly.
+fn wall() -> Canvas {
+    let mut c = Canvas::new(16, 32);
+    c.rect(0, 5, 16, 27, STONE);
+    c.rect(0, 5, 16, 6, shade(STONE, 1.25));
+    for x in [0, 8] {
+        c.rect(x, 1, 5, 5, shade(STONE, 1.25));
+        c.rect(x, 1, 5, 1, shade(STONE, 1.5));
+    }
+    for (row, y) in (11..32).step_by(5).enumerate() {
+        c.rect(0, y, 16, 1, shade(STONE, 0.65));
+        c.rect(
+            if row % 2 == 0 { 4 } else { 11 },
+            y,
+            1,
+            5,
+            shade(STONE, 0.65),
+        );
+    }
+    c
+}
+
+fn column() -> Canvas {
+    let mut c = Canvas::new(16, 36);
+    c.rect(2, 31, 12, 4, shade(STONE, 0.8));
+    c.rect(4, 6, 8, 25, STONE);
+    for x in [6, 9] {
+        c.rect(x, 7, 1, 24, shade(STONE, 0.7));
+    }
+    c.rect(10, 6, 2, 25, shade(STONE, 0.75));
+    c.triangle((4.0, 7.0), (12.0, 7.0), (6.0, 1.0), STONE);
+    c.outline()
+}
+
+fn bare_tree(bark: Rgb) -> Canvas {
+    let mut c = Canvas::new(28, 36);
+    c.triangle((14.0, 8.0), (10.5, 35.0), (17.5, 35.0), bark);
+    for (from, to) in [
+        ((14, 20), (4, 9)),
+        ((8, 13), (8, 5)),
+        ((6, 11), (1, 12)),
+        ((14, 16), (23, 6)),
+        ((19, 10), (26, 11)),
+        ((14, 12), (15, 1)),
+        ((15, 24), (22, 18)),
+    ] {
+        c.line(from, to, bark);
+        c.line((from.0, from.1 + 1), (to.0, to.1 + 1), shade(bark, 0.75));
+    }
+    c.outline()
+}
+
+fn glow_shroom() -> Canvas {
+    let cap: Rgb = [84, 196, 180];
+    let mut c = Canvas::new(15, 13);
+    c.rect(5, 7, 2, 5, [180, 190, 176]);
+    c.rect(10, 9, 1, 3, [180, 190, 176]);
+    c.ellipse((6.0, 5.5), (4.5, 3.0), cap);
+    c.ellipse((10.5, 8.5), (2.5, 1.8), shade(cap, 0.85));
+    c.set(4, 4, [214, 255, 244]);
+    c.set(7, 5, [214, 255, 244]);
+    c.outline()
+}
+
+fn vent() -> Canvas {
+    let mut c = Canvas::new(18, 10);
+    for (from, to) in [
+        ((1, 5), (7, 3)),
+        ((7, 3), (10, 6)),
+        ((10, 6), (16, 4)),
+        ((8, 4), (6, 8)),
+    ] {
+        c.line(from, to, [255, 136, 40]);
+        c.line((from.0, from.1 + 1), (to.0, to.1 + 1), [176, 52, 20]);
+    }
+    c.outline()
+}
+
+/// The altar of a shrine. Its flame goes out once the blessing is taken.
+pub fn altar(lit: bool) -> Canvas {
+    let mut c = Canvas::new(22, 28);
+    c.rect(2, 22, 18, 5, shade(STONE, 0.75));
+    c.rect(5, 15, 12, 8, STONE);
+    c.rect(3, 12, 16, 4, shade(STONE, 1.2));
+    c.line((11, 17), (11, 21), shade(STONE, 0.5));
+    c.line((9, 19), (13, 19), shade(STONE, 0.5));
+    if lit {
+        c.triangle((11.0, 1.0), (7.0, 12.0), (15.0, 12.0), [110, 170, 255]);
+        c.triangle((11.0, 5.0), (9.0, 12.0), (13.0, 12.0), [224, 240, 255]);
+    }
+    c.outline()
+}
+
+/// A ring on the ground around the foe that magic is aimed at.
+pub fn target_ring() -> Canvas {
+    let mut c = Canvas::new(32, 14);
+    for y in 0..14 {
+        for x in 0..32 {
+            let (dx, dy) = ((x as f32 - 15.5) / 16.0, (y as f32 - 6.5) / 7.0);
+            let distance = dx.hypot(dy);
+            if (0.78..1.0).contains(&distance) && (x / 4) % 4 != 3 {
+                c.set_alpha(x, y, [255, 214, 110], 230);
+            }
+        }
+    }
+    c
+}
+
+fn tent() -> Canvas {
+    let hide: Rgb = [150, 120, 84];
+    let mut c = Canvas::new(34, 28);
+    c.triangle((17.0, 2.0), (1.0, 27.0), (33.0, 27.0), hide);
+    c.triangle((17.0, 2.0), (17.0, 27.0), (33.0, 27.0), shade(hide, 0.8));
+    c.triangle((17.0, 9.0), (11.0, 27.0), (22.0, 27.0), [40, 30, 28]);
+    c.line((17, 0), (17, 4), WOOD);
+    c.outline()
+}
+
+fn campfire() -> Canvas {
+    let mut c = Canvas::new(18, 18);
+    c.ellipse((9.0, 14.0), (8.0, 3.0), shade(STONE, 0.7));
+    c.line((4, 15), (13, 11), WOOD);
+    c.line((4, 11), (13, 15), WOOD);
+    c.triangle((9.0, 1.0), (4.5, 13.0), (13.5, 13.0), [226, 92, 30]);
+    c.triangle((9.0, 5.0), (6.5, 13.0), (11.5, 13.0), [252, 196, 70]);
+    c.outline()
+}
+
+fn tomb() -> Canvas {
+    let mut c = Canvas::new(18, 24);
+    c.ellipse((9.0, 8.0), (6.5, 6.5), STONE);
+    c.rect(3, 8, 12, 14, STONE);
+    c.rect(11, 8, 4, 14, shade(STONE, 0.75));
+    c.rect(2, 20, 14, 3, shade(STONE, 0.65));
+    c.line((8, 7), (8, 15), shade(STONE, 0.5));
+    c.line((6, 10), (10, 10), shade(STONE, 0.5));
+    c.outline()
+}
+
+fn standing_stone() -> Canvas {
+    let rune: Rgb = [110, 220, 240];
+    let mut c = Canvas::new(24, 46);
+    c.triangle((11.0, 1.0), (3.0, 45.0), (21.0, 45.0), shade(STONE, 0.85));
+    c.rect(6, 12, 11, 33, shade(STONE, 0.85));
+    c.rect(13, 12, 4, 33, shade(STONE, 0.65));
+    for (a, b) in [
+        ((9, 16), (9, 22)),
+        ((9, 16), (12, 19)),
+        ((9, 27), (12, 30)),
+        ((12, 27), (9, 30)),
+        ((9, 35), (9, 40)),
+        ((9, 37), (12, 35)),
+    ] {
+        c.line(a, b, rune);
+    }
+    c.outline()
+}
+
+fn frost_bloom() -> Canvas {
+    let petal: Rgb = [150, 214, 255];
+    let mut c = Canvas::new(13, 15);
+    c.line((6, 8), (6, 13), [70, 120, 90]);
+    c.line((6, 12), (3, 10), [70, 120, 90]);
+    c.ellipse((6.5, 5.0), (4.5, 4.0), petal);
+    c.ellipse((6.5, 5.0), (1.6, 1.6), [250, 250, 220]);
+    for (x, y) in [(4, 2), (9, 2), (4, 7), (9, 7)] {
+        c.set(x, y, shade(petal, 0.7));
+    }
+    c.outline()
+}
+
+pub fn chest(open: bool) -> Canvas {
+    let mut c = Canvas::new(20, 18);
+    c.rect(2, 8, 16, 9, WOOD);
+    c.rect(2, 11, 16, 1, shade(WOOD, 0.6));
+    if open {
+        c.rect(2, 2, 16, 5, shade(WOOD, 0.6));
+        c.rect(3, 7, 14, 2, [30, 22, 22]);
+    } else {
+        c.rect(2, 4, 16, 5, shade(WOOD, 1.2));
+        c.rect(9, 7, 2, 4, [226, 186, 90]);
+    }
+    for x in [2, 17] {
+        c.rect(x, if open { 2 } else { 4 }, 1, 13, [206, 168, 84]);
+    }
+    c.outline()
+}
+
+pub fn element_colour(element: Element) -> Rgb {
+    match element {
+        Element::Fire => [255, 130, 50],
+        Element::Lightning => [150, 170, 255],
+        Element::Wind => [170, 240, 210],
+    }
+}
+
+/// The equipped weapon, pointing right with the grip at the left edge. Twin swords are drawn
+/// once per hand.
+pub fn weapon(id: WeaponId) -> Canvas {
+    let weapon = id.stats();
+    let masterwork = weapon.price > 200;
+    let blade: Rgb = if masterwork {
+        [176, 214, 240]
+    } else {
+        [190, 196, 206]
+    };
+    let grip: Rgb = if masterwork {
+        [210, 170, 80]
+    } else {
+        LEATHER_GRIP
+    };
+    let sword = |length: i32, thickness: i32| {
+        let mut c = Canvas::new(length + 8, 9);
+        c.rect(1, 4, 4, 1, grip);
+        c.rect(5, 2, 1, 5, grip);
+        c.rect(6, 4 - thickness / 2, length, thickness, blade);
+        c.rect(6, 4, length, 1, shade(blade, 0.75));
+        c
+    };
+    match weapon.kind {
+        WeaponKind::OneHanded => sword(13, 2),
+        WeaponKind::TwoHanded => sword(20, 3),
+        WeaponKind::TwinBlades => sword(15, 1),
+        WeaponKind::Bow => {
+            let mut c = Canvas::new(12, 22);
+            for (a, b) in [((3, 2), (8, 7)), ((8, 7), (8, 14)), ((8, 14), (3, 19))] {
+                c.line(a, b, grip);
+                c.line((a.0 + 1, a.1), (b.0 + 1, b.1), shade(grip, 0.7));
+            }
+            c.line((3, 2), (3, 19), [220, 220, 210]);
+            c
+        }
+        WeaponKind::Magic(element) => {
+            let glow = element_colour(element);
+            // A short, thin wand that ends in a pointed shard of crystal.
+            let mut c = Canvas::new(13, 5);
+            c.rect(1, 2, 7, 1, grip);
+            c.rect(7, 1, 2, 3, glow);
+            c.rect(9, 2, 2, 1, glow);
+            c.set(8, 2, [255, 255, 255]);
+            c
+        }
+    }
+    .outline()
+}
+
+const LEATHER_GRIP: Rgb = [104, 70, 46];
+
+pub fn arrow() -> Canvas {
+    let mut c = Canvas::new(14, 5);
+    c.rect(1, 2, 10, 1, WOOD);
+    c.rect(10, 1, 2, 3, [210, 214, 222]);
+    c.rect(1, 1, 2, 3, [220, 220, 220]);
+    c
+}
+
+/// A glowing ball with a fading tail, flying right.
+pub fn bolt(element: Element) -> Canvas {
+    let colour = element_colour(element);
+    let (width, height) = match element {
+        Element::Fire => (18, 11),
+        Element::Lightning => (20, 7),
+        Element::Wind => (18, 25),
+    };
+    let mut c = Canvas::new(width, height);
+    let middle = (height - 1) as f32 / 2.0;
+    for y in 0..height {
+        for x in 0..width {
+            let along = x as f32 / width as f32;
+            let off = (y as f32 - middle).abs() / (middle + 0.5);
+            let strength = match element {
+                // A crescent: bright where the distance from the left focus is right.
+                Element::Wind => {
+                    let bend = along + off * off * 0.55;
+                    1.0 - (bend - 0.8).abs() * 4.0
+                }
+                Element::Lightning => {
+                    let zigzag = ((x % 6) as f32 / 3.0 - 1.0) * 0.5;
+                    let side = (y as f32 - middle) / (middle + 0.5);
+                    1.0 - (side - zigzag).abs() * 2.2
+                }
+                Element::Fire => along * 1.5 - off,
+            };
+            if strength > 0.1 {
+                let core = (strength - 0.5).max(0.0);
+                let lit = colour.map(|ch| (ch as f32 + core * 200.0).min(255.0) as u8);
+                c.set_alpha(x, y, lit, (strength.min(1.0) * 255.0) as u8);
+            }
+        }
+    }
+    c
+}
+
+/// A white crescent that sweeps to the right, tinted and scaled per swing.
+pub fn slash() -> Canvas {
+    let mut c = Canvas::new(32, 48);
+    for y in 0..48 {
+        for x in 0..32 {
+            let (dx, dy) = (x as f32 + 2.0, y as f32 - 23.5);
+            let (radius, angle) = (dx.hypot(dy), dy.atan2(dx).abs());
+            let edge = 30.0;
+            let width = 11.0 * (1.0 - angle / 1.25);
+            if radius < edge && radius > edge - width {
+                let alpha = 220.0 * (1.0 - (edge - radius) / width);
+                c.set_alpha(x, y, [255, 255, 255], alpha as u8);
+            }
+        }
+    }
+    c
+}
+
+pub fn burst() -> Canvas {
+    let mut c = Canvas::new(48, 48);
+    for y in 0..48 {
+        for x in 0..48 {
+            let distance = (x as f32 - 23.5).hypot(y as f32 - 23.5) / 24.0;
+            let ragged = distance + 0.18 * hash_unit(3, x / 3, y / 3);
+            if ragged < 1.0 {
+                let alpha = 240.0 * (1.0 - ragged * 0.7);
+                c.set_alpha(x, y, [255, 255, 255], alpha as u8);
+            }
+        }
+    }
+    c
+}
+
+pub fn shadow() -> Canvas {
+    let mut c = Canvas::new(16, 6);
+    c.ellipse((8.0, 3.0), (8.0, 3.0), [8, 8, 16]);
+    for y in 0..6 {
+        for x in 0..16 {
+            let (dx, dy) = ((x as f32 - 7.5) / 8.0, (y as f32 - 2.5) / 3.0);
+            if dx * dx + dy * dy <= 1.0 {
+                c.set_alpha(x, y, [8, 8, 16], 90);
+            }
+        }
+    }
+    c
+}

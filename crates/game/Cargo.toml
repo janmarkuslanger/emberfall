@@ -1,0 +1,22 @@
+[package]
+name = "emberfall"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+bevy = { version = "0.20.1", default-features = false, features = [
+    "2d",
+    "ui",
+    "bevy_audio",
+    "wav",
+    "serialize",
+] }
+emberfall-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints.clippy]
+# Systems declare everything they access as parameters, so long lists and query types are normal.
+too_many_arguments = "allow"
+type_complexity = "allow"

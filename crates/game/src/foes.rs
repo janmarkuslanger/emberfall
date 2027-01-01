@@ -1,0 +1,405 @@
+//! Foes: where they appear and how they fight.
+
+use std::collections::HashSet;
+
+use bevy::prelude::*;
+use bevy::sprite::Anchor;
+use emberfall_core::foe::{FoeKind, Tactic};
+use emberfall_core::places::PlaceId;
+use emberfall_core::weapon::Element;
+use emberfall_core::world::{TILE, tile_at, tile_centre};
+
+use crate::actor::{Actor, shadow, standing_at};
+use crate::art::Art;
+use crate::combat::{Shot, ShotKind, Wound};
+use crate::player::{OUT_OF_SIGHT, Player};
+use crate::{Dice, Land, Play, Scene};
+
+const HALF_WIDTH: f32 = 4.0;
+/// Time between raising a weapon and striking, in which the hero can evade.
+const WINDUP: f32 = 0.38;
+/// Garrisons take their posts within the first distance and leave beyond the second.
+const GARRISON_ARRIVES: f32 = 32.0 * TILE;
+const GARRISON_LEAVES: f32 = 50.0 * TILE;
+const MAX_ROAMING: usize = 6;
+const SECONDS_BETWEEN_ROAMERS: f32 = 3.0;
+
+#[derive(Component)]
+pub struct Foe {
+    pub kind: FoeKind,
+    pub health: f32,
+    /// Seconds of fire left.
+    pub burning: f32,
+    pub push: Vec2,
+    pub flinch: f32,
+    /// Whether it is after the hero.
+    pub alert: bool,
+    home: Vec2,
+    cooldown: f32,
+    windup: Option<f32>,
+    /// Aimless walking while nothing is going on.
+    stroll: Vec2,
+    stroll_left: f32,
+}
+
+impl Foe {
+    pub fn new(kind: FoeKind, home: Vec2) -> Self {
+        Self {
+            kind,
+            health: kind.stats().health,
+            burning: 0.0,
+            push: Vec2::ZERO,
+            flinch: 0.0,
+            alert: false,
+            home,
+            cooldown: 0.5,
+            windup: None,
+            stroll: Vec2::ZERO,
+            stroll_left: 0.0,
+        }
+    }
+
+    pub fn stats(&self) -> emberfall_core::foe::Foe {
+        self.kind.stats()
+    }
+
+    /// Middle of the body, given the transform at its feet.
+    pub fn centre(&self, transform: &Transform) -> Vec2 {
+        transform.translation.truncate() + Vec2::Y * self.stats().radius
+    }
+}
+
+/// What brought a foe into the world, and hence what removes it.
+#[derive(Component, Clone, Copy, PartialEq)]
+enum Origin {
+    Garrison(PlaceId),
+    Roaming,
+}
+
+/// Places whose garrison is currently in the world.
+#[derive(Resource, Default)]
+struct Manned(HashSet<PlaceId>);
+
+#[derive(Component)]
+struct HealthBar;
+
+pub fn plugin(app: &mut App) {
+    app.init_resource::<Manned>()
+        .add_systems(OnEnter(Scene::World), |mut manned: ResMut<Manned>| {
+            manned.0.clear();
+        })
+        .add_systems(
+            Update,
+            (man_garrisons, send_roamers, fight)
+                .chain()
+                .in_set(Play::Act),
+        )
+        .add_systems(Update, show_health.in_set(Play::Present));
+}
+
+fn spawn_foe(commands: &mut Commands, art: &Art, kind: FoeKind, at: Vec2, origin: Origin) {
+    let stats = kind.stats();
+    // Chieftains and kings are drawn like their followers, only larger.
+    let scale = match kind {
+        FoeKind::BanditChief => 1.25,
+        FoeKind::BarrowKing => 1.4,
+        FoeKind::CinderLord => 1.6,
+        FoeKind::FenWitch => 1.15,
+        _ => 1.0,
+    };
+    commands
+        .spawn((
+            DespawnOnExit(Scene::World),
+            Foe::new(kind, at),
+            origin,
+            Actor::bundle(art.foes[&kind].clone()),
+            standing_at(at.x, at.y).with_scale(Vec2::splat(scale).extend(1.0)),
+        ))
+        .with_children(|parent| {
+            parent.spawn(shadow(art, stats.radius * 2.1));
+            let top = match kind {
+                FoeKind::Dragon => 64.0,
+                FoeKind::FrostTroll => 41.0,
+                FoeKind::Wolf | FoeKind::Spider => 21.0,
+                _ => 28.0,
+            };
+            let width = stats.radius * 2.4;
+            for (colour, layer) in [
+                (Color::srgba(0.05, 0.04, 0.06, 0.8), 0.0003),
+                (Color::srgb(0.78, 0.2, 0.18), 0.0004),
+            ] {
+                let mut bar = parent.spawn((
+                    Sprite {
+                        color: colour,
+                        custom_size: Some(Vec2::new(width, 2.0)),
+                        ..default()
+                    },
+                    Anchor::CENTER_LEFT,
+                    Transform::from_xyz(-width / 2.0, top, layer),
+                    Visibility::Hidden,
+                ));
+                if layer > 0.00035 {
+                    bar.insert(HealthBar);
+                }
+            }
+        });
+}
+
+fn man_garrisons(
+    mut commands: Commands,
+    art: Res<Art>,
+    session: Res<crate::Session>,
+    mut manned: ResMut<Manned>,
+    foes: Query<(Entity, &Origin)>,
+) {
+    let hero = Vec2::from(session.position);
+    for place in PlaceId::ALL {
+        let centre = place.info().tile;
+        let distance = hero.distance(tile_centre(centre).into());
+        if distance > GARRISON_LEAVES && manned.0.remove(&place) {
+            for (entity, origin) in &foes {
+                if *origin == Origin::Garrison(place) {
+                    commands.entity(entity).despawn();
+                }
+            }
+        } else if distance < GARRISON_ARRIVES && manned.0.insert(place) {
+            for (kind, offset) in place.garrison() {
+                if session.journal.is_slain(*kind) {
+                    continue;
+                }
+                let at = tile_centre((centre.0 + offset.0, centre.1 + offset.1));
+                spawn_foe(
+                    &mut commands,
+                    &art,
+                    *kind,
+                    at.into(),
+                    Origin::Garrison(place),
+                );
+            }
+        }
+    }
+}
+
+/// Keeps a few foes roaming the wilds just out of sight, and forgets those left far behind.
+fn send_roamers(
+    mut commands: Commands,
+    time: Res<Time>,
+    art: Res<Art>,
+    land: Res<Land>,
+    session: Res<crate::Session>,
+    mut dice: ResMut<Dice>,
+    mut wait: Local<f32>,
+    foes: Query<(Entity, &Origin, &Transform)>,
+) {
+    let hero = Vec2::from(session.position);
+    let mut roaming = 0;
+    for (entity, origin, transform) in &foes {
+        if *origin != Origin::Roaming {
+            continue;
+        }
+        if transform.translation.truncate().distance(hero) > OUT_OF_SIGHT * 1.8 {
+            commands.entity(entity).despawn();
+        } else {
+            roaming += 1;
+        }
+    }
+    *wait -= time.delta_secs();
+    if *wait > 0.0 || roaming >= MAX_ROAMING {
+        return;
+    }
+    *wait = SECONDS_BETWEEN_ROAMERS;
+    let direction = Vec2::from_angle(dice.range(0.0, std::f32::consts::TAU));
+    let at = hero + direction * dice.range(OUT_OF_SIGHT, OUT_OF_SIGHT * 1.4);
+    let tile = tile_at(at.x, at.y);
+    if let Some(kind) = land.roaming_foe(tile, dice.unit()) {
+        let at = tile_centre(tile).into();
+        spawn_foe(&mut commands, &art, kind, at, Origin::Roaming);
+    }
+}
+
+fn fight(
+    mut commands: Commands,
+    time: Res<Time>,
+    land: Res<Land>,
+    art: Res<Art>,
+    mut dice: ResMut<Dice>,
+    player: Single<&Transform, (With<Player>, Without<Foe>)>,
+    mut foes: Query<(Entity, &mut Foe, &mut Actor, &mut Transform, &mut Sprite)>,
+    mut wounds: MessageWriter<Wound>,
+) {
+    let dt = time.delta_secs();
+    let hero = player.translation.truncate();
+    let bodies: Vec<_> = foes
+        .iter()
+        .map(|(entity, foe, _, transform, _)| {
+            (entity, transform.translation.truncate(), foe.stats().radius)
+        })
+        .collect();
+
+    for (entity, mut foe, mut actor, mut transform, mut sprite) in &mut foes {
+        let stats = foe.stats();
+        let at = transform.translation.truncate();
+        let towards = hero - at;
+        let distance = towards.length();
+        let direction = towards.normalize_or_zero();
+        foe.cooldown -= dt;
+        foe.flinch -= dt;
+
+        if distance < stats.sight {
+            foe.alert = true;
+        } else if foe.alert && distance > stats.sight * 2.2 {
+            // Lost track of the hero: back to the post, and recover.
+            foe.alert = false;
+            foe.windup = None;
+            foe.health = stats.health;
+        }
+
+        let mut velocity = Vec2::ZERO;
+        if let Some(left) = foe.windup {
+            foe.windup = Some(left - dt);
+            if left - dt <= 0.0 {
+                foe.windup = None;
+                foe.cooldown = stats.interval;
+                strike(&mut commands, &art, &foe, &transform, hero, &mut wounds);
+            }
+        } else if foe.alert {
+            let in_reach = match stats.tactic {
+                Tactic::Melee => distance < stats.reach,
+                Tactic::Ranged | Tactic::Caster(_) => distance < stats.reach,
+                Tactic::Dragon => distance < stats.sight * 0.9,
+            };
+            if in_reach && foe.cooldown <= 0.0 {
+                foe.windup = Some(WINDUP);
+            } else {
+                velocity = match stats.tactic {
+                    Tactic::Ranged | Tactic::Caster(_) if distance < stats.reach * 0.5 => {
+                        -direction
+                    }
+                    Tactic::Ranged | Tactic::Caster(_) if in_reach => Vec2::ZERO,
+                    _ if distance < stats.reach * 0.7 => Vec2::ZERO,
+                    _ => direction,
+                } * stats.speed;
+            }
+        } else if at.distance(foe.home) > 60.0 {
+            velocity = (foe.home - at).normalize_or_zero() * stats.speed * 0.7;
+        } else {
+            foe.stroll_left -= dt;
+            if foe.stroll_left <= 0.0 {
+                foe.stroll_left = dice.range(1.0, 3.5);
+                foe.stroll = if dice.chance(0.5) {
+                    Vec2::ZERO
+                } else {
+                    Vec2::from_angle(dice.range(0.0, std::f32::consts::TAU))
+                };
+            }
+            velocity = foe.stroll * stats.speed * 0.3;
+        }
+
+        // Keep foes from standing inside each other.
+        let mut crowding = Vec2::ZERO;
+        for (other, place, radius) in &bodies {
+            let apart = at - *place;
+            let wanted = (radius + stats.radius) * 0.8;
+            if *other != entity && apart.length() < wanted {
+                crowding += apart.normalize_or(Vec2::X) * 40.0;
+            }
+        }
+
+        let by = (velocity + crowding + foe.push) * dt;
+        foe.push *= (-9.0 * dt).exp();
+        let (x, y) = land.slide((at.x, at.y), (by.x, by.y), HALF_WIDTH);
+        transform.translation.x = x;
+        transform.translation.y = y;
+
+        actor.velocity = velocity;
+        actor.gaze = foe.alert.then_some(direction);
+        sprite.color = if foe.flinch > 0.0 {
+            Color::srgb(1.0, 0.4, 0.35)
+        } else if foe.windup.is_some() {
+            Color::srgb(1.0, 0.8, 0.35)
+        } else if foe.burning > 0.0 {
+            Color::srgb(1.0, 0.65, 0.45)
+        } else {
+            Color::WHITE
+        };
+    }
+}
+
+/// Carries out an attack once its windup is over.
+fn strike(
+    commands: &mut Commands,
+    art: &Art,
+    foe: &Foe,
+    transform: &Transform,
+    hero: Vec2,
+    wounds: &mut MessageWriter<Wound>,
+) {
+    let stats = foe.stats();
+    let from = foe.centre(transform);
+    let target = hero + Vec2::Y * 9.0;
+    let Some(direction) = (target - from).try_normalize() else {
+        return;
+    };
+    let distance = transform.translation.truncate().distance(hero);
+    let mut shoot = |kind, direction: Vec2, range| {
+        let muzzle = from + direction * stats.radius;
+        Shot::spawn(
+            commands,
+            art,
+            kind,
+            muzzle,
+            direction,
+            range,
+            stats.damage,
+            true,
+        );
+    };
+    match stats.tactic {
+        Tactic::Ranged => shoot(ShotKind::Arrow, direction, stats.reach * 1.6),
+        Tactic::Caster(element) => {
+            shoot(ShotKind::Spell(element), direction, stats.reach * 1.5);
+        }
+        Tactic::Dragon if distance > stats.reach => {
+            for step in -2..=2 {
+                let angle = Vec2::from_angle(step as f32 * 0.22);
+                shoot(
+                    ShotKind::Spell(Element::Fire),
+                    angle.rotate(direction),
+                    stats.sight,
+                );
+            }
+        }
+        // Stepping back during the windup evades the blow.
+        Tactic::Melee | Tactic::Dragon if distance < stats.reach * 1.2 => {
+            wounds.write(Wound {
+                damage: stats.damage,
+                push: direction * 110.0,
+            });
+        }
+        Tactic::Melee | Tactic::Dragon => {}
+    }
+}
+
+fn show_health(
+    foes: Query<(&Foe, &Children)>,
+    mut bars: Query<(&mut Sprite, &mut Visibility, Has<HealthBar>), Without<Foe>>,
+) {
+    for (foe, children) in &foes {
+        let stats = foe.stats();
+        let share = (foe.health / stats.health).clamp(0.0, 1.0);
+        // The shadow is the first child; the bars follow.
+        for child in children.iter().skip(1) {
+            let Ok((mut sprite, mut visibility, is_fill)) = bars.get_mut(child) else {
+                continue;
+            };
+            visibility.set_if_neq(if share < 1.0 {
+                Visibility::Inherited
+            } else {
+                Visibility::Hidden
+            });
+            if is_fill {
+                sprite.custom_size = Some(Vec2::new(stats.radius * 2.4 * share, 2.0));
+            }
+        }
+    }
+}

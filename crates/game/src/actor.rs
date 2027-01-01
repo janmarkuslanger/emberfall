@@ -1,0 +1,84 @@
+//! What all moving figures share: poses, walking animation and draw order.
+
+use bevy::prelude::*;
+use bevy::sprite::Anchor;
+
+use crate::Play;
+use crate::art::{Art, Poses};
+
+/// Draw order of things standing on the ground: further south is drawn in front.
+pub fn depth(y: f32) -> f32 {
+    10.0 - y * 0.001
+}
+
+/// Places something by the point where it touches the ground.
+pub fn standing_at(x: f32, y: f32) -> Transform {
+    Transform::from_xyz(x, y, depth(y))
+}
+
+#[derive(Component)]
+pub struct Actor {
+    poses: Poses,
+    /// Current velocity; drives the stride and where the figure looks.
+    pub velocity: Vec2,
+    /// Direction to face while standing or fighting, overriding the walking direction.
+    pub gaze: Option<Vec2>,
+    stride: f32,
+}
+
+impl Actor {
+    pub fn new(poses: Poses) -> Self {
+        Self {
+            poses,
+            velocity: Vec2::ZERO,
+            gaze: None,
+            stride: 0.0,
+        }
+    }
+
+    /// The sprite, anchored at its feet, plus the figure itself.
+    pub fn bundle(poses: Poses) -> (Sprite, Anchor, Self) {
+        let sprite = Sprite::from_image(poses.pose(false, 0));
+        (sprite, Anchor::BOTTOM_CENTER, Self::new(poses))
+    }
+}
+
+pub fn shadow(art: &Art, width: f32) -> (Sprite, Transform) {
+    (
+        Sprite {
+            image: art.shadow.clone(),
+            custom_size: Some(Vec2::new(width, width * 0.38)),
+            ..default()
+        },
+        Transform::from_xyz(0.0, 0.5, -0.0005),
+    )
+}
+
+pub fn plugin(app: &mut App) {
+    app.add_systems(Update, animate.in_set(Play::Present));
+}
+
+fn animate(time: Res<Time>, mut actors: Query<(&mut Actor, &mut Sprite, &mut Transform)>) {
+    for (mut actor, mut sprite, mut transform) in &mut actors {
+        transform.translation.z = depth(transform.translation.y);
+        let speed = actor.velocity.length();
+        let step = if speed < 5.0 {
+            actor.stride = 0.0;
+            0
+        } else {
+            actor.stride += time.delta_secs() * speed / 14.0;
+            1 + actor.stride as usize % 2
+        };
+        let look = actor.gaze.unwrap_or(actor.velocity);
+        if look.length_squared() < 0.01 {
+            continue;
+        }
+        if look.x.abs() > 0.1 {
+            sprite.flip_x = look.x < 0.0;
+        }
+        let pose = actor.poses.pose(look.y > look.x.abs(), step);
+        if sprite.image != pose {
+            sprite.image = pose;
+        }
+    }
+}
