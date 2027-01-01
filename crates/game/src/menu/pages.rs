@@ -4,6 +4,7 @@ use emberfall_core::adventure::{Adventure, Ware};
 use emberfall_core::hero::{Attribute, Attributes, Class, Gender, Hero, Race};
 use emberfall_core::items::{Icon, ItemId};
 use emberfall_core::people::PersonId;
+use emberfall_core::places::PlaceId;
 use emberfall_core::quest::{Clue, QuestId, Task};
 use emberfall_core::weapon::WeaponId;
 
@@ -44,6 +45,8 @@ pub enum Page {
     /// Something from the pack, to look at or to read.
     Item(ItemId),
     Shop(PersonId),
+    /// Improving weapons with someone who knows about them.
+    Forge(PersonId),
     /// A message that has to be acknowledged, and the page to show after that.
     Notice(String, Option<Box<Page>>),
     /// Lists the controls and their keys.
@@ -98,6 +101,8 @@ pub enum Action {
     Accept(QuestId),
     Track(QuestId),
     Buy(Ware),
+    Sell(WeaponId),
+    Improve(WeaponId),
     Equip(WeaponId),
     DrinkHealth,
     DrinkMana,
@@ -434,13 +439,16 @@ pub fn world_page(page: &Page, adventure: &Adventure, bindings: &Bindings) -> Vi
         Page::Journal => quest_log::list(adventure),
         Page::Entry(quest) => quest_log::entry(*quest, adventure),
         Page::Map(scale) => {
+            let journal = &adventure.journal;
+            let found = PlaceId::ALL.into_iter().filter(|p| journal.is_discovered(*p));
+            let found = format!("{} of {} places found", found.count(), PlaceId::ALL.len());
             let (other, label) = match scale {
                 Scale::Surroundings => (Scale::World, "Show the whole world"),
                 Scale::World => (Scale::Surroundings, "Show the surroundings"),
             };
             View {
                 picture: Some(Picture::Map(*scale)),
-                ..View::new("Map", "")
+                ..View::new("Map", found)
                     .row(label, Action::Open(Page::Map(other)))
                     .row("Close", Action::Close)
             }
@@ -453,6 +461,7 @@ pub fn world_page(page: &Page, adventure: &Adventure, bindings: &Bindings) -> Vi
         Page::Reward(quest) => dialogue::reward(*quest, adventure),
         Page::Item(item) => dialogue::item(*item),
         Page::Shop(person) => pack::shop(*person, adventure),
+        Page::Forge(person) => pack::forge(*person, adventure),
         Page::Notice(text, next) => notice(text, next.as_deref()),
         Page::Keys => keys(bindings, Page::Pause),
         Page::PressKey(control) => press_key(*control, bindings),

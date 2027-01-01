@@ -291,3 +291,19 @@ fn every_far_country_has_a_city() {
         }
     }
 }
+
+#[test]
+fn the_far_countries_are_more_perilous_than_home() {
+    for seed in SEEDS {
+        let around = |place: PlaceId| {
+            let (area, position) = refuge(place);
+            peril(seed, area, position)
+        };
+        assert_eq!(around(PlaceId::Hearthvale), 1.0);
+        assert!(around(PlaceId::Highspire) > around(PlaceId::Elarion));
+        assert!(
+            around(PlaceId::BlueDepths) > 1.5,
+            "caves are like their land"
+        );
+    }
+}

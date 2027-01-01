@@ -8,6 +8,7 @@ use emberfall_core::hero::BLESSING_POINTS;
 use emberfall_core::people::{PersonId, small_talk};
 use emberfall_core::places::{PlaceId, PlaceKind};
 use emberfall_core::quest::{Deed, Task};
+use emberfall_core::world::peril;
 use emberfall_core::world::{AreaId, Portal, chest, distance, tile_at, tile_centre};
 
 use crate::actor::{Actor, shadow, standing_at};
@@ -26,7 +27,8 @@ const ARMS_LENGTH: f32 = 34.0;
 const STROLL_SPEED: f32 = 16.0;
 const STROLL_REACH: f32 = 36.0;
 const BLOOM_HEALS: f32 = 8.0;
-const DISCOVERY_XP: u32 = 10;
+/// In the lands where one sets out. More perilous ones teach more.
+const DISCOVERY_XP: f32 = 15.0;
 
 #[derive(Component, Clone, Copy)]
 pub enum Interactable {
@@ -259,14 +261,9 @@ fn interact(
         Interactable::Chest(place) => {
             show(&art.open_chest);
             commands.entity(entity).remove::<Interactable>();
-            if let Some((treasure, progress)) = session.open_chest(place) {
-                toasts.push(format!(
-                    "Found {} gold, {} health and {} mana potions",
-                    treasure.gold, treasure.health_potions, treasure.mana_potions
-                ));
-                if treasure.heirloom {
-                    let heirloom = session.hero.class.heirloom().stats().name;
-                    toasts.push(format!("Found a legendary weapon: {heirloom}"));
+            if let Some((spoils, progress)) = session.open_chest(place) {
+                for spoil in spoils {
+                    toasts.found(spoil);
                 }
                 toasts.progress(&progress, session.hero.level);
             }
@@ -353,7 +350,8 @@ fn discover(mut session: ResMut<Session>, mut toasts: ResMut<Toasts>) {
         if info.kind == PlaceKind::StandingStone {
             toasts.push("The stone whispers a name: Vharnoth...");
         }
-        let levels = session.hero.gain_xp(DISCOVERY_XP);
+        let peril = peril(session.seed, session.area, session.position);
+        let levels = session.hero.gain_xp((DISCOVERY_XP * peril) as u32);
         toasts.levels(levels, session.hero.level);
         toasts.progress(&progress, session.hero.level);
     }

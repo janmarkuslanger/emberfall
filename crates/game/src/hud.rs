@@ -2,8 +2,10 @@
 
 use bevy::prelude::*;
 use emberfall_core::adventure::Progress;
+use emberfall_core::adventure::Spoil;
 use emberfall_core::places::PlaceId;
 use emberfall_core::quest::{Event, Goal, QuestId};
+use emberfall_core::weapon::Tier;
 use emberfall_core::weapon::WeaponId;
 use emberfall_core::world::{AreaId, TILE, tile_centre, way_in};
 
@@ -31,6 +33,25 @@ impl Toasts {
         if self.0.len() > MAX_TOASTS {
             self.0.remove(0);
         }
+    }
+
+    pub fn found(&mut self, spoil: Spoil) {
+        let many = |count: u32| if count == 1 { "" } else { "s" };
+        self.push(match spoil {
+            Spoil::Gold(gold) => format!("Found {gold} gold"),
+            Spoil::HealthPotions(n) => format!("Found {n} health potion{}", many(n)),
+            Spoil::ManaPotions(n) => format!("Found {n} mana potion{}", many(n)),
+            Spoil::Ore(ore) => format!("Found {ore} ember ore"),
+            Spoil::Weapon(weapon) => {
+                let weapon = weapon.stats();
+                let praise = match weapon.tier {
+                    Tier::Legendary => "a legendary weapon",
+                    Tier::Fine => "a fine weapon",
+                    _ => "a weapon",
+                };
+                format!("Found {praise}: {}", weapon.name)
+            }
+        });
     }
 
     pub fn levels(&mut self, gained: u32, level: u32) {
@@ -256,7 +277,7 @@ fn update_labels(
             Label::Status => format!("{}  Level {}  {} gold", hero.name, hero.level, hero.gold),
             Label::Pack => format!(
                 "{}\n{}\n\nHealth potions [{}]  {}\nMana potions [{}]  {}",
-                hero.weapon().name,
+                hero.label_of(hero.equipped),
                 weapon_keys(&hero.weapons, hero.equipped),
                 controls.label(Control::HealthPotion),
                 hero.health_potions,

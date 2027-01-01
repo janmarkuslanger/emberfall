@@ -7,15 +7,20 @@ scattered across it.
 
 ## The world
 
-The open country is one continuous map without loading screens: the Heartlands and Greenwood with
-their villages and farms, and around them the dangerous lands, namely the spider-ridden Gloomwood,
-the Black Fen, the burning Ashlands, the Barrow Moors and the Frozen North with its wyrm. The name
-of a region appears on entering it.
+The open country is one continuous map of 2560 by 2560 tiles without loading screens. In the middle are
+the Heartlands and Greenwood with their villages and farms, and around them the spider-ridden
+Gloomwood, the Black Fen, the burning Ashlands, the Barrow Moors and the Frozen North with its wyrm.
+Further out lie the golden Amberwood in the west, the Drowned Coast and the desert of the Sunscar in
+the south, the Windplains in the east, the Shattered Peaks in the north-east and the nearly empty Pale
+Waste. The name of a region appears on entering it.
 
-Three walled cities, Aldermark, Saltmere and Frosthold, are maps of their own behind a gate. Every
-building in cities, villages and farms can be entered: stand at the door and press the interact
-key. Shops, taverns and smithies are furnished and inhabited but have no services yet. Caves are maps
-of their own as well: six chambers in the rock, and the deeper, the worse.
+Eight walled cities are maps of their own behind a gate: Aldermark, Saltmere and Frosthold in the old
+lands, and Elarion, Greywater, Qaresh, Ironmoor and Highspire beyond them. Every building in cities,
+villages and farms can be entered: stand at the door and press the interact key. Caves are maps of
+their own as well: six chambers in the rock, and the deeper, the worse.
+
+The map (M) is empty at first. It fills in as far as you have travelled, and places appear once you
+have found them or a quest has told you about them. It shows the surroundings or the whole world.
 
 ## Quests
 
@@ -66,6 +71,17 @@ Health and mana set the size of your reserves. Mana also drives spell damage, st
 blades and bows, and speed drives walking, attack rate and bows. Mana returns by itself a moment
 after the last spell; spirit makes it return sooner and faster.
 
+You set out with a single worn weapon, ten gold and one potion. Better weapons have to be found or
+bought:
+
+- **Chests** in camps, caves and ruins hold weapons that suit your class. The worst places hold
+  legendary ones.
+- **Fallen foes** sometimes carry a weapon, a potion or ember ore.
+- **Smiths and weapon traders** improve a weapon up to five times for gold and ember ore, and buy what
+  you no longer need.
+
+Foes are stronger the further you get from the Heartlands, and what they carry is better.
+
 Attributes rise in three ways:
 
 - **Levels:** each grants two points to spend in the pack.
@@ -73,8 +89,7 @@ Attributes rise in three ways:
   raises the price of the next.
 - **Shrines:** hidden in the wilds, each blesses an attribute once.
 
-The map shows cities and villages from the start. Everything else has to be found; trails that
-leave the roads show as gaps between the trees.
+Trails that leave the roads show as gaps between the trees. They lead to places worth finding.
 
 ## Controls
 
@@ -121,7 +136,7 @@ can be loaded; older ones are refused.
 
 The world consists of areas (`AreaId`): the outdoors and a map per city, building and cave. Each
 is generated from the seed of the hero when entered, and portals connect them. Only the outdoors
-stays in memory. City plans are tables in `world/city.rs`; rooms are drawn as text in
+stays in memory. City plans are tables in `world/city_plans.rs`; rooms are drawn as text in
 `world/interior.rs`.
 
 New quests, items, places, people, weapons and foes are entries in the tables in `crates/core/src`.

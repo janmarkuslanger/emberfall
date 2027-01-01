@@ -8,13 +8,14 @@ use emberfall_core::foe::{FoeKind, Tactic};
 use emberfall_core::places::{PlaceId, PlaceKind};
 use emberfall_core::quest::QuestId;
 use emberfall_core::weapon::Element;
+use emberfall_core::world::peril;
 use emberfall_core::world::{TILE, garrison, settlement_area, tile_at, tile_centre};
 
 use crate::actor::{Actor, shadow, standing_at};
 use crate::art::Art;
 use crate::combat::{Shot, ShotKind, Wound};
 use crate::player::{OUT_OF_SIGHT, Player};
-use crate::{Dice, Land, Play, Scene};
+use crate::{Dice, Land, Play, Scene, Session};
 
 const HALF_WIDTH: f32 = 4.0;
 /// Time between raising a weapon and striking, in which the hero can evade.
@@ -29,6 +30,8 @@ const SECONDS_BETWEEN_ROAMERS: f32 = 3.0;
 pub struct Foe {
     pub kind: FoeKind,
     pub health: f32,
+    /// How much stronger it is than others of its kind.
+    pub peril: f32,
     /// Seconds of fire left.
     pub burning: f32,
     pub push: Vec2,
@@ -44,10 +47,13 @@ pub struct Foe {
 }
 
 impl Foe {
-    pub fn new(kind: FoeKind, home: Vec2) -> Self {
+    pub fn new(kind: FoeKind, home: Vec2, peril: f32) -> Self {
+        // Named foes are the same wherever they live.
+        let peril = if kind.is_unique() { 1.0 } else { peril };
         Self {
             kind,
-            health: kind.stats().health,
+            health: kind.stats().health * peril,
+            peril,
             burning: 0.0,
             push: Vec2::ZERO,
             flinch: 0.0,
@@ -61,7 +67,13 @@ impl Foe {
     }
 
     pub fn stats(&self) -> emberfall_core::foe::Foe {
-        self.kind.stats()
+        let stats = self.kind.stats();
+        emberfall_core::foe::Foe {
+            health: stats.health * self.peril,
+            damage: stats.damage * self.peril,
+            xp: (stats.xp as f32 * self.peril) as u32,
+            ..stats
+        }
     }
 
     /// Middle of the body, given the transform at its feet.
@@ -100,7 +112,15 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, show_health.in_set(Play::Present));
 }
 
-pub fn spawn_foe(commands: &mut Commands, art: &Art, kind: FoeKind, at: Vec2, origin: Origin) {
+pub fn spawn_foe(
+    commands: &mut Commands,
+    art: &Art,
+    session: &Session,
+    kind: FoeKind,
+    at: Vec2,
+    origin: Origin,
+) {
+    let peril = peril(session.seed, session.area, at.into());
     let stats = kind.stats();
     // Chieftains and kings are drawn like their followers, only larger.
     let scale = match kind {
@@ -113,7 +133,7 @@ pub fn spawn_foe(commands: &mut Commands, art: &Art, kind: FoeKind, at: Vec2, or
     commands
         .spawn((
             DespawnOnExit(Scene::World),
-            Foe::new(kind, at),
+            Foe::new(kind, at, peril),
             origin,
             Actor::bundle(art.foes[&kind].clone()),
             standing_at(at.x, at.y).with_scale(Vec2::splat(scale).extend(1.0)),
@@ -152,7 +172,7 @@ pub fn spawn_foe(commands: &mut Commands, art: &Art, kind: FoeKind, at: Vec2, or
 fn man_garrisons(
     mut commands: Commands,
     art: Res<Art>,
-    session: Res<crate::Session>,
+    session: Res<Session>,
     mut manned: ResMut<Manned>,
     foes: Query<(Entity, &Origin)>,
 ) {
@@ -180,6 +200,7 @@ fn man_garrisons(
                 spawn_foe(
                     &mut commands,
                     &art,
+                    &session,
                     kind,
                     tile_centre(post).into(),
                     Origin::Garrison(place),
@@ -195,7 +216,7 @@ fn send_roamers(
     time: Res<Time>,
     art: Res<Art>,
     land: Res<Land>,
-    session: Res<crate::Session>,
+    session: Res<Session>,
     mut dice: ResMut<Dice>,
     mut wait: Local<f32>,
     foes: Query<(Entity, &Origin, &Transform)>,
@@ -222,7 +243,7 @@ fn send_roamers(
     let tile = tile_at(at.x, at.y);
     if let Some(kind) = land.roaming_foe(tile, dice.unit()) {
         let at = tile_centre(tile).into();
-        spawn_foe(&mut commands, &art, kind, at, Origin::Roaming);
+        spawn_foe(&mut commands, &art, &session, kind, at, Origin::Roaming);
     }
 }
 

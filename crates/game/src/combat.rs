@@ -415,15 +415,8 @@ fn land_strikes(
         }
 
         commands.entity(strike.target).despawn();
-        session.hero.gold += stats.gold;
-        if dice.chance(0.12) {
-            if dice.chance(0.5) {
-                session.hero.health_potions += 1;
-                toasts.push("Found a health potion");
-            } else {
-                session.hero.mana_potions += 1;
-                toasts.push("Found a mana potion");
-            }
+        for spoil in session.plunder(foe.kind, foe.peril, &mut dice.0) {
+            toasts.found(spoil);
         }
         if foe.kind.is_unique() {
             toasts.push(format!("{} has fallen", stats.name));

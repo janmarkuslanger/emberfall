@@ -9,14 +9,15 @@ use super::pages::{Action, Page, SLOTS_IN_A_ROW, Slotted, Thing, View};
 pub fn page(adventure: &Adventure) -> View {
     let hero = &adventure.hero;
     let body = format!(
-        "{} {}, {}\nLevel {}   {} / {} experience   {} gold",
+        "{} {}, {}\nLevel {}   {} / {} experience   {} gold   {} ember ore",
         hero.race.label(),
         hero.class.label(),
         hero.name,
         hero.level,
         hero.xp,
         hero.xp_for_next_level(),
-        hero.gold
+        hero.gold,
+        hero.ore
     );
     let mut view = contents(View::new("Pack", body), adventure);
     if hero.unspent_points > 0 {
@@ -66,7 +67,7 @@ fn contents(mut view: View, adventure: &Adventure) -> View {
         };
         let text = format!(
             "{}: {}, {:.0} damage{mana}{note}",
-            stats.name,
+            hero.label_of(*weapon),
             stats.kind.label(),
             hero.strike_damage(*weapon)
         );
@@ -142,6 +143,44 @@ pub fn shop(person: PersonId, adventure: &Adventure) -> View {
             view.note(text)
         };
     }
+    for weapon in &hero.weapons {
+        // The one in hand is not for sale.
+        if *weapon != hero.equipped && !person.info().wares.is_empty() {
+            view = view.row(
+                format!("Sell {}   {} gold", hero.label_of(*weapon), weapon.resale()),
+                Action::Sell(*weapon),
+            );
+        }
+    }
+    view.row("Back", Action::Open(Page::Talk(person)))
+}
+
+pub fn forge(person: PersonId, adventure: &Adventure) -> View {
+    let hero = &adventure.hero;
+    let body = format!(
+        "You carry {} gold and {} ember ore. Ore is found in chests and on fallen foes.",
+        hero.gold, hero.ore
+    );
+    let mut view = View::new(format!("{}'s Forge", person.info().name), body);
+    for weapon in &hero.weapons {
+        let name = hero.label_of(*weapon);
+        let now = hero.strike_damage(*weapon);
+        let Some((gold, ore)) = hero.upgrade_price(*weapon) else {
+            view = view.note(format!("{name}: {now:.0} damage, as good as it gets"));
+            continue;
+        };
+        let mut improved = hero.clone();
+        *improved.upgrades.entry(*weapon).or_default() += 1;
+        let text = format!(
+            "{name}: {now:.0} > {:.0} damage   {gold} gold, {ore} ore",
+            improved.strike_damage(*weapon)
+        );
+        view = if hero.gold >= gold && hero.ore >= ore {
+            view.row(text, Action::Improve(*weapon))
+        } else {
+            view.note(text)
+        };
+    }
     view.row("Back", Action::Open(Page::Talk(person)))
 }
 
@@ -190,5 +229,21 @@ mod tests {
                 .paper
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn a_smith_only_offers_what_can_be_paid() {
+        let mut adventure = adventure();
+        let staff = adventure.hero.equipped;
+        let offers = |adventure: &Adventure| {
+            let rows = forge(PersonId::Torvald, adventure).rows;
+            rows.iter()
+                .any(|row| row.action == Some(Action::Improve(staff)))
+        };
+        assert!(!offers(&adventure));
+        (adventure.hero.gold, adventure.hero.ore) = (500, 1);
+        assert!(offers(&adventure));
+        assert!(adventure.hero.improve_weapon(staff));
+        assert!(!offers(&adventure), "the next time takes more ore");
     }
 }

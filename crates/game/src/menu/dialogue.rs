@@ -120,6 +120,13 @@ pub fn talk(person: PersonId, adventure: &Adventure) -> View {
             Action::Open(Page::Shop(person)),
         );
     }
+    // Whoever sells weapons knows how to make them better.
+    if !person.info().wares.is_empty() {
+        view = view.row(
+            "\"Can you improve my weapons?\"  [Forge]",
+            Action::Open(Page::Forge(person)),
+        );
+    }
     view.row("\"Farewell.\"  [Leave]", Action::Close)
 }
 

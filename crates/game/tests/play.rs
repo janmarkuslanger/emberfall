@@ -161,7 +161,7 @@ impl Game {
     /// Puts a wolf right in front of the hero, who faces south, and fights until it is dead.
     fn slay_wolf(&mut self) {
         let at = self.hero_position() - Vec3::Y * 14.0;
-        let wolf = Foe::new(FoeKind::Wolf, at.truncate());
+        let wolf = Foe::new(FoeKind::Wolf, at.truncate(), 1.0);
         let wolf = self
             .app
             .world_mut()

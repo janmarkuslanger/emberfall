@@ -87,7 +87,7 @@ impl FoeKind {
             Self::Wolf => Foe {
                 name: "Wolf",
                 health: 36.0,
-                damage: 6.0,
+                damage: 7.0,
                 speed: 84.0,
                 interval: 1.0,
                 xp: 12,
@@ -96,7 +96,7 @@ impl FoeKind {
             Self::Bandit => Foe {
                 name: "Bandit",
                 health: 60.0,
-                damage: 9.0,
+                damage: 11.0,
                 speed: 66.0,
                 reach: 22.0,
                 xp: 20,
@@ -106,7 +106,7 @@ impl FoeKind {
             Self::BanditArcher => Foe {
                 name: "Bandit Archer",
                 health: 42.0,
-                damage: 8.0,
+                damage: 9.0,
                 speed: 60.0,
                 sight: 150.0,
                 reach: 130.0,
@@ -155,7 +155,7 @@ impl FoeKind {
             Self::Spider => Foe {
                 name: "Gloom Spider",
                 health: 44.0,
-                damage: 8.0,
+                damage: 9.0,
                 speed: 92.0,
                 sight: 95.0,
                 interval: 0.9,

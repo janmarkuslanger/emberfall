@@ -36,7 +36,18 @@ impl WeaponKind {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// How good a weapon is to begin with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Tier {
+    /// What one sets out with.
+    Worn,
+    Common,
+    Fine,
+    /// Only found in the far countries and the worst places.
+    Legendary,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum WeaponId {
     IronSword,
     SteelSword,
@@ -52,12 +63,24 @@ pub enum WeaponId {
     StormStaff,
     GaleStaff,
     TempestStaff,
+    RustySword,
+    CrookedBow,
+    ChippedKatanas,
+    CrackedStaff,
+    Dawnbreaker,
+    Mountainfall,
+    SnowAndSilence,
+    LastFarewell,
+    HeartOfTheWyrm,
+    ElderThunder,
+    TheOpenSky,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct Weapon {
     pub name: &'static str,
     pub kind: WeaponKind,
+    pub tier: Tier,
     /// Damage of a single strike before attributes.
     pub damage: f32,
     /// Seconds between attacks at base speed.
@@ -70,7 +93,7 @@ pub struct Weapon {
 }
 
 impl WeaponId {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 25] = [
         Self::IronSword,
         Self::SteelSword,
         Self::Greatsword,
@@ -85,14 +108,27 @@ impl WeaponId {
         Self::StormStaff,
         Self::GaleStaff,
         Self::TempestStaff,
+        Self::RustySword,
+        Self::CrookedBow,
+        Self::ChippedKatanas,
+        Self::CrackedStaff,
+        Self::Dawnbreaker,
+        Self::Mountainfall,
+        Self::SnowAndSilence,
+        Self::LastFarewell,
+        Self::HeartOfTheWyrm,
+        Self::ElderThunder,
+        Self::TheOpenSky,
     ];
 
     pub fn stats(self) -> Weapon {
         use Element::*;
+        use Tier::*;
         use WeaponKind::*;
-        let weapon = |name, kind, damage, interval, mana, reach, price| Weapon {
+        let weapon = |name, kind, tier, [damage, interval, mana, reach]: [f32; 4], price| Weapon {
             name,
             kind,
+            tier,
             damage,
             interval,
             mana,
@@ -100,35 +136,151 @@ impl WeaponId {
             price,
         };
         match self {
-            Self::IronSword => weapon("Iron Sword", OneHanded, 14.0, 0.45, 0.0, 28.0, 40),
-            Self::SteelSword => weapon("Steel Sword", OneHanded, 23.0, 0.45, 0.0, 28.0, 220),
-            Self::Greatsword => weapon("Greatsword", TwoHanded, 27.0, 0.9, 0.0, 36.0, 90),
+            Self::IronSword => weapon("Iron Sword", OneHanded, Common, [14.0, 0.45, 0.0, 28.0], 40),
+            Self::SteelSword => {
+                weapon("Steel Sword", OneHanded, Fine, [23.0, 0.45, 0.0, 28.0], 220)
+            }
+            Self::Greatsword => weapon("Greatsword", TwoHanded, Common, [27.0, 0.9, 0.0, 36.0], 90),
             Self::DragonboneGreatsword => weapon(
                 "Dragonbone Greatsword",
                 TwoHanded,
-                46.0,
-                0.9,
-                0.0,
-                38.0,
+                Fine,
+                [46.0, 0.9, 0.0, 38.0],
                 480,
             ),
-            Self::TwinKatanas => weapon("Twin Katanas", TwinBlades, 9.0, 0.5, 0.0, 27.0, 110),
-            Self::MoonlitKatanas => {
-                weapon("Moonlit Katanas", TwinBlades, 16.0, 0.48, 0.0, 28.0, 460)
-            }
-            Self::HuntingBow => weapon("Hunting Bow", Bow, 14.0, 0.6, 0.0, 210.0, 50),
-            Self::FrostwoodBow => weapon("Frostwood Bow", Bow, 24.0, 0.55, 0.0, 250.0, 260),
-            Self::EmberStaff => weapon("Ember Staff", Magic(Fire), 19.0, 0.7, 9.0, 170.0, 80),
-            Self::InfernoStaff => weapon("Inferno Staff", Magic(Fire), 33.0, 0.7, 13.0, 190.0, 450),
-            Self::SparkStaff => weapon("Spark Staff", Magic(Lightning), 13.0, 0.4, 6.0, 180.0, 80),
-            Self::StormStaff => weapon("Storm Staff", Magic(Lightning), 22.0, 0.4, 9.0, 200.0, 320),
-            Self::GaleStaff => weapon("Gale Staff", Magic(Wind), 11.0, 0.55, 6.0, 120.0, 80),
-            Self::TempestStaff => weapon("Tempest Staff", Magic(Wind), 20.0, 0.5, 9.0, 140.0, 300),
+            Self::TwinKatanas => weapon(
+                "Twin Katanas",
+                TwinBlades,
+                Common,
+                [9.0, 0.5, 0.0, 27.0],
+                110,
+            ),
+            Self::MoonlitKatanas => weapon(
+                "Moonlit Katanas",
+                TwinBlades,
+                Fine,
+                [16.0, 0.48, 0.0, 28.0],
+                460,
+            ),
+            Self::HuntingBow => weapon("Hunting Bow", Bow, Common, [14.0, 0.6, 0.0, 210.0], 50),
+            Self::FrostwoodBow => weapon("Frostwood Bow", Bow, Fine, [24.0, 0.55, 0.0, 250.0], 260),
+            Self::EmberStaff => weapon(
+                "Ember Staff",
+                Magic(Fire),
+                Common,
+                [19.0, 0.7, 9.0, 170.0],
+                80,
+            ),
+            Self::InfernoStaff => weapon(
+                "Inferno Staff",
+                Magic(Fire),
+                Fine,
+                [33.0, 0.7, 13.0, 190.0],
+                450,
+            ),
+            Self::SparkStaff => weapon(
+                "Spark Staff",
+                Magic(Lightning),
+                Common,
+                [13.0, 0.4, 6.0, 180.0],
+                80,
+            ),
+            Self::StormStaff => weapon(
+                "Storm Staff",
+                Magic(Lightning),
+                Fine,
+                [22.0, 0.4, 9.0, 200.0],
+                320,
+            ),
+            Self::GaleStaff => weapon(
+                "Gale Staff",
+                Magic(Wind),
+                Common,
+                [11.0, 0.55, 6.0, 120.0],
+                80,
+            ),
+            Self::TempestStaff => weapon(
+                "Tempest Staff",
+                Magic(Wind),
+                Fine,
+                [20.0, 0.5, 9.0, 140.0],
+                300,
+            ),
+            Self::RustySword => weapon("Rusty Sword", OneHanded, Worn, [9.0, 0.45, 0.0, 28.0], 8),
+            Self::CrookedBow => weapon("Crooked Bow", Bow, Worn, [9.0, 0.65, 0.0, 190.0], 8),
+            Self::ChippedKatanas => weapon(
+                "Chipped Katanas",
+                TwinBlades,
+                Worn,
+                [6.0, 0.5, 0.0, 27.0],
+                8,
+            ),
+            Self::CrackedStaff => weapon(
+                "Cracked Staff",
+                Magic(Fire),
+                Worn,
+                [12.0, 0.75, 8.0, 150.0],
+                8,
+            ),
+            Self::Dawnbreaker => weapon(
+                "Dawnbreaker",
+                OneHanded,
+                Legendary,
+                [35.0, 0.43, 0.0, 30.0],
+                900,
+            ),
+            Self::Mountainfall => weapon(
+                "Mountainfall",
+                TwoHanded,
+                Legendary,
+                [70.0, 0.9, 0.0, 40.0],
+                1200,
+            ),
+            Self::SnowAndSilence => weapon(
+                "Snow and Silence",
+                TwinBlades,
+                Legendary,
+                [25.0, 0.46, 0.0, 29.0],
+                1200,
+            ),
+            Self::LastFarewell => weapon(
+                "Last Farewell",
+                Bow,
+                Legendary,
+                [37.0, 0.52, 0.0, 270.0],
+                1000,
+            ),
+            Self::HeartOfTheWyrm => weapon(
+                "Heart of the Wyrm",
+                Magic(Fire),
+                Legendary,
+                [50.0, 0.68, 16.0, 200.0],
+                1200,
+            ),
+            Self::ElderThunder => weapon(
+                "Elder Thunder",
+                Magic(Lightning),
+                Legendary,
+                [34.0, 0.38, 11.0, 210.0],
+                1100,
+            ),
+            Self::TheOpenSky => weapon(
+                "The Open Sky",
+                Magic(Wind),
+                Legendary,
+                [31.0, 0.48, 11.0, 155.0],
+                1100,
+            ),
         }
     }
 
     /// Fighting with two swords at once is the samurai's art; everything else is open to all.
     pub fn usable_by(self, class: Class) -> bool {
         self.stats().kind != WeaponKind::TwinBlades || class == Class::Samurai
+    }
+
+    /// What a trader pays for it.
+    pub fn resale(self) -> u32 {
+        self.stats().price / 4
     }
 }

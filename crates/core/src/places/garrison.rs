@@ -1,7 +1,8 @@
 //! What waits at a place: foes and treasure.
 
-use super::{PlaceId, Treasure};
+use super::{PlaceId, PlaceKind, Treasure};
 use crate::foe::FoeKind;
+use crate::weapon::Tier;
 
 impl PlaceId {
     /// Foes that guard this place, with their tile offsets from its centre.
@@ -342,12 +343,53 @@ impl PlaceId {
     }
 
     pub fn treasure(self) -> Option<Treasure> {
+        use PlaceKind::Glade;
+        use Tier::*;
+        let weapon = match self {
+            Self::AshhandCamp
+            | Self::SpiderHollow
+            | Self::HighwaymensCamp
+            | Self::SunkenGraves
+            | Self::HollowrootCave
+            | Self::BlackrootBurrow
+            | Self::GnarledHollow => Some(Common),
+            Self::TrollPass
+            | Self::DrownedChapel
+            | Self::RavenKeep
+            | Self::HollowTower
+            | Self::OldSilverMine
+            | Self::FrostveinCavern
+            | Self::AmberBarrow
+            | Self::FallenSanctum
+            | Self::SunkenAbbey
+            | Self::SmugglersHole
+            | Self::SingingCaves
+            | Self::TombsOfTheNine
+            | Self::DeepSeam
+            | Self::KhansMound
+            | Self::EchoCaverns => Some(Fine),
+            Self::WyrmsPeak
+            | Self::CinderMaw
+            | Self::TempleOfTheBuriedSun
+            | Self::OldObservatory
+            | Self::GravesOfTheFirst
+            | Self::BlueDepths
+            | Self::WhiteMaw => Some(Legendary),
+            _ => None,
+        };
+        let ore = match weapon {
+            Some(Legendary) => 4,
+            Some(Fine) => 3,
+            _ => 2,
+        };
         let chest = |gold, health_potions, mana_potions, heirloom| {
             Some(Treasure {
                 gold,
                 health_potions,
                 mana_potions,
                 heirloom,
+                ore,
+                weapon,
             })
         };
         match self {
@@ -400,6 +442,8 @@ impl PlaceId {
             Self::BlueDepths => chest(260, 3, 2, false),
             Self::GravesOfTheFirst => chest(240, 2, 2, false),
             Self::WhiteMaw => chest(220, 2, 2, false),
+            // Something for those who look around.
+            _ if self.info().kind == Glade => chest(40, 1, 0, false),
             _ => None,
         }
     }

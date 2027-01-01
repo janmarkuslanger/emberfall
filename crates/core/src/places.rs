@@ -8,6 +8,7 @@ use PlaceKind::*;
 use crate::catalogue::catalogue;
 use crate::foe::FoeKind;
 use crate::hero::Attribute;
+use crate::weapon::Tier;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlaceKind {
@@ -59,6 +60,9 @@ pub struct Treasure {
     pub mana_potions: u32,
     /// Whether it also holds the finder's class heirloom.
     pub heirloom: bool,
+    pub ore: u32,
+    /// How good the weapon in it is, if there is one. Which one depends on the finder.
+    pub weapon: Option<Tier>,
 }
 
 /// Outdoors, chests stand this many tiles north of a place's centre.

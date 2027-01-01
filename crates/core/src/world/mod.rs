@@ -340,6 +340,13 @@ pub fn garrison(place: PlaceId) -> impl Iterator<Item = (FoeKind, (i32, i32))> {
     })
 }
 
+/// How much stronger foes are around a position. Caves and rooms are as bad as the land above.
+pub fn peril(seed: u64, area: AreaId, position: (f32, f32)) -> f32 {
+    let (x, y) = outdoors_position(area, position);
+    let (x, y) = tile_at(x, y);
+    climate::region(seed, x, y).peril()
+}
+
 /// Where an area lies on the map of the outdoors, seen from a position in it.
 pub fn outdoors_position(area: AreaId, position: (f32, f32)) -> (f32, f32) {
     match area {

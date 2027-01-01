@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::weapon::{Weapon, WeaponId, WeaponKind};
+use std::collections::BTreeMap;
+
+use crate::weapon::{Tier, Weapon, WeaponId, WeaponKind};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Gender {
@@ -91,17 +93,16 @@ impl Class {
         }
     }
 
-    fn starting_weapons(self) -> Vec<WeaponId> {
-        use WeaponId::*;
+    fn starting_weapon(self) -> WeaponId {
         match self {
-            Self::Mage => vec![EmberStaff, SparkStaff, GaleStaff],
-            Self::Archer => vec![HuntingBow, IronSword],
-            Self::Swordsman => vec![IronSword, Greatsword],
-            Self::Samurai => vec![TwinKatanas],
+            Self::Mage => WeaponId::CrackedStaff,
+            Self::Archer => WeaponId::CrookedBow,
+            Self::Swordsman => WeaponId::RustySword,
+            Self::Samurai => WeaponId::ChippedKatanas,
         }
     }
 
-    /// The legendary weapon this class finds in the barrow.
+    /// The fine weapon this class finds in the barrow.
     pub fn heirloom(self) -> WeaponId {
         match self {
             Self::Mage => WeaponId::InfernoStaff,
@@ -123,7 +124,7 @@ pub struct Attributes {
 }
 
 impl Attributes {
-    const BASE: Self = Self::new(100, 50, 10, 10, 10);
+    const BASE: Self = Self::new(80, 50, 10, 10, 10);
 
     const fn new(health: i32, mana: i32, strength: i32, speed: i32, spirit: i32) -> Self {
         Self {
@@ -203,6 +204,11 @@ pub const POTION_RESTORES: f32 = 60.0;
 pub const BLESSING_POINTS: i32 = 2;
 /// Share of the normal mana recovery while still catching breath after a spell.
 const BREATHLESS_RECOVERY: f32 = 0.35;
+/// Health that returns per second by itself. Too little to rely on in a fight.
+const HEALTH_RECOVERY: f32 = 0.4;
+/// How often a weapon can be improved, and how much damage each time adds.
+pub const MAX_UPGRADE: u32 = 5;
+const UPGRADE_DAMAGE: f32 = 0.12;
 pub const MAX_NAME_LENGTH: usize = 16;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -220,6 +226,12 @@ pub struct Hero {
     pub mana: f32,
     pub weapons: Vec<WeaponId>,
     pub equipped: WeaponId,
+    /// How often each weapon has been improved.
+    #[serde(default)]
+    pub upgrades: BTreeMap<WeaponId, u32>,
+    /// Ember ore, which smiths need to improve weapons.
+    #[serde(default)]
+    pub ore: u32,
     pub health_potions: u32,
     pub mana_potions: u32,
     /// Lessons taken from trainers; each one makes the next more expensive.
@@ -232,7 +244,7 @@ pub struct Hero {
 impl Hero {
     pub fn new(name: String, gender: Gender, race: Race, class: Class) -> Self {
         let attributes = Attributes::starting(race, class);
-        let weapons = class.starting_weapons();
+        let weapon = class.starting_weapon();
         Self {
             name,
             gender,
@@ -242,13 +254,15 @@ impl Hero {
             level: 1,
             xp: 0,
             unspent_points: 0,
-            gold: 25,
+            gold: 10,
             health: attributes.health as f32,
             mana: attributes.mana as f32,
-            equipped: weapons[0],
-            weapons,
-            health_potions: 2,
-            mana_potions: 1,
+            equipped: weapon,
+            weapons: vec![weapon],
+            upgrades: BTreeMap::new(),
+            ore: 0,
+            health_potions: 1,
+            mana_potions: 0,
             lessons: 0,
             breathless: 0.0,
         }
@@ -278,6 +292,7 @@ impl Hero {
     /// Damage of one strike: strength drives blades, strength and speed drive bows, mana drives
     /// magic, and a class does a quarter more with the weapons it favours.
     pub fn strike_damage(&self, weapon: WeaponId) -> f32 {
+        let upgrades = 1.0 + UPGRADE_DAMAGE * self.upgrade_of(weapon) as f32;
         let weapon = weapon.stats();
         let strength = (self.attributes.strength - 10) as f32;
         let speed = (self.attributes.speed - 10) as f32;
@@ -293,7 +308,7 @@ impl Hero {
         } else {
             1.0
         };
-        weapon.damage * (1.0 + bonus) * training
+        weapon.damage * upgrades * (1.0 + bonus) * training
     }
 
     /// Seconds between attacks with the equipped weapon.
@@ -330,7 +345,7 @@ impl Hero {
         self.breathless -= breathless;
         let effective = breathless * BREATHLESS_RECOVERY + (seconds - breathless);
         self.mana = (self.mana + self.mana_recovery() * effective).min(self.max_mana());
-        self.health = (self.health + seconds).min(self.max_health());
+        self.health = (self.health + seconds * HEALTH_RECOVERY).min(self.max_health());
     }
 
     pub fn heal(&mut self, amount: f32) {
@@ -429,6 +444,81 @@ impl Hero {
         }
     }
 
+    pub fn upgrade_of(&self, weapon: WeaponId) -> u32 {
+        // Only an edited save could say more.
+        let upgrades = self.upgrades.get(&weapon).copied().unwrap_or(0);
+        upgrades.min(MAX_UPGRADE)
+    }
+
+    /// The name of a weapon with how often it has been improved.
+    pub fn label_of(&self, weapon: WeaponId) -> String {
+        let name = weapon.stats().name;
+        match self.upgrade_of(weapon) {
+            0 => name.into(),
+            upgrades => format!("{name} +{upgrades}"),
+        }
+    }
+
+    /// Gold and ore for improving a weapon once more, or `None` when it cannot get any better.
+    pub fn upgrade_price(&self, weapon: WeaponId) -> Option<(u32, u32)> {
+        let next = self.upgrade_of(weapon) + 1;
+        let base = match weapon.stats().tier {
+            Tier::Worn => 15,
+            Tier::Common => 25,
+            Tier::Fine => 50,
+            Tier::Legendary => 90,
+        };
+        (next <= MAX_UPGRADE).then_some((base * next, next))
+    }
+
+    /// Returns false, changing nothing, without the weapon, the gold or the ore.
+    pub fn improve_weapon(&mut self, weapon: WeaponId) -> bool {
+        let Some((gold, ore)) = self.upgrade_price(weapon) else {
+            return false;
+        };
+        if !self.weapons.contains(&weapon) || self.gold < gold || self.ore < ore {
+            return false;
+        }
+        self.gold -= gold;
+        self.ore -= ore;
+        *self.upgrades.entry(weapon).or_default() += 1;
+        true
+    }
+
+    /// Returns false, changing nothing, for the weapon in hand or one that is not owned.
+    pub fn sell_weapon(&mut self, weapon: WeaponId) -> bool {
+        let owned = self.weapons.iter().position(|other| *other == weapon);
+        let Some(place) = owned.filter(|_| weapon != self.equipped) else {
+            return false;
+        };
+        self.weapons.remove(place);
+        self.upgrades.remove(&weapon);
+        self.gold += weapon.resale();
+        true
+    }
+
+    /// A weapon of a tier that suits the hero, if possible one they do not have yet.
+    pub fn suitable_weapon(&self, tier: Tier, pick: usize) -> WeaponId {
+        let fitting = || {
+            WeaponId::ALL
+                .into_iter()
+                .filter(|weapon| weapon.stats().tier == tier)
+                .filter(|weapon| self.class.favours(weapon.stats().kind))
+        };
+        let new: Vec<_> = fitting()
+            .filter(|weapon| !self.weapons.contains(weapon))
+            .collect();
+        let choice = if new.is_empty() {
+            fitting().collect()
+        } else {
+            new
+        };
+        choice
+            .get(pick % choice.len().max(1))
+            .copied()
+            .unwrap_or(self.equipped)
+    }
+
     /// Returns false when the weapon is not owned or the class cannot use it.
     pub fn equip(&mut self, weapon: WeaponId) -> bool {
         let allowed = self.weapons.contains(&weapon) && weapon.usable_by(self.class);
@@ -471,6 +561,64 @@ mod tests {
             assert!(hero.weapons.iter().all(|weapon| weapon.usable_by(class)));
             assert!(class.favours(class.heirloom().stats().kind));
         }
+    }
+
+    #[test]
+    fn everyone_sets_out_with_a_single_worn_weapon() {
+        for class in Class::ALL {
+            let hero = hero(Race::Human, class);
+            assert_eq!(hero.weapons.len(), 1);
+            assert_eq!(hero.weapon().tier, Tier::Worn);
+        }
+    }
+
+    #[test]
+    fn every_class_can_find_something_better_in_every_tier() {
+        for class in Class::ALL {
+            let mut hero = hero(Race::Elf, class);
+            for tier in [Tier::Common, Tier::Fine, Tier::Legendary] {
+                let before = hero.strike_damage(hero.equipped) / hero.weapon().interval;
+                let found = hero.suitable_weapon(tier, 7);
+                assert_eq!(found.stats().tier, tier);
+                hero.receive_weapon(found);
+                assert!(hero.equip(found));
+                let after = hero.strike_damage(found) / hero.weapon().interval;
+                assert!(
+                    tier == Tier::Common || after > before,
+                    "{class:?}: {found:?}"
+                );
+                let next = hero.suitable_weapon(tier, 7);
+                assert!(next != found || class != Class::Mage, "something new first");
+            }
+        }
+    }
+
+    #[test]
+    fn improving_a_weapon_costs_gold_and_ore_and_has_an_end() {
+        let mut hero = hero(Race::Human, Class::Archer);
+        let bow = hero.equipped;
+        let first = hero.strike_damage(bow);
+        hero.gold = 1000;
+        assert!(!hero.improve_weapon(bow), "without ore");
+        hero.ore = 100;
+        assert!(!hero.improve_weapon(WeaponId::FrostwoodBow), "not owned");
+        assert_eq!((hero.gold, hero.ore), (1000, 100));
+        let times = (0..20).filter(|_| hero.improve_weapon(bow)).count();
+        assert_eq!(times as u32, MAX_UPGRADE);
+        assert_eq!(hero.ore, 100 - (1 + 2 + 3 + 4 + 5));
+        assert_eq!(hero.label_of(bow), "Crooked Bow +5");
+        assert!(hero.strike_damage(bow) > 1.5 * first);
+    }
+
+    #[test]
+    fn only_a_weapon_that_is_not_in_hand_can_be_sold() {
+        let mut hero = hero(Race::Human, Class::Swordsman);
+        assert!(!hero.sell_weapon(WeaponId::RustySword));
+        hero.receive_weapon(WeaponId::SteelSword);
+        let gold = hero.gold;
+        assert!(hero.sell_weapon(WeaponId::SteelSword));
+        assert_eq!(hero.gold, gold + WeaponId::SteelSword.resale());
+        assert!(!hero.sell_weapon(WeaponId::SteelSword));
     }
 
     #[test]
@@ -559,11 +707,11 @@ mod tests {
     fn potions_are_kept_when_useless_and_never_overheal() {
         let mut hero = hero(Race::Human, Class::Archer);
         assert!(!hero.drink_health());
-        assert_eq!(hero.health_potions, 2);
+        assert_eq!(hero.health_potions, 1);
         hero.health -= 5.0;
         assert!(hero.drink_health());
         assert_eq!(hero.health, hero.max_health());
-        assert_eq!(hero.health_potions, 1);
+        assert_eq!(hero.health_potions, 0);
     }
 
     #[test]

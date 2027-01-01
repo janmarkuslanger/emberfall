@@ -1,5 +1,5 @@
 use emberfall_core::noise::hash_unit;
-use emberfall_core::weapon::{Element, WeaponId, WeaponKind};
+use emberfall_core::weapon::{Element, Tier, WeaponId, WeaponKind};
 use emberfall_core::world::PropKind;
 
 use super::canvas::{Canvas, Rgb, shade};
@@ -446,16 +446,11 @@ pub fn element_colour(element: Element) -> Rgb {
 /// once per hand.
 pub fn weapon(id: WeaponId) -> Canvas {
     let weapon = id.stats();
-    let masterwork = weapon.price > 200;
-    let blade: Rgb = if masterwork {
-        [176, 214, 240]
-    } else {
-        [190, 196, 206]
-    };
-    let grip: Rgb = if masterwork {
-        [210, 170, 80]
-    } else {
-        LEATHER_GRIP
+    let (blade, grip): (Rgb, Rgb) = match weapon.tier {
+        Tier::Worn => ([150, 122, 104], [78, 60, 48]),
+        Tier::Common => ([190, 196, 206], LEATHER_GRIP),
+        Tier::Fine => ([176, 214, 240], [210, 170, 80]),
+        Tier::Legendary => ([255, 222, 150], [150, 52, 60]),
     };
     let sword = |length: i32, thickness: i32| {
         let mut c = Canvas::new(length + 8, 9);

@@ -1,11 +1,13 @@
 use serde::{Deserialize, Serialize};
 
+use crate::foe::FoeKind;
 use crate::hero::{Attribute, BLESSING_POINTS, Hero};
+use crate::noise::Rng;
 use crate::people::{HEALTH_POTION_PRICE, MANA_POTION_PRICE, PersonId};
-use crate::places::{PlaceId, Treasure};
+use crate::places::PlaceId;
 use crate::quest::{Deed, Event, Journal, QuestId};
 use crate::survey::Survey;
-use crate::weapon::WeaponId;
+use crate::weapon::{Tier, WeaponId};
 use crate::world::{AreaId, Portal, nearest_village, outdoors_position, refuge, tile_centre};
 
 /// Length of a full day in seconds of play.
@@ -27,6 +29,16 @@ pub struct Adventure {
     /// What the map shows.
     #[serde(default)]
     pub survey: Survey,
+}
+
+/// What the hero takes from a chest or a fallen foe.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Spoil {
+    Gold(u32),
+    HealthPotions(u32),
+    ManaPotions(u32),
+    Ore(u32),
+    Weapon(WeaponId),
 }
 
 /// What something the hero did changed about their quests.
@@ -121,19 +133,73 @@ impl Adventure {
         Progress { events, levels }
     }
 
+    fn take(&mut self, spoil: Spoil) {
+        let hero = &mut self.hero;
+        match spoil {
+            Spoil::Gold(gold) => hero.gold += gold,
+            Spoil::HealthPotions(count) => hero.health_potions += count,
+            Spoil::ManaPotions(count) => hero.mana_potions += count,
+            Spoil::Ore(ore) => hero.ore += ore,
+            Spoil::Weapon(weapon) => hero.receive_weapon(weapon),
+        }
+    }
+
+    /// Searches a fallen foe and returns what it had besides gold. Foes of perilous lands carry
+    /// better things.
+    pub fn plunder(&mut self, foe: FoeKind, peril: f32, dice: &mut Rng) -> Vec<Spoil> {
+        let stats = foe.stats();
+        self.take(Spoil::Gold(stats.gold));
+        let mut spoils = vec![];
+        if dice.chance(0.09) {
+            spoils.push(if dice.chance(0.6) {
+                Spoil::HealthPotions(1)
+            } else {
+                Spoil::ManaPotions(1)
+            });
+        }
+        if foe.is_unique() {
+            spoils.push(Spoil::Ore(3));
+        } else if dice.chance(0.07 * peril) {
+            spoils.push(Spoil::Ore(1));
+        }
+        // Beasts carry no weapons, and no purse either.
+        if stats.gold > 0 && dice.chance(0.05) {
+            let tier = if dice.chance(0.5 * (peril - 1.0)) {
+                Tier::Fine
+            } else {
+                Tier::Common
+            };
+            let pick = dice.range(0.0, 100.0) as usize;
+            spoils.push(Spoil::Weapon(self.hero.suitable_weapon(tier, pick)));
+        }
+        for spoil in &spoils {
+            self.take(*spoil);
+        }
+        spoils
+    }
+
     /// Takes the contents of a place's chest. Returns `None` when there is none or it is empty.
-    pub fn open_chest(&mut self, place: PlaceId) -> Option<(Treasure, Progress)> {
+    pub fn open_chest(&mut self, place: PlaceId) -> Option<(Vec<Spoil>, Progress)> {
         if self.journal.is_opened(place) {
             return None;
         }
         let treasure = place.treasure()?;
-        self.hero.gold += treasure.gold;
-        self.hero.health_potions += treasure.health_potions;
-        self.hero.mana_potions += treasure.mana_potions;
-        if treasure.heirloom {
-            self.hero.receive_weapon(self.hero.class.heirloom());
+        let heirloom = treasure.heirloom.then(|| self.hero.class.heirloom());
+        let found = treasure
+            .weapon
+            .map(|tier| self.hero.suitable_weapon(tier, place as usize));
+        let mut spoils = vec![
+            Spoil::Gold(treasure.gold),
+            Spoil::HealthPotions(treasure.health_potions),
+            Spoil::ManaPotions(treasure.mana_potions),
+            Spoil::Ore(treasure.ore),
+        ];
+        spoils.retain(|spoil| !matches!(spoil, Spoil::HealthPotions(0) | Spoil::ManaPotions(0)));
+        spoils.extend(heirloom.into_iter().chain(found).map(Spoil::Weapon));
+        for spoil in &spoils {
+            self.take(*spoil);
         }
-        Some((treasure, self.record(Deed::Opened(place))))
+        Some((spoils, self.record(Deed::Opened(place))))
     }
 
     /// Takes the blessing of a shrine. Returns `None` when there is none left to take.
@@ -289,7 +355,44 @@ mod tests {
         assert!(adventure.buy(Ware::HealthPotion));
         assert_eq!(adventure.hero.gold, 0);
         assert!(!adventure.buy(Ware::HealthPotion));
-        assert_eq!(adventure.hero.health_potions, 3);
+        assert_eq!(adventure.hero.health_potions, 2);
+    }
+
+    #[test]
+    fn the_worst_places_hold_a_legendary_weapon_for_everyone() {
+        for class in Class::ALL {
+            let mut adventure = adventure(class);
+            let (spoils, _) = adventure.open_chest(PlaceId::BlueDepths).unwrap();
+            let weapon = spoils.iter().find_map(|spoil| match spoil {
+                Spoil::Weapon(weapon) => Some(*weapon),
+                _ => None,
+            });
+            let weapon = weapon.expect("a weapon");
+            assert_eq!(weapon.stats().tier, Tier::Legendary);
+            assert!(class.favours(weapon.stats().kind));
+            assert!(adventure.hero.weapons.contains(&weapon));
+            assert!(adventure.hero.ore > 0);
+        }
+    }
+
+    #[test]
+    fn beasts_carry_no_weapons_and_perilous_lands_better_ones() {
+        let found = |foe, peril| {
+            let mut dice = Rng::new(3);
+            let mut weapons = vec![];
+            for _ in 0..4000 {
+                let spoils = adventure(Class::Swordsman).plunder(foe, peril, &mut dice);
+                weapons.extend(spoils.into_iter().filter_map(|spoil| match spoil {
+                    Spoil::Weapon(weapon) => Some(weapon.stats().tier),
+                    _ => None,
+                }));
+            }
+            weapons
+        };
+        assert!(found(FoeKind::Wolf, 1.8).is_empty());
+        let near = found(FoeKind::Bandit, 1.0);
+        assert!(!near.is_empty() && near.iter().all(|tier| *tier == Tier::Common));
+        assert!(found(FoeKind::Bandit, 1.8).contains(&Tier::Fine));
     }
 
     #[test]

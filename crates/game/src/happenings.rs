@@ -160,7 +160,7 @@ fn lay_ambushes(
                     // Around the spot, not on top of each other.
                     let (dx, dy) = [(0, 0), (2, 1), (-2, 1), (1, -2), (-1, -2)][i % 5];
                     let at = tile_centre(land.free_near((x + dx, y + dy)));
-                    spawn_foe(&mut commands, &art, *kind, at.into(), origin);
+                    spawn_foe(&mut commands, &art, &session, *kind, at.into(), origin);
                 }
             } else if distance > AMBUSH_LEAVES {
                 ambushes.0.remove(&key);

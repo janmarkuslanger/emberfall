@@ -278,6 +278,12 @@ fn carry_out(
                     Action::Buy(ware) => {
                         session.buy(*ware);
                     }
+                    Action::Sell(weapon) => {
+                        session.hero.sell_weapon(*weapon);
+                    }
+                    Action::Improve(weapon) => {
+                        session.hero.improve_weapon(*weapon);
+                    }
                     Action::Equip(weapon) => {
                         session.hero.equip(*weapon);
                     }

@@ -50,6 +50,19 @@ impl Region {
         !matches!(self, Self::Meadows | Self::Greenwood)
     }
 
+    /// How much stronger foes are than in the lands where one sets out.
+    pub fn peril(self) -> f32 {
+        match self {
+            Self::Meadows | Self::Greenwood => 1.0,
+            Self::Gloomwood | Self::BlackFen => 1.15,
+            Self::Tundra | Self::Ashlands => 1.3,
+            Self::FrozenNorth | Self::Amberwood | Self::DrownedCoast => 1.4,
+            Self::Windplains => 1.5,
+            Self::Sunscar => 1.65,
+            Self::ShatteredPeaks | Self::PaleWaste => 1.8,
+        }
+    }
+
     fn ground(self) -> Ground {
         match self {
             Self::Meadows => Ground::Grass,
