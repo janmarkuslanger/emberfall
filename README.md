@@ -32,6 +32,9 @@ builds `target/dmg/Emberfall-<version>-<arch>.dmg` for the kind of Mac it runs o
 Emberfall into Applications. The app is not notarized by Apple, so a Mac that downloaded it blocks
 the first start; allow it under System Settings > Privacy & Security > Open Anyway.
 
+Publishing a GitHub release builds the same file for Apple Silicon and attaches it. The tag has to be
+`v` and the version in `Cargo.toml`, such as `v0.1.0`.
+
 ## Your hero
 
 - **Gender:** man or woman. **Race:** human (+health, +strength) or elf (+mana, +speed).
