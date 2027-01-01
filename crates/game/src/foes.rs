@@ -287,6 +287,7 @@ fn fight(
     land: Res<Land>,
     art: Res<Art>,
     mut dice: ResMut<Dice>,
+    session: Res<Session>,
     player: Single<&Transform, (With<Player>, Without<Foe>)>,
     mut foes: Query<(Entity, &mut Foe, &mut Actor, &mut Transform, &mut Sprite)>,
     mut wounds: MessageWriter<Wound>,
@@ -309,7 +310,7 @@ fn fight(
         foe.cooldown -= dt;
         foe.flinch -= dt;
 
-        if distance < stats.sight || foe.hunting {
+        if distance < stats.sight * session.hero.conspicuousness() || foe.hunting {
             foe.alert = true;
         } else if foe.alert && distance > stats.sight * 2.2 {
             // Lost track of the hero: back to the post, and recover.

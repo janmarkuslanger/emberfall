@@ -126,7 +126,7 @@ impl Adventure {
             let Some(reward) = self.journal.ending(quest) else {
                 continue;
             };
-            self.hero.gold += reward.gold;
+            self.hero.gold += reward.gold + self.hero.bonus_on(reward.gold);
             if let Some(weapon) = reward.weapon {
                 self.hero.receive_weapon(weapon);
             }

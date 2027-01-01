@@ -96,8 +96,8 @@ Attributes rise in three ways:
   raises the price of the next.
 - **Shrines:** hidden in the wilds, each blesses an attribute once.
 
-Every level grants a skill point, and every level takes longer than the one before. One or two
-teachers in each city unlock a skill for a point and some gold. Most skills have further ranks, which
+Every level grants a skill point, and every level takes longer than the one before. Teachers in the
+cities, and a few in villages and lonely huts, unlock a skill for a point and some gold. Most skills have further ranks, which
 take a point each on the skill page:
 
 | Skill       | Taught in             | Ranks | What it does                              |
@@ -113,6 +113,18 @@ take a point each on the skill page:
 | Iron Skin   | Ironmoor              | 3     | Less damage taken                         |
 | Quick Step  | Ironmoor              | 2     | Dash again sooner                         |
 | Discipline  | Highspire             | 2     | Attributes grow faster                    |
+| Lockpicking | Hearthvale            | 1     | Opens strongboxes in 13 cities and villages |
+| Sneaking    | Trapper's Cabin       | 3     | Foes notice you later                     |
+| Ambush      | Warden's Lodge        | 3     | More damage to foes that suspect nothing  |
+| Persuasion  | Kestrel Ford          | 3     | Quests pay more gold                      |
+| Stubbornness | World's End          | 1     | Survive one deadly blow a day             |
+| Leadership  | Windhollow            | 3     | Companions hit harder                     |
+| Wayfaring   | Caravan's End         | 3     | Walk faster                               |
+| Toughness   | Pinehollow            | 3     | Wounds close faster                       |
+| Parrying    | Saltmeadow Farm       | 3     | Swordsman: some blows do nothing          |
+| Piercing Arrows | Whaler's Hut      | 2     | Archer: arrows fly on through foes        |
+| Focus       | Astronomer's Hut      | 3     | Mage: spells cost less mana               |
+| Flurry      | World's End           | 3     | Samurai: attack sooner again              |
 
 A theft works or it does not. If it fails, that person is careful until the next day; if it works,
 their pockets are empty for good. Children are left alone.

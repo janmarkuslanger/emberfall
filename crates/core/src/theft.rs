@@ -1,4 +1,4 @@
-//! Picking pockets. It works or it does not, and nobody calls the watch.
+//! Picking pockets and locks. It works or it does not, and nobody calls the watch.
 
 use std::collections::BTreeSet;
 
@@ -7,7 +7,11 @@ use serde::{Deserialize, Serialize};
 use crate::adventure::{Adventure, DAY_LENGTH, Spoil};
 use crate::noise::Rng;
 use crate::people::PersonId;
+use crate::places::PlaceId;
+use crate::quest::Spot;
 use crate::skill::SkillId;
+use crate::weapon::Tier;
+use crate::world::PropKind;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Thefts {
@@ -15,7 +19,27 @@ pub struct Thefts {
     robbed: BTreeSet<PersonId>,
     /// Who keeps a hand on their purse until the next day.
     wary: BTreeSet<PersonId>,
+    /// Places whose strongbox is empty.
+    #[serde(default)]
+    cracked: BTreeSet<PlaceId>,
 }
+
+/// Locked boxes, no more than one in each place.
+pub const STRONGBOXES: [Spot; 13] = [
+    Spot::Room(PlaceId::Hearthvale, PropKind::House, 0, (4, 6)),
+    Spot::Room(PlaceId::Aldermark, PropKind::Shop, 0, (5, 7)),
+    Spot::Room(PlaceId::Saltmere, PropKind::Warehouse, 0, (5, 7)),
+    Spot::Room(PlaceId::Frosthold, PropKind::Tavern, 0, (7, 10)),
+    Spot::Room(PlaceId::Elarion, PropKind::Tower, 0, (3, 6)),
+    Spot::Room(PlaceId::Greywater, PropKind::Warehouse, 0, (5, 7)),
+    Spot::Room(PlaceId::Qaresh, PropKind::GreatHall, 0, (8, 12)),
+    Spot::Room(PlaceId::Ironmoor, PropKind::Barracks, 0, (7, 8)),
+    Spot::Room(PlaceId::Highspire, PropKind::Temple, 0, (5, 10)),
+    Spot::Room(PlaceId::Silverbough, PropKind::House, 0, (4, 6)),
+    Spot::Room(PlaceId::Reedham, PropKind::House, 0, (4, 6)),
+    Spot::Room(PlaceId::Windhollow, PropKind::House, 0, (4, 6)),
+    Spot::Room(PlaceId::Cloudrest, PropKind::House, 0, (4, 6)),
+];
 
 /// Whether somebody can be stolen from.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -73,12 +97,38 @@ impl Adventure {
         Some(spoils)
     }
 
-    /// Lets time go by. Overnight, people forget who stood too close to them.
+    pub fn is_cracked(&self, place: PlaceId) -> bool {
+        self.thefts.cracked.contains(&place)
+    }
+
+    /// Empties the strongbox of a place. Returns `None`, changing nothing, when the hero cannot
+    /// pick locks or has been there before.
+    pub fn crack(&mut self, place: PlaceId) -> Option<Vec<Spoil>> {
+        let has_box = STRONGBOXES.iter().any(|spot| spot.place() == place);
+        if !has_box || !self.hero.knows(SkillId::Lockpicking) || self.is_cracked(place) {
+            return None;
+        }
+        self.thefts.cracked.insert(place);
+        let weapon = self.hero.suitable_weapon(Tier::Fine, place as usize);
+        let spoils = vec![
+            Spoil::Gold(80 + 10 * self.hero.level),
+            Spoil::Ore(2),
+            Spoil::Weapon(weapon),
+        ];
+        for spoil in &spoils {
+            self.take(*spoil);
+        }
+        Some(spoils)
+    }
+
+    /// Lets time go by. Overnight, people forget who stood too close to them, and a stubborn hero
+    /// finds new strength.
     pub fn pass_time(&mut self, seconds: f32) {
         self.clock += seconds;
         if self.clock >= DAY_LENGTH {
             self.clock %= DAY_LENGTH;
             self.thefts.wary.clear();
+            self.hero.has_stood_firm = false;
         }
     }
 }
@@ -87,6 +137,8 @@ impl Adventure {
 mod tests {
     use super::*;
     use crate::hero::{Class, Gender, Hero, Race};
+    use crate::quest::{QuestId, Task};
+    use crate::world::{AreaId, AreaMap};
 
     fn thief() -> Adventure {
         let hero = Hero::new("Test".into(), Gender::Male, Race::Human, Class::Archer);
@@ -148,5 +200,41 @@ mod tests {
             adventure.pocket_of(PersonId::HarkAtFalls),
             Some(Pocket::Empty)
         );
+    }
+
+    #[test]
+    fn a_strongbox_opens_once_and_only_for_those_who_can_pick_locks() {
+        let mut adventure = thief();
+        assert_eq!(adventure.crack(PlaceId::Reedham), None);
+        adventure.hero.skills.insert(SkillId::Lockpicking, 1);
+        assert_eq!(adventure.crack(PlaceId::WolfDen), None);
+        let gold = adventure.hero.gold;
+        assert!(adventure.crack(PlaceId::Reedham).is_some());
+        assert!(adventure.hero.gold > gold);
+        assert_eq!(adventure.crack(PlaceId::Reedham), None);
+    }
+
+    #[test]
+    fn strongboxes_stand_free_and_apart_from_people_and_clues() {
+        let mut places = BTreeSet::new();
+        for spot in STRONGBOXES {
+            assert!(places.insert(spot.place()), "{spot:?} is the second");
+            let (area, tile) = (spot.area(), spot.tile());
+            assert!(matches!(area, AreaId::Interior(_)), "{spot:?}");
+            assert_eq!(AreaMap::generate(1, area).free_near(tile), tile, "{spot:?}");
+            let tasks = QuestId::ALL
+                .into_iter()
+                .flat_map(|quest| quest.info().stages)
+                .flat_map(|stage| stage.tasks)
+                .filter_map(Task::goal)
+                .map(|goal| (goal.area, goal.tile));
+            let people = PersonId::ALL
+                .into_iter()
+                .map(|who| (who.area(), who.tile()));
+            for (there, other) in tasks.chain(people) {
+                let apart = (other.0 - tile.0).abs() + (other.1 - tile.1).abs();
+                assert!(there != area || apart > 2, "{spot:?} {other:?}");
+            }
+        }
     }
 }

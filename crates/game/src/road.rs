@@ -162,7 +162,8 @@ fn accompany(
             fellow.cooldown = INTERVAL;
             strikes.write(Strike {
                 target,
-                damage: BLOW + BLOW_PER_LEVEL * session.hero.level as f32,
+                damage: (BLOW + BLOW_PER_LEVEL * session.hero.level as f32)
+                    * session.hero.leadership(),
                 push: towards.normalize_or_zero() * 40.0,
                 burns: false,
                 by_hero: false,

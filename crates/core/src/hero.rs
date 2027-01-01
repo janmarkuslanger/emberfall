@@ -248,6 +248,9 @@ pub struct Hero {
     /// Seconds until mana recovers at full speed again.
     #[serde(skip)]
     breathless: f32,
+    /// Whether a deadly blow has been survived today.
+    #[serde(default)]
+    pub has_stood_firm: bool,
     /// Attributes that have grown and not been announced yet.
     #[serde(skip)]
     pub(crate) grown: Vec<Attribute>,
@@ -279,6 +282,7 @@ impl Hero {
             mana_potions: 0,
             lessons: 0,
             breathless: 0.0,
+            has_stood_firm: false,
             grown: vec![],
         }
     }
@@ -297,7 +301,7 @@ impl Hero {
 
     /// Walking speed in world units per second.
     pub fn walk_speed(&self) -> f32 {
-        70.0 + 3.0 * self.attributes.speed as f32
+        (70.0 + 3.0 * self.attributes.speed as f32) * self.stride()
     }
 
     pub fn weapon(&self) -> Weapon {
@@ -328,12 +332,12 @@ impl Hero {
 
     /// Seconds between attacks with the equipped weapon.
     pub fn attack_interval(&self) -> f32 {
-        self.weapon().interval / (1.0 + 0.02 * (self.attributes.speed - 10) as f32)
+        self.flurry() * self.weapon().interval / (1.0 + 0.02 * (self.attributes.speed - 10) as f32)
     }
 
     /// Pays the mana for one attack. Returns false, spending nothing, when there is too little.
     pub fn pay_attack(&mut self) -> bool {
-        let cost = self.weapon().mana;
+        let cost = self.weapon().mana * self.focus();
         if self.mana < cost {
             return false;
         }
@@ -361,7 +365,8 @@ impl Hero {
         let effective = breathless * BREATHLESS_RECOVERY + (seconds - breathless);
         let recovered = (self.mana_recovery() * effective).min(self.max_mana() - self.mana);
         self.mana += recovered;
-        self.health = (self.health + seconds * HEALTH_RECOVERY).min(self.max_health());
+        self.health =
+            (self.health + seconds * HEALTH_RECOVERY * self.toughness()).min(self.max_health());
         self.recovered(recovered);
     }
 
@@ -390,7 +395,7 @@ impl Hero {
     }
 
     pub fn xp_for_next_level(&self) -> u32 {
-        50 + 30 * self.level + 8 * self.level * self.level
+        50 + 30 * self.level + 8 * self.level * self.level / 5
     }
 
     /// Adds experience and returns the number of levels gained. A level refreshes the hero.
@@ -703,7 +708,7 @@ mod tests {
     fn a_large_reward_can_grant_several_levels() {
         let mut hero = hero(Race::Human, Class::Archer);
         hero.health = 1.0;
-        assert_eq!(hero.gain_xp(88 + 142 + 5), 2);
+        assert_eq!(hero.gain_xp(81 + 116 + 5), 2);
         assert_eq!((hero.level, hero.xp), (3, 5));
         assert_eq!(hero.skill_points, 2);
         assert_eq!(hero.health, hero.max_health());

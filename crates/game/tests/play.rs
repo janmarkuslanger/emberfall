@@ -18,7 +18,7 @@ use emberfall_core::people::PersonId;
 use emberfall_core::places::PlaceId;
 use emberfall_core::quest::{Deed, Goal, QuestId, QuestState, Spot, Task};
 use emberfall_core::skill::SkillId;
-use emberfall_core::theft::Pocket;
+use emberfall_core::theft::{Pocket, STRONGBOXES};
 use emberfall_core::world::distance;
 use emberfall_core::world::{
     AreaId, AreaMap, BuildingId, PropKind, nearest_village, refuge, tile_centre,
@@ -977,4 +977,26 @@ fn a_hero_learns_to_steal_and_gets_faster_by_walking() {
     walk_until(&mut game, |game| {
         game.session().hero.attributes.speed > speed
     });
+}
+
+#[test]
+fn a_strongbox_needs_somebody_who_can_pick_locks() {
+    let mut game = Game::start("strongbox");
+    game.begin();
+    let spot = STRONGBOXES[0];
+    let goal = Goal {
+        area: spot.area(),
+        tile: spot.tile(),
+        place: spot.place(),
+    };
+    travel_to(&mut game, goal);
+    game.press(KeyCode::KeyE);
+    assert!(!game.session().is_cracked(spot.place()));
+    let mut session = game.app.world_mut().resource_mut::<Session>();
+    session.hero.skills.insert(SkillId::Lockpicking, 1);
+    let gold = session.hero.gold;
+    game.wait(2);
+    game.press(KeyCode::KeyE);
+    assert!(game.session().is_cracked(spot.place()));
+    assert!(game.session().hero.gold > gold);
 }

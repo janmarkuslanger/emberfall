@@ -10,11 +10,12 @@ use super::pages::{Action, Page, View};
 pub fn page(adventure: &Adventure) -> View {
     let hero = &adventure.hero;
     let body = format!(
-        "Skill points: {}\nEvery level grants one. Teachers in the cities take one for a new skill.",
+        "Skill points: {}\nEvery level grants one. Teachers all over the world take one for a new skill.",
         hero.skill_points
     );
     let (known, unknown): (Vec<_>, Vec<_>) = SkillId::ALL
         .into_iter()
+        .filter(|skill| skill.suits(hero.class))
         .partition(|skill| hero.knows(*skill));
     let mut view = View::new("Skills", body);
     view.is_prose = true;
@@ -55,7 +56,9 @@ fn effect(skill: SkillId, rank: u32) -> &'static str {
 /// What a teacher offers in a conversation.
 pub fn lesson(view: View, teacher: PersonId, adventure: &Adventure) -> View {
     let hero = &adventure.hero;
-    let Some(skill) = SkillId::taught_by(teacher).filter(|skill| !hero.knows(*skill)) else {
+    let Some(skill) =
+        SkillId::taught_by(teacher).filter(|skill| skill.suits(hero.class) && !hero.knows(*skill))
+    else {
         return view;
     };
     let info = skill.info();

@@ -3,8 +3,9 @@
 
 use crate::adventure::Adventure;
 use crate::catalogue::catalogue;
-use crate::hero::Hero;
+use crate::hero::{Class, Hero};
 use crate::people::PersonId;
+use crate::weapon::{WeaponId, WeaponKind};
 use PersonId::*;
 
 pub struct Skill {
@@ -16,6 +17,8 @@ pub struct Skill {
     pub teachers: &'static [PersonId],
     /// What the teacher says at the end of the lesson.
     pub lesson: &'static str,
+    /// Who can learn it, if not everybody.
+    pub class: Option<Class>,
 }
 
 catalogue! {
@@ -26,6 +29,7 @@ catalogue! {
             price: 60,
             teachers: &[Hollis, Tamsin],
             lesson: "Look them in the eye and be interested. Nobody feels a hand while somebody is listening to them.",
+            class: None,
         },
         Haggling => Skill {
             name: "Haggling",
@@ -37,6 +41,7 @@ catalogue! {
             price: 120,
             teachers: &[Kaveh],
             lesson: "Put it down. Sigh. Walk to the door, slowly. I have paid off my house with that walk.",
+            class: None,
         },
         Scavenging => Skill {
             name: "Scavenging",
@@ -48,6 +53,7 @@ catalogue! {
             price: 100,
             teachers: &[Maerion],
             lesson: "Everything that lives hides something. Turn it over, always, and look below the belt.",
+            class: None,
         },
         Alchemy => Skill {
             name: "Alchemy",
@@ -59,6 +65,7 @@ catalogue! {
             price: 100,
             teachers: &[Hedra],
             lesson: "Shake it, warm it in your hand, and drink it in three sips. People gulp. It is a waste.",
+            class: None,
         },
         Meditation => Skill {
             name: "Meditation",
@@ -70,6 +77,7 @@ catalogue! {
             price: 120,
             teachers: &[Vaelis],
             lesson: "You are still holding on to something. Put it down. You can pick it up again afterwards.",
+            class: None,
         },
         IronSkin => Skill {
             name: "Iron Skin",
@@ -81,6 +89,7 @@ catalogue! {
             price: 140,
             teachers: &[Egidius],
             lesson: "Forty years of rocks on my back. You do not get harder. You learn how to stand when they come.",
+            class: None,
         },
         KeenEye => Skill {
             name: "Keen Eye",
@@ -92,6 +101,7 @@ catalogue! {
             price: 140,
             teachers: &[Gisbert],
             lesson: "Everybody guards what they are afraid for. So they show you where it is. Thank them, and strike there.",
+            class: None,
         },
         QuickStep => Skill {
             name: "Quick Step",
@@ -102,6 +112,7 @@ catalogue! {
             price: 100,
             teachers: &[Falko],
             lesson: "Do not jump back. Everybody jumps back. Go past them, they never expect that.",
+            class: None,
         },
         Bloodthirst => Skill {
             name: "Bloodthirst",
@@ -113,6 +124,7 @@ catalogue! {
             price: 140,
             teachers: &[Hallgrim],
             lesson: "I do not like to teach this. Afterwards, breathe in. You will feel it. I have never found out what it is.",
+            class: None,
         },
         Pathfinding => Skill {
             name: "Pathfinding",
@@ -123,6 +135,7 @@ catalogue! {
             price: 80,
             teachers: &[Laleh],
             lesson: "Look at the birds, and where the goats have gone. They have all been there before you.",
+            class: None,
         },
         Discipline => Skill {
             name: "Discipline",
@@ -133,6 +146,146 @@ catalogue! {
             price: 150,
             teachers: &[Ignace],
             lesson: "Write down every evening what you did badly. Do not write why. Nobody wants to read that.",
+            class: None,
+        },
+        Lockpicking => Skill {
+            name: "Lockpicking",
+            ranks: &[
+                "You can open the strongboxes in houses and halls",
+            ],
+            price: 90,
+            teachers: &[Wunibald],
+            lesson: "No master would take me, so I had to find my own way in. Listen to the lock. It wants to be open, they all do.",
+            class: None,
+        },
+        Sneaking => Skill {
+            name: "Sneaking",
+            ranks: &[
+                "Foes notice you from 15 % less far away",
+                "Foes notice you from 30 % less far away",
+                "Foes notice you from 45 % less far away",
+            ],
+            price: 100,
+            teachers: &[Kettil],
+            lesson: "Heel last. Breathe when the wind breathes. And if it looks at you, be a tree that has always been there.",
+            class: None,
+        },
+        Ambush => Skill {
+            name: "Ambush",
+            ranks: &[
+                "Blows against a foe that has not noticed you do 50 % more damage",
+                "Blows against a foe that has not noticed you do 100 % more damage",
+                "Blows against a foe that has not noticed you do 150 % more damage",
+            ],
+            price: 140,
+            teachers: &[Rhosyn],
+            lesson: "The first arrow is the only honest one. After that, both of you are just frightened.",
+            class: None,
+        },
+        Persuasion => Skill {
+            name: "Persuasion",
+            ranks: &[
+                "Quests pay 15 % more gold",
+                "Quests pay 30 % more gold",
+                "Quests pay 45 % more gold",
+            ],
+            price: 120,
+            teachers: &[MotherQuill],
+            lesson: "Name your price, and then be quiet, dear. Whoever speaks first pays the difference.",
+            class: None,
+        },
+        Stubbornness => Skill {
+            name: "Stubbornness",
+            ranks: &[
+                "Once a day, a deadly blow leaves you standing",
+            ],
+            price: 150,
+            teachers: &[Aki],
+            lesson: "I have died four times, by my count. Each time I had something to do in the morning. Always have something to do in the morning.",
+            class: None,
+        },
+        Leadership => Skill {
+            name: "Leadership",
+            ranks: &[
+                "Companions hit 25 % harder",
+                "Companions hit 50 % harder",
+                "Companions hit 75 % harder",
+            ],
+            price: 100,
+            teachers: &[Naran],
+            lesson: "Ride in front, and never look back to see if they follow. They notice when you look back.",
+            class: None,
+        },
+        Wayfaring => Skill {
+            name: "Wayfaring",
+            ranks: &[
+                "You walk 4 % faster",
+                "You walk 8 % faster",
+                "You walk 12 % faster",
+            ],
+            price: 80,
+            teachers: &[Tala],
+            lesson: "Do not walk to the mountain. Walk to the next stone, and then be surprised.",
+            class: None,
+        },
+        Toughness => Skill {
+            name: "Toughness",
+            ranks: &[
+                "Wounds close twice as fast",
+                "Wounds close three times as fast",
+                "Wounds close four times as fast",
+            ],
+            price: 90,
+            teachers: &[Sorrel],
+            lesson: "Moss on it, and sleep. People want it to burn, or they do not believe that it helps.",
+            class: None,
+        },
+        Parrying => Skill {
+            name: "Parrying",
+            ranks: &[
+                "A blade in your hand turns aside 8 blows in a hundred",
+                "A blade in your hand turns aside 16 blows in a hundred",
+                "A blade in your hand turns aside 24 blows in a hundred",
+            ],
+            price: 130,
+            teachers: &[Wendel],
+            lesson: "I was a squire for nine years. I was never allowed to strike. So I know everything about not being hit.",
+            class: Some(Class::Swordsman),
+        },
+        PiercingArrows => Skill {
+            name: "Piercing Arrows",
+            ranks: &[
+                "Your arrows fly on through one foe",
+                "Your arrows fly on through two foes",
+            ],
+            price: 130,
+            teachers: &[Ossur],
+            lesson: "A whale does not care about the point. It cares about the weight behind it. Draw until your shoulder complains.",
+            class: Some(Class::Archer),
+        },
+        Focus => Skill {
+            name: "Focus",
+            ranks: &[
+                "Spells cost 10 % less mana",
+                "Spells cost 20 % less mana",
+                "Spells cost 30 % less mana",
+            ],
+            price: 130,
+            teachers: &[Melchior],
+            lesson: "You shout at the fire. Why? It is right there. I have whispered to stars, and they are much further away.",
+            class: Some(Class::Mage),
+        },
+        Flurry => Skill {
+            name: "Flurry",
+            ranks: &[
+                "You attack 6 % sooner again",
+                "You attack 12 % sooner again",
+                "You attack 18 % sooner again",
+            ],
+            price: 130,
+            teachers: &[Gudrid],
+            lesson: "Forty knots a minute, and I am seventy. The hand must be at the next one before the eye has left this one.",
+            class: Some(Class::Samurai),
         },
     }
 }
@@ -141,6 +294,11 @@ impl SkillId {
     pub fn taught_by(person: PersonId) -> Option<Self> {
         let mut all = Self::ALL.into_iter();
         all.find(|skill| skill.info().teachers.contains(&person))
+    }
+
+    /// Whether a class can learn it at all.
+    pub fn suits(self, class: Class) -> bool {
+        self.info().class.is_none_or(|only| only == class)
     }
 
     pub fn max_rank(self) -> u32 {
@@ -182,7 +340,7 @@ impl Hero {
     }
 
     /// What a trader pays for a weapon. Always less than buying it again.
-    pub fn resale(&self, weapon: crate::weapon::WeaponId) -> u32 {
+    pub fn resale(&self, weapon: WeaponId) -> u32 {
         let share = 1.0 + self.per_rank(SkillId::Haggling, 0.2);
         (weapon.resale() as f32 * share) as u32
     }
@@ -220,6 +378,57 @@ impl Hero {
         self.per_rank(SkillId::Bloodthirst, 3.0)
     }
 
+    /// The share of its sight within which a foe notices the hero.
+    pub fn conspicuousness(&self) -> f32 {
+        1.0 - self.per_rank(SkillId::Sneaking, 0.15)
+    }
+
+    /// How many times as much damage a blow does to a foe that suspects nothing.
+    pub fn surprise(&self) -> f32 {
+        1.0 + self.per_rank(SkillId::Ambush, 0.5)
+    }
+
+    /// Gold on top of what somebody has offered for a quest.
+    pub fn bonus_on(&self, gold: u32) -> u32 {
+        (gold as f32 * self.per_rank(SkillId::Persuasion, 0.15)).round() as u32
+    }
+
+    /// How many times as hard companions hit.
+    pub fn leadership(&self) -> f32 {
+        1.0 + self.per_rank(SkillId::Leadership, 0.25)
+    }
+
+    pub(crate) fn stride(&self) -> f32 {
+        1.0 + self.per_rank(SkillId::Wayfaring, 0.04)
+    }
+
+    pub(crate) fn toughness(&self) -> f32 {
+        1.0 + self.per_rank(SkillId::Toughness, 1.0)
+    }
+
+    /// Chance that a blow does nothing at all.
+    pub fn parry_chance(&self) -> f32 {
+        match self.weapon().kind {
+            WeaponKind::Bow | WeaponKind::Magic(_) => 0.0,
+            _ => self.per_rank(SkillId::Parrying, 0.08),
+        }
+    }
+
+    /// How many foes an arrow passes through before it stops in one.
+    pub fn piercing(&self) -> usize {
+        self.rank(SkillId::PiercingArrows) as usize
+    }
+
+    /// The share of a spell's mana that the hero has to pay.
+    pub(crate) fn focus(&self) -> f32 {
+        1.0 - self.per_rank(SkillId::Focus, 0.1)
+    }
+
+    /// How many times as long the hero has to wait between attacks.
+    pub(crate) fn flurry(&self) -> f32 {
+        1.0 - self.per_rank(SkillId::Flurry, 0.06)
+    }
+
     pub(crate) fn discipline(&self) -> f32 {
         1.0 + self.per_rank(SkillId::Discipline, 0.2)
     }
@@ -231,7 +440,11 @@ impl Adventure {
     pub fn learn(&mut self, teacher: PersonId) -> Option<SkillId> {
         let skill = SkillId::taught_by(teacher)?;
         let hero = &mut self.hero;
-        if hero.knows(skill) || hero.skill_points == 0 || hero.gold < skill.info().price {
+        if !skill.suits(hero.class)
+            || hero.knows(skill)
+            || hero.skill_points == 0
+            || hero.gold < skill.info().price
+        {
             return None;
         }
         hero.gold -= skill.info().price;
@@ -247,7 +460,6 @@ mod tests {
     use crate::hero::{Class, Gender, Race};
     use crate::people::Presence;
     use crate::places::{PlaceId, PlaceKind};
-    use crate::weapon::WeaponId;
 
     fn adventure() -> Adventure {
         let hero = Hero::new("Test".into(), Gender::Male, Race::Human, Class::Mage);
@@ -266,8 +478,9 @@ mod tests {
         }
         for city in PlaceId::ALL {
             let here = teachers.iter().filter(|who| who.info().home == city);
-            let is_city = city.info().kind == PlaceKind::City;
-            assert_eq!((1..=2).contains(&here.count()), is_city, "{city:?}");
+            if city.info().kind == PlaceKind::City {
+                assert!((1..=2).contains(&here.count()), "{city:?}");
+            }
         }
     }
 
@@ -302,7 +515,10 @@ mod tests {
     fn every_skill_has_an_effect_that_grows_with_its_rank() {
         for skill in SkillId::ALL {
             let effect = |rank| {
-                let mut hero = adventure().hero;
+                let mut hero = match skill.info().class {
+                    Some(class) => Hero::new("Test".into(), Gender::Male, Race::Human, class),
+                    None => adventure().hero,
+                };
                 hero.skills.insert(skill, rank);
                 match skill {
                     SkillId::Theft => hero.knows(skill) as u32 as f32,
@@ -316,12 +532,44 @@ mod tests {
                     SkillId::Bloodthirst => hero.bloodthirst(),
                     SkillId::Pathfinding => hero.rank(skill) as f32,
                     SkillId::Discipline => hero.discipline(),
+                    SkillId::Lockpicking | SkillId::Stubbornness => hero.rank(skill) as f32,
+                    SkillId::Sneaking => -hero.conspicuousness(),
+                    SkillId::Ambush => hero.surprise(),
+                    SkillId::Persuasion => hero.bonus_on(100) as f32,
+                    SkillId::Leadership => hero.leadership(),
+                    SkillId::Wayfaring => hero.walk_speed(),
+                    SkillId::Toughness => {
+                        hero.health = 1.0;
+                        hero.regenerate(1.0);
+                        hero.health
+                    }
+                    SkillId::Parrying => hero.parry_chance(),
+                    SkillId::PiercingArrows => hero.piercing() as f32,
+                    SkillId::Focus => {
+                        hero.pay_attack();
+                        hero.mana
+                    }
+                    SkillId::Flurry => -hero.attack_interval(),
                 }
             };
             for rank in 1..=skill.max_rank() {
                 assert!(effect(rank) > effect(rank - 1), "{skill:?} {rank}");
             }
             assert_eq!(effect(99), effect(skill.max_rank()), "{skill:?}");
+        }
+    }
+
+    #[test]
+    fn a_class_skill_is_for_its_class_and_nobody_can_learn_everything() {
+        let mut adventure = adventure();
+        (adventure.hero.gold, adventure.hero.skill_points) = (1000, 9);
+        assert_eq!(adventure.learn(Wendel), None);
+        assert_eq!(adventure.learn(Melchior), Some(SkillId::Focus));
+        for class in Class::ALL {
+            let skills = SkillId::ALL.into_iter().filter(|skill| skill.suits(class));
+            let points: u32 = skills.map(SkillId::max_rank).sum();
+            // About level 42 is reached with every quest.
+            assert!(points > 45, "{class:?} {points}");
         }
     }
 

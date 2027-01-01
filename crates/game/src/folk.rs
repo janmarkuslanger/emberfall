@@ -8,6 +8,8 @@ use emberfall_core::hero::BLESSING_POINTS;
 use emberfall_core::people::{PersonId, small_talk};
 use emberfall_core::places::{PlaceId, PlaceKind};
 use emberfall_core::quest::{Deed, Task};
+use emberfall_core::skill::SkillId;
+use emberfall_core::theft::STRONGBOXES;
 use emberfall_core::world::peril;
 use emberfall_core::world::{AreaId, Portal, chest, distance, tile_at, tile_centre};
 
@@ -34,6 +36,8 @@ const DISCOVERY_XP: f32 = 15.0;
 pub enum Interactable {
     Person(PersonId),
     Chest(PlaceId),
+    /// A locked box in somebody's house.
+    Strongbox(PlaceId),
     FrostBloom((i32, i32)),
     Shrine(PlaceId),
     Door(Portal),
@@ -113,6 +117,24 @@ fn settle(mut commands: Commands, art: Res<Art>, session: Res<Session>, land: Re
         ));
         if !opened {
             chest.insert(Interactable::Chest(place));
+        }
+    }
+    for spot in STRONGBOXES.iter().filter(|spot| spot.area() == land.id()) {
+        let (x, y) = tile_centre(spot.tile());
+        let cracked = session.is_cracked(spot.place());
+        let image = if cracked { &art.open_chest } else { &art.chest };
+        let mut strongbox = commands.spawn((
+            DespawnOnExit(Scene::World),
+            // Darker than what anybody may open.
+            Sprite {
+                color: Color::srgb(0.6, 0.66, 0.8),
+                ..Sprite::from_image(image.clone())
+            },
+            Anchor::BOTTOM_CENTER,
+            standing_at(x, y),
+        ));
+        if !cracked {
+            strongbox.insert(Interactable::Strongbox(spot.place()));
         }
     }
     if land.id() != AreaId::Outdoors {
@@ -226,6 +248,10 @@ fn interact(
             format!("Talk to {}, {}", person.name, person.role)
         }
         Interactable::Chest(_) => "Open chest".into(),
+        Interactable::Strongbox(_) if session.hero.knows(SkillId::Lockpicking) => {
+            "Pick the lock".into()
+        }
+        Interactable::Strongbox(_) => "Look at the strongbox".into(),
         Interactable::Shrine(_) => "Pray at the altar".into(),
         Interactable::Door(portal) => match (session.area, portal.to) {
             (AreaId::Outdoors, to @ (AreaId::City(_) | AreaId::Cave(_))) => {
@@ -268,6 +294,16 @@ fn interact(
                 toasts.progress(&progress, session.hero.level);
             }
         }
+        Interactable::Strongbox(place) => match session.crack(place) {
+            Some(spoils) => {
+                show(&art.open_chest);
+                commands.entity(entity).remove::<Interactable>();
+                for spoil in spoils {
+                    toasts.found(spoil);
+                }
+            }
+            None => toasts.push("Locked. Somebody could teach you how to open this"),
+        },
         Interactable::Shrine(place) => {
             show(&art.spent_altar);
             commands.entity(entity).remove::<(Interactable, Light)>();

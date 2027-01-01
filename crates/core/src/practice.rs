@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::hero::{Attribute, Hero};
+use crate::skill::SkillId;
 use crate::weapon::WeaponKind;
 
 /// How much harder each step is than the one before, as a share of the first.
@@ -89,6 +90,10 @@ impl Hero {
     pub fn suffer(&mut self, damage: f32) -> f32 {
         let damage = damage * self.exposure();
         self.health -= damage;
+        if self.is_dead() && self.knows(SkillId::Stubbornness) && !self.has_stood_firm {
+            self.has_stood_firm = true;
+            self.health = 1.0;
+        }
         if !self.is_dead() {
             self.practise(Attribute::Health, damage);
         }
@@ -104,7 +109,6 @@ impl Hero {
 mod tests {
     use super::*;
     use crate::hero::{Class, Gender, Race};
-    use crate::skill::SkillId;
 
     fn hero(class: Class) -> Hero {
         Hero::new("Test".into(), Gender::Male, Race::Human, class)
@@ -176,5 +180,15 @@ mod tests {
         idle.regenerate(1.0e6);
         idle.suffer(1.0e6);
         assert!(idle.take_growth().is_empty());
+    }
+
+    #[test]
+    fn a_stubborn_hero_stands_firm_once() {
+        let mut hero = hero(Class::Mage);
+        hero.skills.insert(SkillId::Stubbornness, 1);
+        hero.suffer(1.0e6);
+        assert!(!hero.is_dead());
+        hero.suffer(1.0e6);
+        assert!(hero.is_dead());
     }
 }

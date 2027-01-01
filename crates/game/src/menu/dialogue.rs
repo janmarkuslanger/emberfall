@@ -141,7 +141,11 @@ pub fn offer(quest: QuestId, from: usize, adventure: &Adventure) -> View {
             .row("\"Not now.\"  [Leave]", Action::Close);
     }
     let view = view
-        .note(format!("Reward: {}", quest_log::reward(quest, None)))
+        .note(format!(
+            "Reward: {}{}",
+            quest_log::reward(quest, None),
+            persuasion(adventure)
+        ))
         .note("");
     answers(view, adventure)
         .row(
@@ -225,6 +229,14 @@ pub fn found(moment: Moment, adventure: &Adventure) -> View {
     and_then(view, moment, adventure)
 }
 
+/// What a persuasive hero gets on top of a reward.
+fn persuasion(adventure: &Adventure) -> String {
+    match adventure.hero.bonus_on(100) {
+        0 => String::new(),
+        percent => format!("  (and {percent} % more gold for your persuasion)"),
+    }
+}
+
 pub fn reward(quest: QuestId, adventure: &Adventure) -> View {
     let epilogue = adventure.journal.ending(quest);
     let epilogue = epilogue.map_or("", |ending| ending.epilogue);
@@ -235,7 +247,7 @@ pub fn reward(quest: QuestId, adventure: &Adventure) -> View {
         format!("Quest finished\n\n{epilogue}")
     };
     View::new(quest.info().title, body)
-        .note(format!("Received: {received}"))
+        .note(format!("Received: {received}{}", persuasion(adventure)))
         .row("Continue", Action::Close)
 }
 

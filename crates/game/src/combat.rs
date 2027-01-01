@@ -254,6 +254,7 @@ fn fly(
     >,
     foes: Query<(Entity, &Foe, &Transform)>,
     player: Single<&Transform, With<Player>>,
+    session: Res<Session>,
     mut strikes: MessageWriter<Strike>,
     mut wounds: MessageWriter<Wound>,
 ) {
@@ -301,6 +302,7 @@ fn fly(
                 shot.struck.push(target);
                 match shot.kind {
                     ShotKind::Spell(Element::Wind) => {}
+                    ShotKind::Arrow => spent = shot.struck.len() > session.hero.piercing(),
                     ShotKind::Spell(Element::Lightning) => {
                         spent = true;
                         let mut from = foe.centre(foe_transform);
@@ -404,7 +406,10 @@ fn land_strikes(
             session.hero.landed_hit();
         }
         let is_critical = strike.by_hero && dice.chance(session.hero.critical_chance());
-        let damage = strike.damage * if is_critical { 2.0 } else { 1.0 };
+        let mut damage = strike.damage * if is_critical { 2.0 } else { 1.0 };
+        if strike.by_hero && !foe.alert {
+            damage *= session.hero.surprise();
+        }
         foe.health -= damage;
         foe.flinch = 0.15;
         foe.alert = true;
@@ -474,13 +479,23 @@ fn land_wounds(
     mut player: Single<(&mut Player, &Transform)>,
     mut session: ResMut<Session>,
     mut menu: ResMut<Menu>,
+    mut toasts: ResMut<Toasts>,
+    mut dice: ResMut<Dice>,
 ) {
     let (player, transform) = &mut *player;
     for wound in wounds.read() {
         if player.is_dashing() || session.hero.is_dead() {
             continue;
         }
+        if dice.chance(session.hero.parry_chance()) {
+            toasts.push("Parried!");
+            continue;
+        }
+        let had_stood_firm = session.hero.has_stood_firm;
         let damage = session.hero.suffer(wound.damage);
+        if session.hero.has_stood_firm != had_stood_firm {
+            toasts.push("You refuse to fall");
+        }
         player.hurt(wound.push);
         spawn_number(
             &mut commands,
