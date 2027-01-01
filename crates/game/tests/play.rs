@@ -9,7 +9,7 @@ use bevy::input::{ButtonState, InputPlugin};
 use bevy::prelude::*;
 use bevy::state::app::StatesPlugin;
 use bevy::time::TimeUpdateStrategy;
-use emberfall::{Control, EmberfallPlugin, Foe, Menu, Page, Player, SaveSlot, Scene, Session};
+use emberfall::{Control, EmberfallPlugin, Foe, Menu, Page, Player, Saves, Scene, Session, Slot};
 use emberfall_core::foe::FoeKind;
 use emberfall_core::hero::Class;
 use emberfall_core::people::PersonId;
@@ -19,7 +19,7 @@ use emberfall_core::world::tile_centre;
 
 struct Game {
     app: App,
-    slot: SaveSlot,
+    saves: Saves,
 }
 
 impl Game {
@@ -27,10 +27,10 @@ impl Game {
         let directory =
             std::env::temp_dir().join(format!("emberfall-play-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
-        Self::start_with(SaveSlot::at(directory.join("save.json")))
+        Self::start_with(Saves::at(directory))
     }
 
-    fn start_with(slot: SaveSlot) -> Self {
+    fn start_with(saves: Saves) -> Self {
         let mut app = App::new();
         app.add_plugins((
             MinimalPlugins,
@@ -43,9 +43,9 @@ impl Game {
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
             16,
         )))
-        .insert_resource(slot.clone())
+        .insert_resource(saves.clone())
         .add_plugins(EmberfallPlugin);
-        let mut game = Self { app, slot };
+        let mut game = Self { app, saves };
         game.wait(2);
         game
     }
@@ -89,8 +89,14 @@ impl Game {
 
     fn begin_as(&mut self, class: Class) {
         assert_eq!(self.page(), Some(Page::Title));
+        // The title lists the slots; move down to the first empty one.
+        let slot = Slot::ALL
+            .into_iter()
+            .position(|slot| self.saves.read(slot).unwrap().is_none())
+            .expect("an empty slot");
+        (0..slot).for_each(|_| self.press(KeyCode::ArrowDown));
         self.press(KeyCode::Enter);
-        assert_eq!(self.page(), Some(Page::Create));
+        assert_eq!(self.page(), Some(Page::Create(Slot::ALL[slot])));
         // Gender, race, class: each press moves on to the next class.
         self.press(KeyCode::ArrowDown);
         self.press(KeyCode::ArrowDown);
@@ -181,7 +187,7 @@ fn a_quest_can_be_played_from_offer_to_reward_and_survives_a_reload() {
     game.press(KeyCode::Escape);
 
     game.press(KeyCode::KeyP);
-    let saved = game.slot.read().unwrap().expect("a save file");
+    let saved = game.saves.read(Slot::ALL[0]).unwrap().expect("a save file");
     assert_eq!(
         saved.journal.state(QuestId::WolvesAtTheGate),
         Some(QuestState::Done)
@@ -242,13 +248,22 @@ fn a_fallen_hero_wakes_up_in_a_village() {
 
 #[test]
 fn a_mage_hits_the_nearest_foe_without_aiming() {
-    let mut game = Game::start("mage");
-    game.begin_as(Class::Mage);
+    slay_a_wolf_without_aiming("mage", Class::Mage);
+}
+
+#[test]
+fn an_archer_hits_the_nearest_foe_without_aiming() {
+    slay_a_wolf_without_aiming("archer", Class::Archer);
+}
+
+fn slay_a_wolf_without_aiming(name: &str, class: Class) {
+    let mut game = Game::start(name);
+    game.begin_as(class);
     let den = PlaceId::WolfDen.info().tile;
     game.teleport(tile_centre((den.0, den.1 - 3)));
     let xp = game.session().hero.xp;
     game.app.world_mut().resource_mut::<Session>().hero.health = 80.0;
-    // Only the attack key: no mouse and no walking, so nothing else could direct the spell.
+    // Only the attack key: no mouse and no walking, so nothing else could direct the shot.
     game.key(KeyCode::KeyJ, ButtonState::Pressed);
     let mut targeted = false;
     for _ in 0..400 {
@@ -334,7 +349,50 @@ fn a_changed_key_works_at_once_and_after_a_restart() {
     assert!(is_dashing(&mut game, KeyCode::KeyK));
     assert!(!is_dashing(&mut game, KeyCode::ShiftLeft));
 
-    let mut again = Game::start_with(game.slot.clone());
+    let mut again = Game::start_with(game.saves.clone());
     again.begin();
     assert!(is_dashing(&mut again, KeyCode::KeyK));
+}
+
+#[test]
+fn every_hero_has_a_run_of_their_own() {
+    let mut game = Game::start("heroes");
+    let [first, second, ..] = Slot::ALL;
+    let gold = |game: &Game, slot| game.saves.read(slot).unwrap().map(|saved| saved.hero.gold);
+    let leave = |game: &mut Game| {
+        game.press(KeyCode::Escape);
+        // "Save and leave to title" is the last row.
+        game.press(KeyCode::ArrowUp);
+        game.press(KeyCode::Enter);
+        assert_eq!(game.page(), Some(Page::Title));
+    };
+
+    game.begin_as(Class::Mage);
+    game.app.world_mut().resource_mut::<Session>().hero.gold = 111;
+    leave(&mut game);
+    game.begin_as(Class::Archer);
+    game.app.world_mut().resource_mut::<Session>().hero.gold = 222;
+    leave(&mut game);
+    assert_eq!(gold(&game, first), Some(111));
+    assert_eq!(gold(&game, second), Some(222));
+
+    // Continue with the first hero.
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::Hero(first)));
+    game.press(KeyCode::Enter);
+    assert_eq!(game.scene(), Scene::World);
+    assert_eq!(game.session().hero.class, Class::Mage);
+    assert_eq!(game.session().hero.gold, 111);
+    leave(&mut game);
+
+    // Delete them: the second row, then confirm. The other hero stays.
+    game.press(KeyCode::Enter);
+    game.press(KeyCode::ArrowDown);
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::ConfirmDelete(first)));
+    game.press(KeyCode::ArrowDown);
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::Title));
+    assert_eq!(gold(&game, first), None);
+    assert_eq!(gold(&game, second), Some(222));
 }

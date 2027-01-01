@@ -44,7 +44,7 @@ leave the roads show as gaps between the trees.
 |------------------|----------------------------|
 | WASD / arrows    | Walk                       |
 | J or left mouse  | Attack (hold)              |
-| Mouse            | Aim blades and bows        |
+| Mouse            | Aim blades                 |
 | Left Shift       | Dash, untouchable meanwhile |
 | E                | Talk, open, pick           |
 | 1-9              | Switch weapon              |
@@ -54,26 +54,30 @@ leave the roads show as gaps between the trees.
 | Esc              | Pause, close               |
 
 Change any of these under **Keys** in the title or pause menu, except for the mouse, arrows, 1-9
-and Esc. A key that is already in use is swapped. The choice is kept in `keys.json` beside the save
-file and applies to every hero.
+and Esc. A key that is already in use is swapped. The choice is kept in `keys.json` beside the saves
+and applies to every hero.
 
-Mages, and all magic, aim at the nearest foe in sight, marked by a ring on the ground. The pause
+Bows, magic and mages aim at the nearest foe in sight, marked by a ring on the ground. The pause
 menu turns the music on and off; the choice lasts until the game is closed.
 
-Menus work with the mouse or with the arrow keys and Enter. The game does not save on its own;
+Menus work with the mouse or with the arrow keys and Enter. After creating a hero, the game does not save on its own;
 closing the window discards progress since the last save.
 
-## Save file
+## Heroes and saves
 
-One JSON file, versioned: `~/Library/Application Support/emberfall/save.json` on macOS,
-`$XDG_DATA_HOME/emberfall/save.json` (or `~/.local/share/...`) on Linux and
-`%APPDATA%\emberfall\save.json` on Windows. Saves of another version are refused, not converted.
+The title screen has six slots, each with a hero and a world of their own, so several runs can
+exist side by side. A new hero is saved on creation; deleting one asks first.
+
+Every slot is a versioned JSON file, `hero-1.json` to `hero-6.json`, in
+`~/Library/Application Support/emberfall` on macOS, `$XDG_DATA_HOME/emberfall` (or
+`~/.local/share/emberfall`) on Linux and `%APPDATA%\emberfall` on Windows. Saves of another version
+are refused, not converted.
 
 ## Code
 
 - `crates/core`: the rules, free of engine and I/O. Heroes, weapons, foes, world generation,
   quests and the save schema.
-- `crates/game`: the Bevy side. Rendering, input, real-time combat, menus and the save file. All
+- `crates/game`: the Bevy side. Rendering, input, real-time combat, menus and the save files. All
   graphics are drawn (`src/art`) and all music is composed (`src/music`) in code; there are no
   asset files.
 

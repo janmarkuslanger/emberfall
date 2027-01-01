@@ -18,7 +18,7 @@ use crate::controls::{Bindings, Control, Controls};
 use crate::hud::Toasts;
 use crate::music::MusicOn;
 use crate::player::Player;
-use crate::{SaveSlot, Scene, Session};
+use crate::{Saves, Scene, Session, Slot};
 
 /// The open page, if any. Gameplay pauses while there is one.
 #[derive(Resource, Default)]
@@ -78,8 +78,8 @@ pub fn plugin(app: &mut App) {
         );
 }
 
-fn load_keys(slot: Res<SaveSlot>, mut bindings: ResMut<Bindings>, mut menu: ResMut<Menu>) {
-    match slot.read_keys() {
+fn load_keys(saves: Res<Saves>, mut bindings: ResMut<Bindings>, mut menu: ResMut<Menu>) {
+    match saves.read_keys() {
         Ok(Some(saved)) => *bindings = saved,
         Ok(None) => {}
         Err(problem) => notify(
@@ -92,7 +92,7 @@ fn load_keys(slot: Res<SaveSlot>, mut bindings: ResMut<Bindings>, mut menu: ResM
 /// Assigns the next key pressed while a page waits for it.
 fn assign_key(
     mut typed: MessageReader<KeyboardInput>,
-    slot: Res<SaveSlot>,
+    saves: Res<Saves>,
     mut bindings: ResMut<Bindings>,
     mut menu: ResMut<Menu>,
 ) {
@@ -110,15 +110,15 @@ fn assign_key(
         }
         if bindings.assign(control, key.key_code, &key.logical_key) {
             menu.open(Page::Keys);
-            keep_keys(&slot, &bindings, &mut menu);
+            keep_keys(&saves, &bindings, &mut menu);
             break;
         }
     }
     typed.clear();
 }
 
-fn keep_keys(slot: &SaveSlot, bindings: &Bindings, menu: &mut Menu) {
-    if let Err(problem) = slot.write_keys(bindings) {
+fn keep_keys(saves: &Saves, bindings: &Bindings, menu: &mut Menu) {
+    if let Err(problem) = saves.write_keys(bindings) {
         notify(
             menu,
             &format!("The keys work now but will be forgotten when you quit.\n{problem}"),
@@ -178,7 +178,7 @@ fn carry_out(
     mut menu: ResMut<Menu>,
     mut draft: ResMut<CreatedHero>,
     mut session: Option<ResMut<Session>>,
-    slot: Res<SaveSlot>,
+    saves: Res<Saves>,
     mut toasts: ResMut<Toasts>,
     mut scene: ResMut<NextState<Scene>>,
     mut exit: MessageWriter<AppExit>,
@@ -190,12 +190,17 @@ fn carry_out(
         // Redraw even if the page stays the same: its contents may have changed.
         menu.set_changed();
         match action {
-            Action::Open(page) => menu.open(page.clone()),
+            Action::Open(page) => {
+                if matches!(page, Page::Create(_)) {
+                    draft.0 = Draft::default();
+                }
+                menu.open(page.clone());
+            }
             Action::Close => menu.close(),
             Action::NextGender => draft.0.gender = after(Gender::ALL, draft.0.gender),
             Action::NextRace => draft.0.race = after(Race::ALL, draft.0.race),
             Action::NextClass => draft.0.class = after(Class::ALL, draft.0.class),
-            Action::Begin => {
+            Action::Begin(slot) => {
                 let Draft {
                     name,
                     gender,
@@ -207,15 +212,16 @@ fn carry_out(
                 let seed = SystemTime::now()
                     .duration_since(UNIX_EPOCH)
                     .map_or(0, |elapsed| elapsed.as_nanos() as u64);
-                commands.insert_resource(Session(Adventure::new(seed, hero)));
-                scene.set(Scene::Loading);
-            }
-            Action::Load => match slot.read() {
-                Ok(Some(adventure)) => {
-                    commands.insert_resource(Session(adventure));
-                    scene.set(Scene::Loading);
+                let adventure = Adventure::new(seed, hero);
+                // Saved at once, so the slot is taken from the first moment on.
+                match saves.write(*slot, &adventure) {
+                    Ok(()) => enter(&mut commands, &mut scene, *slot, adventure),
+                    Err(problem) => notify(&mut menu, &problem),
                 }
-                Ok(None) => notify(&mut menu, "There is no saved adventure yet."),
+            }
+            Action::Load(slot) => load(&mut commands, &mut scene, &mut menu, &saves, *slot),
+            Action::Delete(slot) => match saves.delete(*slot) {
+                Ok(()) => menu.open(Page::Title),
                 Err(problem) => notify(&mut menu, &problem),
             },
             Action::Exit => {
@@ -224,7 +230,7 @@ fn carry_out(
             Action::ToggleMusic => music.0 = !music.0,
             Action::ResetKeys => {
                 *bindings = Bindings::default();
-                keep_keys(&slot, &bindings, &mut menu);
+                keep_keys(&saves, &bindings, &mut menu);
             }
             Action::LeaveToTitle => leave(&mut commands, &mut scene),
             _ => {
@@ -232,7 +238,7 @@ fn carry_out(
                     continue;
                 };
                 match action {
-                    Action::Save => match slot.write(session) {
+                    Action::Save => match saves.write(session.slot, session) {
                         Ok(()) => {
                             toasts.push("Saved");
                             menu.close();
@@ -240,10 +246,13 @@ fn carry_out(
                         Err(problem) => notify(&mut menu, &problem),
                     },
                     // Leaving without a save would lose progress, so a failure keeps us here.
-                    Action::SaveAndLeave => match slot.write(session) {
+                    Action::SaveAndLeave => match saves.write(session.slot, session) {
                         Ok(()) => leave(&mut commands, &mut scene),
                         Err(problem) => notify(&mut menu, &problem),
                     },
+                    Action::Reload => {
+                        load(&mut commands, &mut scene, &mut menu, &saves, session.slot);
+                    }
                     Action::Revive => {
                         session.revive();
                         for (mut player, mut transform) in &mut player {
@@ -283,6 +292,25 @@ fn carry_out(
             }
         }
     }
+}
+
+fn load(
+    commands: &mut Commands,
+    scene: &mut NextState<Scene>,
+    menu: &mut Menu,
+    saves: &Saves,
+    slot: Slot,
+) {
+    match saves.read(slot) {
+        Ok(Some(adventure)) => enter(commands, scene, slot, adventure),
+        Ok(None) => notify(menu, "There is no save for this hero."),
+        Err(problem) => notify(menu, &problem),
+    }
+}
+
+fn enter(commands: &mut Commands, scene: &mut NextState<Scene>, slot: Slot, adventure: Adventure) {
+    commands.insert_resource(Session { adventure, slot });
+    scene.set(Scene::Loading);
 }
 
 /// Shows a message on top of the current page and returns to it afterwards.

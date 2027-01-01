@@ -7,13 +7,19 @@ use emberfall_core::quest::{QuestId, QuestState};
 use emberfall_core::weapon::WeaponId;
 
 use crate::controls::{Bindings, Control};
+use crate::storage::Slot;
+
+/// What was found in a slot: a hero, nothing, or a file that cannot be read.
+pub type Saved = Result<Option<Adventure>, String>;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Page {
     Title,
-    /// Warns that a new game will replace the existing save.
-    ConfirmNew,
-    Create,
+    /// Creates the hero for an empty slot.
+    Create(Slot),
+    /// Shows who is in a slot.
+    Hero(Slot),
+    ConfirmDelete(Slot),
     Pause,
     Dead,
     Pack,
@@ -38,8 +44,11 @@ pub enum Action {
     NextGender,
     NextRace,
     NextClass,
-    Begin,
-    Load,
+    Begin(Slot),
+    Load(Slot),
+    /// Goes back to the last save of the running adventure.
+    Reload,
+    Delete(Slot),
     Save,
     SaveAndLeave,
     LeaveToTitle,
@@ -78,7 +87,7 @@ impl Default for Draft {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Picture {
-    Hero,
+    Hero(Gender, Race, Class),
     Map,
 }
 
@@ -127,55 +136,90 @@ impl View {
 pub fn front_page(
     page: &Page,
     draft: &Draft,
-    save: &Result<Option<Adventure>, String>,
+    read: impl Fn(Slot) -> Saved,
     bindings: &Bindings,
 ) -> View {
     match page {
-        Page::ConfirmNew => View::new(
-            "A New Legend",
-            "You already have a saved adventure. The first time you save the new one, the old one is replaced for good.",
-        )
-        .row("Begin anew", Action::Open(Page::Create))
-        .row("Back", Action::Open(Page::Title)),
-        Page::Create => create(draft),
+        Page::Create(slot) => create(*slot, draft),
+        Page::Hero(slot) => hero(*slot, &read(*slot)),
+        Page::ConfirmDelete(slot) => {
+            let name = match read(*slot) {
+                Ok(Some(saved)) => saved.hero.name,
+                _ => "This hero".into(),
+            };
+            View::new(
+                "Farewell?",
+                format!("{name} and everything they have achieved will be gone for good."),
+            )
+            .row("Keep", Action::Open(Page::Hero(*slot)))
+            .row("Delete for good", Action::Delete(*slot))
+        }
         Page::Notice(text, next) => notice(text, next.as_deref()),
         Page::Keys => keys(bindings, Page::Title),
         Page::PressKey(control) => press_key(*control, bindings),
-        _ => title(save),
+        _ => title(read),
     }
 }
 
-fn title(save: &Result<Option<Adventure>, String>) -> View {
+fn title(read: impl Fn(Slot) -> Saved) -> View {
     let view = View::new(
         "EMBERFALL",
         "Snow falls on old stones. Something stirs above them.",
     );
-    let view = match save {
-        Ok(Some(saved)) => {
-            let hero = &saved.hero;
-            view.row(
-                format!(
-                    "Continue: {}, level {} {}",
-                    hero.name,
-                    hero.level,
-                    hero.class.label()
-                ),
-                Action::Load,
-            )
-            .row("New adventure", Action::Open(Page::ConfirmNew))
-        }
-        Ok(None) => view.row("New adventure", Action::Open(Page::Create)),
-        // An unreadable save may still be worth rescuing, so the same warning applies.
-        Err(problem) => view
-            .note(format!("Cannot continue: {problem}"))
-            .row("New adventure", Action::Open(Page::ConfirmNew)),
-    };
-    view.row("Keys", Action::Open(Page::Keys))
+    Slot::ALL
+        .into_iter()
+        .fold(view, |view, slot| match read(slot) {
+            Ok(Some(saved)) => view.row(summary(&saved.hero), Action::Open(Page::Hero(slot))),
+            Ok(None) => view.row("- New hero -", Action::Open(Page::Create(slot))),
+            Err(_) => view.row("Unreadable save", Action::Open(Page::Hero(slot))),
+        })
+        .row("Keys", Action::Open(Page::Keys))
         .row("Music on / off", Action::ToggleMusic)
         .row("Quit", Action::Exit)
 }
 
-fn create(draft: &Draft) -> View {
+fn summary(hero: &Hero) -> String {
+    format!(
+        "{}, level {} {} {}",
+        hero.name,
+        hero.level,
+        hero.race.label(),
+        hero.class.label()
+    )
+}
+
+fn hero(slot: Slot, saved: &Saved) -> View {
+    let view = match saved {
+        Ok(Some(saved)) => {
+            let hero = &saved.hero;
+            let done = QuestId::ALL
+                .into_iter()
+                .filter(|quest| saved.journal.state(*quest) == Some(QuestState::Done))
+                .count();
+            let body = format!(
+                "{}\n{} gold   {done} / {} quests done",
+                summary(hero),
+                hero.gold,
+                QuestId::ALL.len()
+            );
+            View {
+                picture: Some(Picture::Hero(hero.gender, hero.race, hero.class)),
+                ..View::new(&hero.name, body)
+            }
+            .row("Continue", Action::Load(slot))
+        }
+        Ok(None) => View::new("Empty", "Nobody is here."),
+        Err(problem) => View::new("Unreadable Save", problem),
+    };
+    // Even a damaged file may be worth rescuing, so nothing is deleted without asking.
+    let view = match saved {
+        Ok(None) => view,
+        _ => view.row("Delete", Action::Open(Page::ConfirmDelete(slot))),
+    };
+    view.row("Back", Action::Open(Page::Title))
+}
+
+fn create(slot: Slot, draft: &Draft) -> View {
     let attributes = Attributes::starting(draft.race, draft.class);
     let weapons = Hero::new(String::new(), draft.gender, draft.race, draft.class).weapons;
     let weapons: Vec<_> = weapons.iter().map(|weapon| weapon.stats().name).collect();
@@ -190,7 +234,7 @@ fn create(draft: &Draft) -> View {
         weapons.join(", ")
     );
     let view = View {
-        picture: Some(Picture::Hero),
+        picture: Some(Picture::Hero(draft.gender, draft.race, draft.class)),
         ..View::new("Who Are You?", body)
     }
     .note(format!("Name (type):  {}_", draft.name))
@@ -206,7 +250,7 @@ fn create(draft: &Draft) -> View {
     let view = if draft.name.trim().is_empty() {
         view.note("Enter a name to begin")
     } else {
-        view.row("Begin the adventure", Action::Begin)
+        view.row("Begin the adventure", Action::Begin(slot))
     };
     view.row("Back", Action::Open(Page::Title))
 }
@@ -251,7 +295,7 @@ pub fn world_page(page: &Page, adventure: &Adventure, bindings: &Bindings) -> Vi
             "The cold takes you, but not for long. Villagers can carry you home for a tenth of your gold.",
         )
         .row("Wake up in the nearest village", Action::Revive)
-        .row("Load the last save", Action::Load)
+        .row("Load the last save", Action::Reload)
         .row("Leave to title", Action::LeaveToTitle),
         Page::Pack => pack(adventure),
         Page::Journal => journal(adventure),
@@ -281,13 +325,17 @@ pub fn world_page(page: &Page, adventure: &Adventure, bindings: &Bindings) -> Vi
         Page::Notice(text, next) => notice(text, next.as_deref()),
         Page::Keys => keys(bindings, Page::Pause),
         Page::PressKey(control) => press_key(*control, bindings),
-        Page::Pause | Page::Title | Page::ConfirmNew | Page::Create => View::new(
+        Page::Pause
+        | Page::Title
+        | Page::Create(_)
+        | Page::Hero(_)
+        | Page::ConfirmDelete(_) => View::new(
             "Paused",
-            "The mouse aims blades and bows; magic finds the nearest foe.\nAttack with the left mouse button or your key for it.",
+            "Bows and magic aim at the nearest foe; the mouse aims blades.\nAttack with the left mouse button or your key for it.",
         )
         .row("Continue", Action::Close)
         .row("Save", Action::Save)
-        .row("Load the last save", Action::Load)
+        .row("Load the last save", Action::Reload)
         .row("Keys", Action::Open(Page::Keys))
         .row("Music on / off", Action::ToggleMusic)
         .row("Save and leave to title", Action::SaveAndLeave),
@@ -464,23 +512,47 @@ mod tests {
             .any(|row| row.action.as_ref() == Some(action))
     }
 
+    fn front(page: Page, saved: Saved) -> View {
+        let read = |_| saved.clone();
+        front_page(&page, &Draft::default(), read, &Bindings::default())
+    }
+
     #[test]
-    fn an_existing_or_unreadable_save_is_never_replaced_without_warning() {
-        let straight = Action::Open(Page::Create);
-        let draft = Draft::default();
-        let title = |save| front_page(&Page::Title, &draft, &save, &Bindings::default());
-        assert!(offers(&title(Ok(None)), &straight));
-        assert!(!offers(&title(Ok(Some(adventure()))), &straight));
-        assert!(!offers(&title(Err("damaged".into())), &straight));
-        assert!(!offers(&title(Err("damaged".into())), &Action::Load));
+    fn only_empty_slots_take_a_new_hero() {
+        let slot = Slot::ALL[0];
+        let create = Action::Open(Page::Create(slot));
+        let look = Action::Open(Page::Hero(slot));
+        assert!(offers(&front(Page::Title, Ok(None)), &create));
+        for taken in [Ok(Some(adventure())), Err("damaged".into())] {
+            let view = front(Page::Title, taken);
+            assert!(!offers(&view, &create));
+            assert!(offers(&view, &look));
+        }
+    }
+
+    #[test]
+    fn heroes_are_only_deleted_after_asking() {
+        let slot = Slot::ALL[0];
+        for saved in [Ok(Some(adventure())), Err("damaged".into())] {
+            let view = front(Page::Hero(slot), saved.clone());
+            assert!(!offers(&view, &Action::Delete(slot)));
+            assert!(offers(&view, &Action::Open(Page::ConfirmDelete(slot))));
+            assert_eq!(offers(&view, &Action::Load(slot)), saved.is_ok());
+            let view = front(Page::ConfirmDelete(slot), saved);
+            assert!(offers(&view, &Action::Delete(slot)));
+            // The first row is highlighted, so a hasty Enter must be harmless.
+            let first = view.rows[0].action.clone();
+            assert_eq!(first, Some(Action::Open(Page::Hero(slot))));
+        }
     }
 
     #[test]
     fn a_hero_needs_a_name() {
+        let slot = Slot::ALL[0];
         let mut draft = Draft::default();
-        assert!(offers(&create(&draft), &Action::Begin));
+        assert!(offers(&create(slot, &draft), &Action::Begin(slot)));
         draft.name = "  ".into();
-        assert!(!offers(&create(&draft), &Action::Begin));
+        assert!(!offers(&create(slot, &draft), &Action::Begin(slot)));
     }
 
     #[test]

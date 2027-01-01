@@ -7,12 +7,12 @@ use emberfall_core::hero::MAX_NAME_LENGTH;
 use emberfall_core::places::{PlaceId, PlaceKind};
 use emberfall_core::world::{SIZE, TILE};
 
-use super::pages::{Draft, Page, Picture, View, front_page, world_page};
+use super::pages::{Page, Picture, View, front_page, world_page};
 use super::{Chosen, CreatedHero, Menu};
 use crate::art::{Look, Poses};
 use crate::controls::Bindings;
 use crate::terrain::Chart;
-use crate::{SaveSlot, Session};
+use crate::{Saves, Session};
 
 const MAP_SIZE: f32 = 540.0;
 const PALE: Color = Color::srgb(0.88, 0.88, 0.84);
@@ -59,7 +59,7 @@ pub(super) fn draw(
     menu: Res<Menu>,
     draft: Res<CreatedHero>,
     session: Option<Res<Session>>,
-    slot: Res<SaveSlot>,
+    saves: Res<Saves>,
     bindings: Res<Bindings>,
     chart: Option<Res<Chart>>,
     mut shown: ResMut<Shown>,
@@ -79,14 +79,7 @@ pub(super) fn draw(
     };
     let view = match &session {
         Some(session) => world_page(page, session, &bindings),
-        None => {
-            // Only the title shows the save; the other pages need not read the file.
-            let save = match page {
-                Page::Title => slot.read(),
-                _ => Ok(None),
-            };
-            front_page(page, &draft.0, &save, &bindings)
-        }
+        None => front_page(page, &draft.0, |slot| saves.read(slot), &bindings),
     };
     shown.view = view;
     // Keep the highlight when the same page is redrawn after a choice.
@@ -148,7 +141,9 @@ pub(super) fn draw(
                     },
                 ));
                 match (view.picture, &session, &chart) {
-                    (Some(Picture::Hero), ..) => hero_picture(panel, &draft.0, &mut images),
+                    (Some(Picture::Hero(gender, race, class)), ..) => {
+                        hero_picture(panel, &Look::hero(gender, race, class), &mut images);
+                    }
                     (Some(Picture::Map), Some(session), Some(chart)) => {
                         map_picture(panel, session, chart);
                     }
@@ -199,9 +194,8 @@ fn text(content: &str, size: f32, colour: Color) -> impl Bundle {
     )
 }
 
-fn hero_picture(panel: &mut ChildSpawnerCommands, draft: &Draft, images: &mut Assets<Image>) {
-    let look = Look::hero(draft.gender, draft.race, draft.class);
-    let poses = Poses::of(&look, images);
+fn hero_picture(panel: &mut ChildSpawnerCommands, look: &Look, images: &mut Assets<Image>) {
+    let poses = Poses::of(look, images);
     panel.spawn((
         ImageNode::new(poses.pose(false, 0)),
         Node {
@@ -337,7 +331,7 @@ pub(super) fn type_name(
     mut typed: MessageReader<KeyboardInput>,
     mut draft: ResMut<CreatedHero>,
 ) {
-    if menu.page() != Some(&Page::Create) {
+    if !matches!(menu.page(), Some(Page::Create(_))) {
         typed.clear();
         return;
     }

@@ -1,9 +1,9 @@
 use bevy::prelude::*;
-use emberfall::{EmberfallPlugin, MusicPlugin, SaveSlot};
+use emberfall::{EmberfallPlugin, MusicPlugin, Saves};
 
 fn main() -> AppExit {
-    let save_slot = match SaveSlot::in_user_data() {
-        Ok(slot) => slot,
+    let saves = match Saves::in_user_data() {
+        Ok(saves) => saves,
         Err(error) => {
             eprintln!("Emberfall cannot start: {error}");
             return AppExit::error();
@@ -22,7 +22,7 @@ fn main() -> AppExit {
                     ..default()
                 }),
         )
-        .insert_resource(save_slot)
+        .insert_resource(saves)
         .add_plugins((EmberfallPlugin, MusicPlugin))
         .run()
 }

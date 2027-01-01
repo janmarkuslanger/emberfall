@@ -1,4 +1,4 @@
-//! Reads and writes the save file and the key settings beside it.
+//! Reads and writes the saved heroes and the key settings beside them.
 
 use std::env;
 use std::fs;
@@ -11,13 +11,25 @@ use emberfall_core::save;
 
 use crate::controls::Bindings;
 
-/// The single file a playthrough is saved to. Key settings live in the same directory.
-#[derive(Resource, Clone)]
-pub struct SaveSlot(PathBuf);
+/// One of the places a hero can be kept in, counted from zero.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Slot(usize);
 
-impl SaveSlot {
-    pub fn at(path: impl AsRef<Path>) -> Self {
-        Self(path.as_ref().to_owned())
+impl Slot {
+    pub const ALL: [Self; 6] = [Self(0), Self(1), Self(2), Self(3), Self(4), Self(5)];
+}
+
+/// The directory with one file per hero, and the key settings that all of them share.
+#[derive(Resource, Clone)]
+pub struct Saves(PathBuf);
+
+impl Saves {
+    pub fn at(directory: impl AsRef<Path>) -> Self {
+        Self(directory.as_ref().to_owned())
+    }
+
+    fn path(&self, slot: Slot) -> PathBuf {
+        self.0.join(format!("hero-{}.json", slot.0 + 1))
     }
 
     /// The platform's conventional place for application data.
@@ -34,27 +46,34 @@ impl SaveSlot {
         } else {
             from_env("XDG_DATA_HOME").or_else(|| Some(env::home_dir()?.join(".local/share")))
         };
-        base.map(|base| Self(base.join("emberfall/save.json")))
+        base.map(|base| Self(base.join("emberfall")))
             .ok_or_else(|| "found no home directory for save files".into())
     }
 
-    /// Returns `None` when nothing has been saved yet.
-    pub fn read(&self) -> Result<Option<Adventure>, String> {
-        let Some(text) = read_if_present(&self.0)? else {
+    /// Returns `None` for an empty slot.
+    pub fn read(&self, slot: Slot) -> Result<Option<Adventure>, String> {
+        let path = self.path(slot);
+        let Some(text) = read_if_present(&path)? else {
             return Ok(None);
         };
         save::from_json(&text)
             .map(Some)
-            .map_err(|error| format!("{}: {error}", self.0.display()))
+            .map_err(|error| format!("{}: {error}", path.display()))
     }
 
-    pub fn write(&self, adventure: &Adventure) -> Result<(), String> {
+    pub fn write(&self, slot: Slot, adventure: &Adventure) -> Result<(), String> {
         let json = save::to_json(adventure).map_err(|error| error.to_string())?;
-        replace(&self.0, json.as_bytes())
+        replace(&self.path(slot), json.as_bytes())
+    }
+
+    pub fn delete(&self, slot: Slot) -> Result<(), String> {
+        let path = self.path(slot);
+        fs::remove_file(&path)
+            .map_err(|error| format!("could not delete {}: {error}", path.display()))
     }
 
     fn keys_path(&self) -> PathBuf {
-        self.0.with_file_name("keys.json")
+        self.0.join("keys.json")
     }
 
     /// Returns `None` while the player has not changed any key.
@@ -102,29 +121,51 @@ mod tests {
     use super::*;
     use emberfall_core::hero::{Class, Gender, Hero, Race};
 
-    fn slot(name: &str) -> SaveSlot {
+    fn saves(name: &str) -> Saves {
         let directory = env::temp_dir().join(format!("emberfall-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&directory);
-        SaveSlot(directory.join("nested/save.json"))
+        Saves(directory.join("nested"))
+    }
+
+    fn adventure(name: &str) -> Adventure {
+        let hero = Hero::new(name.into(), Gender::Male, Race::Elf, Class::Archer);
+        Adventure::new(3, hero)
     }
 
     #[test]
     fn saves_are_written_replaced_and_read_back() {
-        let slot = slot("roundtrip");
-        assert!(slot.read().unwrap().is_none());
-        let hero = Hero::new("A".into(), Gender::Male, Race::Elf, Class::Archer);
-        let mut adventure = Adventure::new(3, hero);
-        slot.write(&adventure).unwrap();
+        let saves = saves("roundtrip");
+        let slot = Slot::ALL[0];
+        assert!(saves.read(slot).unwrap().is_none());
+        let mut adventure = adventure("A");
+        saves.write(slot, &adventure).unwrap();
         adventure.hero.gold = 999;
-        slot.write(&adventure).unwrap();
-        assert_eq!(slot.read().unwrap(), Some(adventure));
+        saves.write(slot, &adventure).unwrap();
+        assert_eq!(saves.read(slot).unwrap(), Some(adventure));
+    }
+
+    #[test]
+    fn slots_do_not_touch_each_other() {
+        let saves = saves("slots");
+        for slot in Slot::ALL {
+            let name = format!("Hero {}", slot.0);
+            saves.write(slot, &adventure(&name)).unwrap();
+        }
+        saves.delete(Slot::ALL[2]).unwrap();
+        for slot in Slot::ALL {
+            let name = saves.read(slot).unwrap().map(|saved| saved.hero.name);
+            let expected = (slot.0 != 2).then(|| format!("Hero {}", slot.0));
+            assert_eq!(name, expected);
+        }
     }
 
     #[test]
     fn a_damaged_file_is_reported_and_left_alone() {
-        let slot = slot("damaged");
-        replace(&slot.0, b"{ not json").unwrap();
-        assert!(slot.read().unwrap_err().contains("damaged"));
-        assert_eq!(fs::read(&slot.0).unwrap(), b"{ not json");
+        let saves = saves("damaged");
+        let slot = Slot::ALL[1];
+        let path = saves.path(slot);
+        replace(&path, b"{ not json").unwrap();
+        assert!(saves.read(slot).unwrap_err().contains("damaged"));
+        assert_eq!(fs::read(&path).unwrap(), b"{ not json");
     }
 }

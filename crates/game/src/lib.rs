@@ -27,7 +27,7 @@ pub use foes::Foe;
 pub use menu::{Menu, Page};
 pub use music::MusicPlugin;
 pub use player::Player;
-pub use storage::SaveSlot;
+pub use storage::{Saves, Slot};
 
 #[derive(States, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Scene {
@@ -40,7 +40,12 @@ pub enum Scene {
 
 /// The running playthrough.
 #[derive(Resource, Deref, DerefMut)]
-pub struct Session(pub Adventure);
+pub struct Session {
+    #[deref]
+    pub adventure: Adventure,
+    /// Where this hero is saved.
+    pub slot: Slot,
+}
 
 /// The generated world of the running playthrough.
 #[derive(Resource, Deref)]
