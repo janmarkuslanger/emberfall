@@ -33,6 +33,8 @@ pub struct Strike {
     /// Velocity the foe is thrown with.
     pub push: Vec2,
     pub burns: bool,
+    /// Whether the hero's own weapon has hit, and not fire or a companion.
+    pub by_hero: bool,
 }
 
 /// Damage that lands on the hero.
@@ -294,6 +296,7 @@ fn fly(
                     damage: shot.damage,
                     push: direction * push,
                     burns: shot.kind == ShotKind::Spell(Element::Fire),
+                    by_hero: true,
                 });
                 shot.struck.push(target);
                 match shot.kind {
@@ -315,6 +318,7 @@ fn fly(
                                 damage: shot.damage * SPLASH,
                                 push: Vec2::ZERO,
                                 burns: false,
+                                by_hero: true,
                             });
                             shot.struck.push(next);
                             from = place;
@@ -339,6 +343,7 @@ fn fly(
                             damage: shot.damage * SPLASH,
                             push: away.normalize_or_zero() * 90.0,
                             burns: true,
+                            by_hero: true,
                         });
                     }
                 }
@@ -372,6 +377,7 @@ fn burn(
                 damage: 3.0 + session.hero.max_mana() * 0.02,
                 push: Vec2::ZERO,
                 burns: false,
+                by_hero: false,
             });
         }
     }
@@ -394,7 +400,12 @@ fn land_strikes(
             continue;
         }
         let stats = foe.stats();
-        foe.health -= strike.damage;
+        if strike.by_hero {
+            session.hero.landed_hit();
+        }
+        let is_critical = strike.by_hero && dice.chance(session.hero.critical_chance());
+        let damage = strike.damage * if is_critical { 2.0 } else { 1.0 };
+        foe.health -= damage;
         foe.flinch = 0.15;
         foe.alert = true;
         // Heavier foes are harder to move.
@@ -407,8 +418,12 @@ fn land_strikes(
         spawn_number(
             &mut commands,
             top + Vec2::X * sway,
-            strike.damage,
-            Color::srgb(1.0, 0.95, 0.8),
+            damage,
+            if is_critical {
+                Color::srgb(1.0, 0.72, 0.2)
+            } else {
+                Color::srgb(1.0, 0.95, 0.8)
+            },
         );
         let is_over = match foe.outcome {
             Outcome::Death => foe.health <= 0.0,
@@ -436,6 +451,10 @@ fn land_strikes(
         }
 
         commands.entity(strike.target).despawn();
+        if strike.by_hero {
+            let back = session.hero.bloodthirst();
+            session.hero.heal(back);
+        }
         for spoil in session.plunder(foe.kind, foe.peril, &mut dice.0) {
             toasts.found(spoil);
         }
@@ -461,12 +480,12 @@ fn land_wounds(
         if player.is_dashing() || session.hero.is_dead() {
             continue;
         }
-        session.hero.health -= wound.damage;
+        let damage = session.hero.suffer(wound.damage);
         player.hurt(wound.push);
         spawn_number(
             &mut commands,
             transform.translation.truncate() + Vec2::Y * 28.0,
-            wound.damage,
+            damage,
             Color::srgb(1.0, 0.35, 0.3),
         );
         if session.hero.is_dead() {

@@ -93,10 +93,10 @@ fn move_to_larger_world(adventure: &mut Adventure) {
     adventure.position.0 += x as f32 * TILE;
     adventure.position.1 += y as f32 * TILE;
     let (x, y) = adventure.outdoors_position();
-    adventure.survey.uncover(tile_at(x, y));
+    adventure.survey.uncover(tile_at(x, y), 0);
     for place in PlaceId::ALL {
         if adventure.journal.is_discovered(place) {
-            adventure.survey.uncover(place.info().tile);
+            adventure.survey.uncover(place.info().tile, 0);
         }
     }
 }
@@ -234,8 +234,8 @@ mod tests {
             file["adventure"].as_object_mut().unwrap().remove("survey");
             let loaded = from_json(&file.to_string()).unwrap();
             assert_eq!(loaded.position, there);
-            assert!(loaded.survey.covers(PlaceId::WolfDen.info().tile));
-            assert!(!loaded.survey.covers(PlaceId::Qaresh.info().tile));
+            assert!(loaded.survey.covers(PlaceId::WolfDen.info().tile, 0));
+            assert!(!loaded.survey.covers(PlaceId::Qaresh.info().tile, 0));
         }
     }
 

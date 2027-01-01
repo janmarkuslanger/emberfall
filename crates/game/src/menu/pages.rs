@@ -1,14 +1,15 @@
 //! What each menu page says and offers, as plain data.
 
 use emberfall_core::adventure::{Adventure, Ware};
-use emberfall_core::hero::{Attribute, Attributes, Class, Gender, Hero, Race};
+use emberfall_core::hero::{Attributes, Class, Gender, Hero, Race};
 use emberfall_core::items::{Icon, ItemId};
 use emberfall_core::people::PersonId;
 use emberfall_core::places::PlaceId;
 use emberfall_core::quest::{Clue, QuestId, Task};
+use emberfall_core::skill::SkillId;
 use emberfall_core::weapon::WeaponId;
 
-use super::{dialogue, pack, quest_log};
+use super::{dialogue, pack, quest_log, skills};
 use crate::controls::{Bindings, Control};
 use crate::storage::Slot;
 
@@ -28,6 +29,7 @@ pub enum Page {
     Pause,
     Dead,
     Pack,
+    Skills,
     Journal,
     /// One quest of the log in full.
     Entry(QuestId),
@@ -108,7 +110,10 @@ pub enum Action {
     Equip(WeaponId),
     DrinkHealth,
     DrinkMana,
-    Raise(Attribute),
+    /// Learns the skill a person teaches.
+    Learn(PersonId),
+    Deepen(SkillId),
+    Steal(PersonId),
     Train(PersonId),
     ToggleMusic,
     ResetKeys,
@@ -438,6 +443,7 @@ pub fn world_page(page: &Page, adventure: &Adventure, bindings: &Bindings) -> Vi
         .row("Load the last save", Action::Reload)
         .row("Leave to title", Action::LeaveToTitle),
         Page::Pack => pack::page(adventure),
+        Page::Skills => skills::page(adventure),
         Page::Journal => quest_log::list(adventure),
         Page::Entry(quest) => quest_log::entry(*quest, adventure),
         Page::Map(scale) => {
@@ -610,6 +616,7 @@ mod tests {
             Page::Pause,
             Page::Dead,
             Page::Pack,
+            Page::Skills,
             Page::Journal,
             Page::Map(Scale::World),
             Page::Keys,

@@ -272,7 +272,7 @@ fn walk(
     player.dash_cooldown -= dt;
     if controls.just_pressed(Control::Dash) && player.dash_cooldown <= 0.0 {
         player.dash = DASH_SECONDS;
-        player.dash_cooldown = DASH_COOLDOWN;
+        player.dash_cooldown = DASH_COOLDOWN * session.hero.dash_delay();
         player.dash_direction = direction.try_normalize().unwrap_or(player.aim);
     }
     let own = if player.is_dashing() {
@@ -288,6 +288,9 @@ fn walk(
     transform.translation.x = x;
     transform.translation.y = y;
     session.position = (x, y);
+    // Being thrown about does not count, nor does walking against a wall.
+    let walked = Vec2::new(x - at.x, y - at.y).length();
+    session.hero.walked(walked.min(own.length() * dt));
 
     actor.velocity = own;
     actor.gaze = Some(player.aim);
@@ -379,6 +382,7 @@ fn attack(
                     damage: session.hero.strike_damage(session.hero.equipped),
                     push: player.aim * push,
                     burns: false,
+                    by_hero: true,
                 });
             }
         }

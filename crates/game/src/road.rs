@@ -165,6 +165,7 @@ fn accompany(
                 damage: BLOW + BLOW_PER_LEVEL * session.hero.level as f32,
                 push: towards.normalize_or_zero() * 40.0,
                 burns: false,
+                by_hero: false,
             });
         }
         // Two companions do not stand inside each other.

@@ -20,24 +20,18 @@ pub fn page(adventure: &Adventure) -> View {
         hero.ore
     );
     let mut view = contents(View::new("Pack", body), adventure);
-    if hero.unspent_points > 0 {
-        view = view.highlight(format!(
-            "Attribute points to spend: {}",
-            hero.unspent_points
-        ));
-    }
+    view = view.highlight("Attributes grow with use");
     for attribute in Attribute::ALL {
         let (name, value) = (attribute.label(), hero.attribute(attribute));
-        let text = format!("{name:<8} {value:>4}   {:<32}", attribute.effect());
-        view = if hero.unspent_points > 0 {
-            view.row(
-                format!("{text}  {:>+4}", attribute.step()),
-                Action::Raise(attribute),
-            )
-        } else {
-            view.note(text)
-        };
+        view = view.note(format!(
+            "{name:<8} {value:>4}   {:<30} {:<17} {:>2.0} %",
+            attribute.effect(),
+            attribute.exercise(),
+            (100.0 * hero.practised(attribute)).floor()
+        ));
     }
+    let skills = format!("Skills  ({} points to spend)", hero.skill_points);
+    view = view.row(skills, Action::Open(Page::Skills));
     view.row("Close", Action::Close)
 }
 
@@ -136,8 +130,8 @@ pub fn shop(person: PersonId, adventure: &Adventure) -> View {
                 )
             }
         };
-        let text = format!("{name}   {} gold", ware.price());
-        view = if ware.price() <= hero.gold {
+        let text = format!("{name}   {} gold", adventure.price_of(ware));
+        view = if adventure.price_of(ware) <= hero.gold {
             view.row(text, Action::Buy(ware))
         } else {
             view.note(text)
@@ -147,7 +141,11 @@ pub fn shop(person: PersonId, adventure: &Adventure) -> View {
         // The one in hand is not for sale.
         if *weapon != hero.equipped && !person.info().wares.is_empty() {
             view = view.row(
-                format!("Sell {}   {} gold", hero.label_of(*weapon), weapon.resale()),
+                format!(
+                    "Sell {}   {} gold",
+                    hero.label_of(*weapon),
+                    hero.resale(*weapon)
+                ),
                 Action::Sell(*weapon),
             );
         }

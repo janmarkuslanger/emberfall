@@ -89,10 +89,33 @@ Foes are stronger the further you get from the Heartlands, and what they carry i
 
 Attributes rise in three ways:
 
-- **Levels:** each grants two points to spend in the pack.
+- **Use:** walking makes you faster, blows and arrows that hit make you stronger, spells that hit
+  deepen your mana, wounds harden you, and mana that returns trains the spirit. Every step takes
+  longer than the last; the pack shows how close the next one is.
 - **Trainers:** five masters across the world each teach one attribute for gold. Every lesson
   raises the price of the next.
 - **Shrines:** hidden in the wilds, each blesses an attribute once.
+
+Every level grants a skill point, and every level takes longer than the one before. One or two
+teachers in each city unlock a skill for a point and some gold. Most skills have further ranks, which
+take a point each on the skill page:
+
+| Skill       | Taught in             | Ranks | What it does                              |
+|-------------|-----------------------|-------|-------------------------------------------|
+| Theft       | Aldermark, Saltmere   | 1     | Try to pick the pocket of whoever you talk to |
+| Keen Eye    | Aldermark             | 3     | Some blows do double damage               |
+| Bloodthirst | Frosthold             | 3     | Slain foes give back health               |
+| Meditation  | Elarion               | 3     | Mana returns faster                       |
+| Scavenging  | Elarion               | 3     | The fallen carry more                     |
+| Alchemy     | Greywater             | 3     | Potions restore more                      |
+| Haggling    | Qaresh                | 3     | Better prices                             |
+| Pathfinding | Qaresh                | 2     | Uncovers more of the map                  |
+| Iron Skin   | Ironmoor              | 3     | Less damage taken                         |
+| Quick Step  | Ironmoor              | 2     | Dash again sooner                         |
+| Discipline  | Highspire             | 2     | Attributes grow faster                    |
+
+A theft works or it does not. If it fails, that person is careful until the next day; if it works,
+their pockets are empty for good. Children are left alone.
 
 Trails that leave the roads show as gaps between the trees. They lead to places worth finding.
 
@@ -108,6 +131,7 @@ Trails that leave the roads show as gaps between the trees. They lead to places 
 | 1-9              | Switch weapon              |
 | Q / R            | Health / mana potion       |
 | I / L / M        | Pack / quest log / map     |
+| K                | Skills                     |
 | P                | Save                       |
 | Esc              | Pause, close               |
 

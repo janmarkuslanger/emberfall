@@ -2,7 +2,6 @@
 
 use bevy::camera::ScalingMode;
 use bevy::prelude::*;
-use emberfall_core::adventure::DAY_LENGTH;
 use emberfall_core::world::{TILE, Weather, tile_at};
 
 use crate::player::Player;
@@ -77,7 +76,7 @@ fn keep_inside(at: f32, half_view: f32, size: f32) -> f32 {
 }
 
 fn pass_time(time: Res<Time>, mut session: ResMut<Session>) {
-    session.clock = (session.clock + time.delta_secs()) % DAY_LENGTH;
+    session.pass_time(time.delta_secs());
 }
 
 /// Snow falls in the north, ash in the Ashlands.

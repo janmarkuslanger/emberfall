@@ -6,6 +6,7 @@ mod pack;
 mod pages;
 mod parts;
 mod quest_log;
+mod skills;
 mod view;
 
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -24,7 +25,7 @@ use crate::controls::{Bindings, Control, Controls};
 use crate::hud::Toasts;
 use crate::music::MusicOn;
 use crate::terrain::Picked;
-use crate::{Saves, Scene, Session, Slot};
+use crate::{Dice, Saves, Scene, Session, Slot};
 
 /// The open page, if any. Gameplay pauses while there is one.
 #[derive(Resource, Default)]
@@ -158,6 +159,7 @@ fn shortcuts(
     }
     for (control, page) in [
         (Control::Pack, Page::Pack),
+        (Control::Skills, Page::Skills),
         (Control::Journal, Page::Journal),
         (Control::Map, Page::Map(pages::Scale::Surroundings)),
     ] {
@@ -172,7 +174,14 @@ fn shortcuts(
             menu.close();
         } else if matches!(
             menu.page(),
-            None | Some(Page::Pack | Page::Journal | Page::Entry(_) | Page::Item(_) | Page::Map(_))
+            None | Some(
+                Page::Pack
+                    | Page::Skills
+                    | Page::Journal
+                    | Page::Entry(_)
+                    | Page::Item(_)
+                    | Page::Map(_)
+            )
         ) {
             menu.open(page);
         }
@@ -196,6 +205,7 @@ fn carry_out(
     mut exit: MessageWriter<AppExit>,
     mut music: ResMut<MusicOn>,
     mut bindings: ResMut<Bindings>,
+    mut dice: Option<ResMut<Dice>>,
 ) {
     for Chosen(action) in chosen.read() {
         // Redraw even if the page stays the same: its contents may have changed.
@@ -296,8 +306,18 @@ fn carry_out(
                     Action::Train(trainer) => {
                         session.train(*trainer);
                     }
-                    Action::Raise(attribute) => {
-                        session.hero.raise(*attribute);
+                    Action::Learn(teacher) => {
+                        if let Some(skill) = session.learn(*teacher) {
+                            menu.open(skills::learned(*teacher, skill));
+                        }
+                    }
+                    Action::Deepen(skill) => {
+                        session.hero.deepen(*skill);
+                    }
+                    Action::Steal(person) => {
+                        let Some(dice) = &mut dice else { continue };
+                        let spoils = session.steal(*person, &mut dice.0);
+                        menu.open(skills::stolen(*person, spoils.as_deref()));
                     }
                     _ => {}
                 }

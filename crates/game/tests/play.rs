@@ -17,6 +17,8 @@ use emberfall_core::hero::Class;
 use emberfall_core::people::PersonId;
 use emberfall_core::places::PlaceId;
 use emberfall_core::quest::{Deed, Goal, QuestId, QuestState, Spot, Task};
+use emberfall_core::skill::SkillId;
+use emberfall_core::theft::Pocket;
 use emberfall_core::world::distance;
 use emberfall_core::world::{
     AreaId, AreaMap, BuildingId, PropKind, nearest_village, refuge, tile_centre,
@@ -375,7 +377,7 @@ fn a_changed_key_works_at_once_and_after_a_restart() {
     let mut game = Game::start("keys");
     game.begin();
     assert!(is_dashing(&mut game, KeyCode::ShiftLeft));
-    assert!(!is_dashing(&mut game, KeyCode::KeyK));
+    assert!(!is_dashing(&mut game, KeyCode::KeyG));
 
     game.press(KeyCode::Escape);
     (0..3).for_each(|_| game.press(KeyCode::ArrowDown));
@@ -389,16 +391,16 @@ fn a_changed_key_works_at_once_and_after_a_restart() {
     assert_eq!(game.page(), Some(Page::Keys));
     (0..5).for_each(|_| game.press(KeyCode::ArrowDown));
     game.press(KeyCode::Enter);
-    game.press(KeyCode::KeyK);
+    game.press(KeyCode::KeyG);
     assert_eq!(game.page(), Some(Page::Keys));
     game.press(KeyCode::Escape);
     assert_eq!(game.page(), None);
-    assert!(is_dashing(&mut game, KeyCode::KeyK));
+    assert!(is_dashing(&mut game, KeyCode::KeyG));
     assert!(!is_dashing(&mut game, KeyCode::ShiftLeft));
 
     let mut again = Game::start_with(game.saves.clone());
     again.begin();
-    assert!(is_dashing(&mut again, KeyCode::KeyK));
+    assert!(is_dashing(&mut again, KeyCode::KeyG));
 }
 
 #[test]
@@ -732,6 +734,7 @@ fn somebody_the_hero_trusted_becomes_a_foe_where_they_stood() {
         damage: health * 2.0,
         push: Vec2::ZERO,
         burns: false,
+        by_hero: true,
     });
     game.wait(4);
     assert_eq!(game.session().journal.stage(quest), Some(11));
@@ -788,6 +791,7 @@ fn a_beaten_traitor_can_run_and_is_met_again_elsewhere() {
         damage: health * 0.7,
         push: Vec2::ZERO,
         burns: false,
+        by_hero: true,
     });
     game.wait(3);
     let (_, health, running) = foes_named(&mut game, isgrim)[0];
@@ -917,4 +921,60 @@ fn companions_follow_the_hero_and_fight() {
         }
     }
     panic!("nobody has fought for the hero");
+}
+
+#[test]
+fn a_hero_learns_to_steal_and_gets_faster_by_walking() {
+    let mut game = Game::start("skills");
+    game.begin();
+    let mut session = game.app.world_mut().resource_mut::<Session>();
+    (session.hero.gold, session.hero.skill_points) = (500, 1);
+    let teacher = PersonId::Hollis;
+    let goal = Goal {
+        area: teacher.area(),
+        tile: teacher.tile(),
+        place: PlaceId::Aldermark,
+    };
+    travel_to(&mut game, goal);
+    game.app
+        .world_mut()
+        .resource_mut::<Menu>()
+        .open(Page::Talk(teacher));
+    game.wait(2);
+    // The lesson is the last thing before the farewell.
+    game.press(KeyCode::ArrowUp);
+    game.press(KeyCode::ArrowUp);
+    game.press(KeyCode::Enter);
+    assert!(game.session().hero.knows(SkillId::Theft));
+    assert!(matches!(game.page(), Some(Page::Notice(..))));
+    // Back to the conversation, where the pocket is the last thing before the farewell.
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::Talk(teacher)));
+    game.press(KeyCode::ArrowUp);
+    game.press(KeyCode::ArrowUp);
+    game.press(KeyCode::Enter);
+    assert!(matches!(game.page(), Some(Page::Notice(..))));
+    let pocket = game.session().pocket_of(teacher);
+    assert!(matches!(pocket, Some(Pocket::Empty | Pocket::Guarded)));
+    game.press(KeyCode::Escape);
+    game.press(KeyCode::KeyK);
+    assert_eq!(game.page(), Some(Page::Skills));
+    game.press(KeyCode::KeyK);
+    assert_eq!(game.page(), None);
+
+    let tile = open_country(&mut game);
+    let goal = Goal {
+        area: AreaId::Outdoors,
+        tile,
+        place: PlaceId::Ironmoor,
+    };
+    travel_to(&mut game, goal);
+    let speed = game.session().hero.attributes.speed;
+    // Nearly there already, so that the test does not walk for minutes.
+    let mut session = game.app.world_mut().resource_mut::<Session>();
+    session.hero.walked(24_500.0);
+    assert_eq!(session.hero.attributes.speed, speed);
+    walk_until(&mut game, |game| {
+        game.session().hero.attributes.speed > speed
+    });
 }

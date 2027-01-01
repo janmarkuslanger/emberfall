@@ -6,7 +6,9 @@ use crate::noise::Rng;
 use crate::people::{HEALTH_POTION_PRICE, MANA_POTION_PRICE, PersonId};
 use crate::places::PlaceId;
 use crate::quest::{Deed, Event, Journal, QuestId};
+use crate::skill::SkillId;
 use crate::survey::Survey;
+use crate::theft::Thefts;
 use crate::weapon::{Tier, WeaponId};
 use crate::world::{AreaId, Portal, nearest_village, outdoors_position, refuge, tile_centre};
 
@@ -29,6 +31,8 @@ pub struct Adventure {
     /// What the map shows.
     #[serde(default)]
     pub survey: Survey,
+    #[serde(default)]
+    pub(crate) thefts: Thefts,
 }
 
 /// What the hero takes from a chest or a fallen foe.
@@ -70,7 +74,7 @@ impl Adventure {
     pub fn new(seed: u64, hero: Hero) -> Self {
         let (area, position) = refuge(PlaceId::Hearthvale);
         let mut survey = Survey::default();
-        survey.uncover(PlaceId::Hearthvale.info().tile);
+        survey.uncover(PlaceId::Hearthvale.info().tile, 0);
         Self {
             survey,
             seed,
@@ -80,6 +84,7 @@ impl Adventure {
             position,
             clock: DAY_LENGTH * 0.35,
             tracked: None,
+            thefts: Thefts::default(),
         }
     }
 
@@ -133,7 +138,7 @@ impl Adventure {
         Progress { events, levels }
     }
 
-    fn take(&mut self, spoil: Spoil) {
+    pub(crate) fn take(&mut self, spoil: Spoil) {
         let hero = &mut self.hero;
         match spoil {
             Spoil::Gold(gold) => hero.gold += gold,
@@ -148,9 +153,10 @@ impl Adventure {
     /// better things.
     pub fn plunder(&mut self, foe: FoeKind, peril: f32, dice: &mut Rng) -> Vec<Spoil> {
         let stats = foe.stats();
-        self.take(Spoil::Gold(stats.gold));
+        let more = self.hero.scavenged();
+        self.take(Spoil::Gold((stats.gold as f32 * more) as u32));
         let mut spoils = vec![];
-        if dice.chance(0.09) {
+        if dice.chance(0.09 * more) {
             spoils.push(if dice.chance(0.6) {
                 Spoil::HealthPotions(1)
             } else {
@@ -159,11 +165,11 @@ impl Adventure {
         }
         if foe.is_unique() {
             spoils.push(Spoil::Ore(3));
-        } else if dice.chance(0.07 * peril) {
+        } else if dice.chance(0.07 * peril * more) {
             spoils.push(Spoil::Ore(1));
         }
         // Beasts carry no weapons, and no purse either.
-        if stats.gold > 0 && dice.chance(0.05) {
+        if stats.gold > 0 && dice.chance(0.05 * more) {
             let tier = if dice.chance(0.5 * (peril - 1.0)) {
                 Tier::Fine
             } else {
@@ -243,9 +249,22 @@ impl Adventure {
             .collect()
     }
 
+    /// What a ware costs this hero.
+    pub fn price_of(&self, ware: Ware) -> u32 {
+        self.hero.haggled(ware.price())
+    }
+
+    /// Uncovers the map around a tile.
+    pub fn look_around(&mut self, tile: (i32, i32)) {
+        let farther = self.hero.rank(SkillId::Pathfinding) as i32;
+        if !self.survey.covers(tile, farther) {
+            self.survey.uncover(tile, farther);
+        }
+    }
+
     /// Returns false, changing nothing, when the hero cannot afford it.
     pub fn buy(&mut self, ware: Ware) -> bool {
-        let Some(rest) = self.hero.gold.checked_sub(ware.price()) else {
+        let Some(rest) = self.hero.gold.checked_sub(self.price_of(ware)) else {
             return false;
         };
         self.hero.gold = rest;

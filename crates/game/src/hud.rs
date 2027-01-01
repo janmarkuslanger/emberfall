@@ -56,7 +56,7 @@ impl Toasts {
 
     pub fn levels(&mut self, gained: u32, level: u32) {
         if gained > 0 {
-            self.push(format!("Level {level}! Press I to spend attribute points"));
+            self.push(format!("Level {level}! You have a skill point to spend"));
         }
     }
 
@@ -97,8 +97,16 @@ pub fn plugin(app: &mut App) {
         )
         .add_systems(
             Update,
-            (age_toasts, update_bars, update_labels).in_set(Play::Present),
+            (announce_growth, age_toasts, update_bars, update_labels).in_set(Play::Present),
         );
+}
+
+/// Tells when an attribute has grown with use.
+fn announce_growth(mut session: ResMut<Session>, mut toasts: ResMut<Toasts>) {
+    for attribute in session.hero.take_growth() {
+        let value = session.hero.attribute(attribute);
+        toasts.push(format!("{} rises to {value}", attribute.label()));
+    }
 }
 
 fn font(size: f32) -> TextFont {

@@ -7,7 +7,7 @@ use emberfall_core::quest::{Meeting, QuestId, Say, Task};
 
 use super::Moment;
 use super::pages::{Action, Page, Picture, View};
-use super::quest_log;
+use super::{quest_log, skills};
 
 /// Lines of a conversation shown at a time.
 const LINES: usize = 4;
@@ -114,6 +114,7 @@ pub fn talk(person: PersonId, adventure: &Adventure) -> View {
             view.note(text)
         };
     }
+    view = skills::lesson(view, person, adventure);
     if !adventure.wares_of(person).is_empty() {
         view = view.row(
             "\"Show me your wares.\"  [Trade]",
@@ -127,7 +128,7 @@ pub fn talk(person: PersonId, adventure: &Adventure) -> View {
             Action::Open(Page::Forge(person)),
         );
     }
-    view.row("\"Farewell.\"  [Leave]", Action::Close)
+    skills::pocket(view, person, adventure).row("\"Farewell.\"  [Leave]", Action::Close)
 }
 
 pub fn offer(quest: QuestId, from: usize, adventure: &Adventure) -> View {

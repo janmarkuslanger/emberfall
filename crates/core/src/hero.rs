@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use std::collections::BTreeMap;
 
+use crate::practice::Practice;
+use crate::skill::SkillId;
 use crate::weapon::{Tier, Weapon, WeaponId, WeaponKind};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -189,7 +191,7 @@ impl Attribute {
         }
     }
 
-    /// How much one attribute point adds.
+    /// How much one step adds.
     pub fn step(self) -> i32 {
         match self {
             Self::Health | Self::Mana => 10,
@@ -198,9 +200,8 @@ impl Attribute {
     }
 }
 
-pub const POINTS_PER_LEVEL: u32 = 2;
 pub const POTION_RESTORES: f32 = 60.0;
-/// Attribute points a shrine grants.
+/// Steps a shrine raises an attribute by.
 pub const BLESSING_POINTS: i32 = 2;
 /// Share of the normal mana recovery while still catching breath after a spell.
 const BREATHLESS_RECOVERY: f32 = 0.35;
@@ -220,7 +221,15 @@ pub struct Hero {
     pub attributes: Attributes,
     pub level: u32,
     pub xp: u32,
-    pub unspent_points: u32,
+    /// Points for learning and deepening skills, one for each level.
+    #[serde(alias = "unspent_points")]
+    pub skill_points: u32,
+    /// The rank reached in each skill.
+    #[serde(default)]
+    pub skills: BTreeMap<SkillId, u32>,
+    /// How far each attribute has come by using it, in the order of `Attribute::ALL`.
+    #[serde(default)]
+    pub(crate) practice: [Practice; 5],
     pub gold: u32,
     pub health: f32,
     pub mana: f32,
@@ -239,6 +248,9 @@ pub struct Hero {
     /// Seconds until mana recovers at full speed again.
     #[serde(skip)]
     breathless: f32,
+    /// Attributes that have grown and not been announced yet.
+    #[serde(skip)]
+    pub(crate) grown: Vec<Attribute>,
 }
 
 impl Hero {
@@ -253,7 +265,9 @@ impl Hero {
             attributes,
             level: 1,
             xp: 0,
-            unspent_points: 0,
+            skill_points: 0,
+            skills: BTreeMap::new(),
+            practice: Default::default(),
             gold: 10,
             health: attributes.health as f32,
             mana: attributes.mana as f32,
@@ -265,6 +279,7 @@ impl Hero {
             mana_potions: 0,
             lessons: 0,
             breathless: 0.0,
+            grown: vec![],
         }
     }
 
@@ -337,15 +352,17 @@ impl Hero {
     /// Mana recovered per second once the hero has caught their breath.
     pub fn mana_recovery(&self) -> f32 {
         let share = 0.05 + 0.01 * (self.attributes.spirit - 10) as f32;
-        self.max_mana() * share.max(0.02)
+        self.max_mana() * share.max(0.02) * self.calm()
     }
 
     pub fn regenerate(&mut self, seconds: f32) {
         let breathless = self.breathless.min(seconds);
         self.breathless -= breathless;
         let effective = breathless * BREATHLESS_RECOVERY + (seconds - breathless);
-        self.mana = (self.mana + self.mana_recovery() * effective).min(self.max_mana());
+        let recovered = (self.mana_recovery() * effective).min(self.max_mana() - self.mana);
+        self.mana += recovered;
         self.health = (self.health + seconds * HEALTH_RECOVERY).min(self.max_health());
+        self.recovered(recovered);
     }
 
     pub fn heal(&mut self, amount: f32) {
@@ -358,7 +375,7 @@ impl Hero {
             return false;
         }
         self.health_potions -= 1;
-        self.heal(POTION_RESTORES);
+        self.heal(POTION_RESTORES * self.potion_strength());
         true
     }
 
@@ -368,12 +385,12 @@ impl Hero {
             return false;
         }
         self.mana_potions -= 1;
-        self.mana = (self.mana + POTION_RESTORES).min(self.max_mana());
+        self.mana = (self.mana + POTION_RESTORES * self.potion_strength()).min(self.max_mana());
         true
     }
 
     pub fn xp_for_next_level(&self) -> u32 {
-        40 + 40 * self.level
+        50 + 30 * self.level + 8 * self.level * self.level
     }
 
     /// Adds experience and returns the number of levels gained. A level refreshes the hero.
@@ -383,7 +400,7 @@ impl Hero {
         while self.xp >= self.xp_for_next_level() {
             self.xp -= self.xp_for_next_level();
             self.level += 1;
-            self.unspent_points += POINTS_PER_LEVEL;
+            self.skill_points += 1;
         }
         if self.level > before {
             self.health = self.max_health();
@@ -402,24 +419,14 @@ impl Hero {
         }
     }
 
-    /// Spends one attribute point. Returns false when none is left.
-    pub fn raise(&mut self, attribute: Attribute) -> bool {
-        if self.unspent_points == 0 {
-            return false;
-        }
-        self.unspent_points -= 1;
-        self.improve(attribute, 1);
-        true
-    }
-
     /// Price of the next lesson with a trainer.
     pub fn lesson_price(&self) -> u32 {
         80 + 60 * self.lessons
     }
 
-    /// Permanently adds attribute points, whatever they were earned with.
-    pub fn improve(&mut self, attribute: Attribute, points: i32) {
-        let step = attribute.step() * points;
+    /// Permanently raises an attribute by a number of steps, whatever they were earned with.
+    pub fn improve(&mut self, attribute: Attribute, steps: i32) {
+        let step = attribute.step() * steps;
         match attribute {
             Attribute::Health => {
                 self.attributes.health += step;
@@ -493,7 +500,7 @@ impl Hero {
         };
         self.weapons.remove(place);
         self.upgrades.remove(&weapon);
-        self.gold += weapon.resale();
+        self.gold += self.resale(weapon);
         true
     }
 
@@ -638,8 +645,7 @@ mod tests {
         let gain = |attribute, weapon| {
             let mut hero = hero(Race::Human, Class::Swordsman);
             let before = hero.strike_damage(weapon);
-            hero.unspent_points = 1;
-            assert!(hero.raise(attribute));
+            hero.improve(attribute, 1);
             hero.strike_damage(weapon) - before
         };
         assert!(gain(Attribute::Strength, WeaponId::IronSword) > 0.0);
@@ -697,9 +703,9 @@ mod tests {
     fn a_large_reward_can_grant_several_levels() {
         let mut hero = hero(Race::Human, Class::Archer);
         hero.health = 1.0;
-        assert_eq!(hero.gain_xp(80 + 120 + 5), 2);
+        assert_eq!(hero.gain_xp(88 + 142 + 5), 2);
         assert_eq!((hero.level, hero.xp), (3, 5));
-        assert_eq!(hero.unspent_points, 2 * POINTS_PER_LEVEL);
+        assert_eq!(hero.skill_points, 2);
         assert_eq!(hero.health, hero.max_health());
     }
 
@@ -715,7 +721,29 @@ mod tests {
     }
 
     #[test]
-    fn points_cannot_be_overspent() {
-        assert!(!hero(Race::Human, Class::Mage).raise(Attribute::Mana));
+    fn every_level_takes_longer_than_the_one_before() {
+        let mut hero = hero(Race::Human, Class::Mage);
+        let mut steps = vec![];
+        for _ in 0..30 {
+            let needed = hero.xp_for_next_level();
+            steps.push(needed);
+            assert_eq!(hero.gain_xp(needed), 1);
+        }
+        let growth: Vec<_> = steps.windows(2).map(|pair| pair[1] - pair[0]).collect();
+        assert!(growth.windows(2).all(|pair| pair[0] < pair[1]));
+    }
+
+    #[test]
+    fn a_hero_from_before_there_were_skills_still_loads() {
+        let hero = hero(Race::Elf, Class::Archer);
+        let mut old = serde_json::to_value(&hero).unwrap();
+        let fields = old.as_object_mut().unwrap();
+        fields.remove("skills");
+        fields.remove("practice");
+        fields.remove("skill_points");
+        fields.insert("unspent_points".into(), 3.into());
+        let loaded: Hero = serde_json::from_value(old).unwrap();
+        assert_eq!(loaded.skill_points, 3);
+        assert_eq!(loaded.attributes, hero.attributes);
     }
 }

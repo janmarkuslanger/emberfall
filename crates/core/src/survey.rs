@@ -21,12 +21,13 @@ impl Default for Survey {
     }
 }
 
-/// The squares in sight of a tile.
-fn in_sight((x, y): (i32, i32)) -> impl Iterator<Item = (i32, i32)> {
+/// The squares in sight of a tile. Who knows how to look sees some squares farther.
+fn in_sight((x, y): (i32, i32), farther: i32) -> impl Iterator<Item = (i32, i32)> {
+    let sight = SIGHT + farther;
     let (x, y) = (x.div_euclid(SQUARE), y.div_euclid(SQUARE));
-    (-SIGHT..=SIGHT)
-        .flat_map(|dy| (-SIGHT..=SIGHT).map(move |dx| (dx, dy)))
-        .filter(|(dx, dy)| dx * dx + dy * dy <= SIGHT * SIGHT + 1)
+    (-sight..=sight)
+        .flat_map(move |dy| (-sight..=sight).map(move |dx| (dx, dy)))
+        .filter(move |(dx, dy)| dx * dx + dy * dy <= sight * sight + 1)
         .map(move |(dx, dy)| (x + dx, y + dy))
         .filter(|(x, y)| (0..SQUARES).contains(x) && (0..SQUARES).contains(y))
 }
@@ -43,12 +44,12 @@ impl Survey {
     }
 
     /// Whether everything in sight of a tile is known already.
-    pub fn covers(&self, tile: (i32, i32)) -> bool {
-        in_sight(tile).all(|square| self.knows(square))
+    pub fn covers(&self, tile: (i32, i32), farther: i32) -> bool {
+        in_sight(tile, farther).all(|square| self.knows(square))
     }
 
-    pub fn uncover(&mut self, tile: (i32, i32)) {
-        for (x, y) in in_sight(tile) {
+    pub fn uncover(&mut self, tile: (i32, i32), farther: i32) {
+        for (x, y) in in_sight(tile, farther) {
             if let Some(row) = self.0.get_mut(y as usize) {
                 row[x as usize / 64] |= 1 << (x % 64);
             }
@@ -64,9 +65,9 @@ mod tests {
     fn only_what_is_in_sight_is_uncovered() {
         let mut survey = Survey::default();
         for tile in [(0, 0), (1300, 700), (SIZE - 1, SIZE - 1)] {
-            assert!(!survey.covers(tile));
-            survey.uncover(tile);
-            assert!(survey.covers(tile));
+            assert!(!survey.covers(tile, 0));
+            survey.uncover(tile, 0);
+            assert!(survey.covers(tile, 0));
         }
         assert!(survey.knows((1300 / SQUARE, 700 / SQUARE)));
         assert!(!survey.knows((1300 / SQUARE + SIGHT + 1, 700 / SQUARE)));

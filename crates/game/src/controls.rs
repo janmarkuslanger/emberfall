@@ -22,10 +22,11 @@ pub enum Control {
     Journal,
     Map,
     Save,
+    Skills,
 }
 
 impl Control {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Up,
         Self::Down,
         Self::Left,
@@ -39,6 +40,7 @@ impl Control {
         Self::Journal,
         Self::Map,
         Self::Save,
+        Self::Skills,
     ];
 
     pub fn label(self) -> &'static str {
@@ -56,6 +58,7 @@ impl Control {
             Self::Journal => "Quest log",
             Self::Map => "Map",
             Self::Save => "Save",
+            Self::Skills => "Skills",
         }
     }
 
@@ -76,9 +79,28 @@ impl Control {
             Self::Journal => KeyCode::KeyL,
             Self::Map => KeyCode::KeyM,
             Self::Save => KeyCode::KeyP,
+            Self::Skills => KeyCode::KeyK,
         }
     }
 }
+
+/// More keys than there are other controls, so that one of them is always free.
+const SPARE_KEYS: [KeyCode; 14] = [
+    KeyCode::KeyK,
+    KeyCode::KeyC,
+    KeyCode::KeyN,
+    KeyCode::KeyB,
+    KeyCode::KeyV,
+    KeyCode::KeyX,
+    KeyCode::KeyO,
+    KeyCode::KeyU,
+    KeyCode::KeyH,
+    KeyCode::KeyG,
+    KeyCode::KeyF,
+    KeyCode::KeyT,
+    KeyCode::KeyY,
+    KeyCode::KeyZ,
+];
 
 /// A key by its position on the keyboard, and what is printed on it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -106,7 +128,15 @@ impl Default for Bindings {
 impl TryFrom<BTreeMap<Control, BoundKey>> for Bindings {
     type Error = String;
 
-    fn try_from(keys: BTreeMap<Control, BoundKey>) -> Result<Self, String> {
+    fn try_from(mut keys: BTreeMap<Control, BoundKey>) -> Result<Self, String> {
+        // Keys that were chosen before there were skills do not say how to open them.
+        if !keys.contains_key(&Control::Skills) {
+            let is_free = |code: &KeyCode| keys.values().all(|key| key.code != *code);
+            let code = SPARE_KEYS.into_iter().find(is_free);
+            let code = code.ok_or("no key is left for the skills")?;
+            let label = code_name(code);
+            keys.insert(Control::Skills, BoundKey { code, label });
+        }
         let mut taken = BTreeSet::new();
         for control in Control::ALL {
             let key = keys
@@ -304,6 +334,23 @@ mod tests {
         assert_eq!(bindings.label(Control::Dash), "OE");
         bindings.assign(Control::Dash, KeyCode::Space, &Key::Space);
         assert_eq!(bindings.label(Control::Dash), "Space");
+    }
+
+    #[test]
+    fn keys_from_before_there_were_skills_get_a_free_one() {
+        let load = |skills_key_is_taken: bool| {
+            let mut bindings = Bindings::default();
+            if skills_key_is_taken {
+                assert!(bindings.assign(Control::Dash, KeyCode::KeyK, &printed("k")));
+            }
+            bindings.0.remove(&Control::Skills);
+            let json = serde_json::to_string(&bindings).unwrap();
+            serde_json::from_str::<Bindings>(&json).unwrap()
+        };
+        assert_eq!(load(false), Bindings::default());
+        let bindings = load(true);
+        assert_eq!(bindings.code(Control::Dash), KeyCode::KeyK);
+        assert_eq!(bindings.code(Control::Skills), KeyCode::KeyC);
     }
 
     #[test]
