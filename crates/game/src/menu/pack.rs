@@ -1,6 +1,7 @@
 //! What the hero carries, and what traders sell.
 
 use emberfall_core::adventure::{Adventure, Ware};
+use emberfall_core::coat::{COAT_PRICE, Coat};
 use emberfall_core::hero::Attribute;
 use emberfall_core::people::PersonId;
 
@@ -20,6 +21,12 @@ pub fn page(adventure: &Adventure) -> View {
         hero.ore
     );
     let mut view = contents(View::new("Pack", body), adventure);
+    if let Some(coat) = hero.coat {
+        view = view.note(format!("You wear a {}", describe(coat)));
+    }
+    if hero.hides > 0 {
+        view = view.note(format!("Bear hides for a smith: {}", hero.hides));
+    }
     view = view.highlight("Attributes grow with use");
     for attribute in Attribute::ALL {
         let (name, value) = (attribute.label(), hero.attribute(attribute));
@@ -33,6 +40,11 @@ pub fn page(adventure: &Adventure) -> View {
     let skills = format!("Skills  ({} points to spend)", hero.skill_points);
     view = view.row(skills, Action::Open(Page::Skills));
     view.row("Close", Action::Close)
+}
+
+fn describe(coat: Coat) -> String {
+    let kept_off = 100.0 * coat.protection();
+    format!("{}: {kept_off:.0} % less damage", coat.name())
 }
 
 /// The slots of the pack: weapons, potions, then whatever quests have brought.
@@ -179,6 +191,19 @@ pub fn forge(person: PersonId, adventure: &Adventure) -> View {
             view.note(text)
         };
     }
+    if hero.coat.is_none() {
+        let (gold, hides) = COAT_PRICE;
+        let text = format!(
+            "{}   {gold} gold, {hides} bear hides (you have {})",
+            describe(Coat::BearFur),
+            hero.hides
+        );
+        view = if hero.gold >= gold && hero.hides >= hides {
+            view.row(text, Action::OrderCoat)
+        } else {
+            view.note(text)
+        };
+    }
     view.row("Back", Action::Open(Page::Talk(person)))
 }
 
@@ -243,5 +268,21 @@ mod tests {
         assert!(offers(&adventure));
         assert!(adventure.hero.improve_weapon(staff));
         assert!(!offers(&adventure), "the next time takes more ore");
+    }
+
+    #[test]
+    fn a_smith_makes_one_coat_for_whoever_brings_the_hides() {
+        let mut adventure = adventure();
+        let offers = |adventure: &Adventure| {
+            let rows = forge(PersonId::Torvald, adventure).rows;
+            rows.iter().any(|row| row.action == Some(Action::OrderCoat))
+        };
+        adventure.hero.gold = COAT_PRICE.0;
+        assert!(!offers(&adventure));
+        adventure.hero.hides = COAT_PRICE.1;
+        assert!(offers(&adventure));
+        assert!(adventure.hero.order_coat());
+        (adventure.hero.gold, adventure.hero.hides) = COAT_PRICE;
+        assert!(!offers(&adventure));
     }
 }

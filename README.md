@@ -89,6 +89,8 @@ bought:
 - **Chests** in camps, caves and ruins hold weapons that suit your class. The worst places hold
   legendary ones.
 - **Fallen foes** sometimes carry a weapon, a potion or ember ore.
+- **Bears** sometimes leave a hide. Whoever improves weapons also makes a coat out of three of them,
+  which keeps off a part of every blow.
 - **Smiths and weapon traders** improve a weapon up to five times for gold and ember ore, and buy what
   you no longer need.
 

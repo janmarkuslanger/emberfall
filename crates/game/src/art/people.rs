@@ -1,5 +1,6 @@
 //! Drawings of everyone who walks on two legs.
 
+use emberfall_core::coat::Coat;
 use emberfall_core::foe::FoeKind;
 use emberfall_core::hero::{Class, Gender, Race};
 use emberfall_core::people::PersonId;
@@ -28,6 +29,8 @@ pub struct Look {
     cloth: Rgb,
     trim: Rgb,
     headgear: Headgear,
+    /// The colour of a fur over the shoulders.
+    fur: Option<Rgb>,
 }
 
 const LEATHER: Rgb = [92, 64, 44];
@@ -58,6 +61,7 @@ impl Look {
             cloth: [110, 92, 70],
             trim: LEATHER,
             headgear: Headgear::None,
+            fur: None,
         }
     }
 
@@ -76,6 +80,13 @@ impl Look {
             headgear,
             ..base
         }
+    }
+
+    pub fn wearing(self, coat: Option<Coat>) -> Self {
+        let fur = coat.map(|coat| match coat {
+            Coat::BearFur => [104, 72, 46],
+        });
+        Self { fur, ..self }
     }
 
     pub fn of_person(person: PersonId) -> Self {
@@ -315,6 +326,21 @@ pub fn humanoid(look: &Look, back: bool, step: usize) -> Canvas {
     }
     if !back {
         c.rect(8, top, 2, 2, look.trim);
+    }
+
+    if let Some(fur) = look.fur {
+        c.rect(2, top, 14, 3, fur);
+        if back {
+            c.rect(4, top, 10, 9, fur);
+        } else {
+            c.rect(4, top, 2, 8, fur);
+            c.rect(12, top, 2, 8, fur);
+        }
+        // Tufts along the edge.
+        for x in (2..16).step_by(3) {
+            c.set(x, top + 3, fur);
+            c.set(x + 1, top + 1, shade(fur, 1.35));
+        }
     }
 
     // Head.

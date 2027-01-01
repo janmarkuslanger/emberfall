@@ -149,7 +149,8 @@ fn spawn(
     mut images: ResMut<Assets<Image>>,
 ) {
     let hero = &session.hero;
-    let poses = Poses::of(&Look::hero(hero.gender, hero.race, hero.class), &mut images);
+    let look = Look::hero(hero.gender, hero.race, hero.class).wearing(hero.coat);
+    let poses = Poses::of(&look, &mut images);
     commands.spawn((
         DespawnOnExit(Scene::World),
         TargetRing,

@@ -335,6 +335,9 @@ fn carry_out(
                     Action::Improve(weapon) => {
                         session.hero.improve_weapon(*weapon);
                     }
+                    Action::OrderCoat => {
+                        session.hero.order_coat();
+                    }
                     Action::Equip(weapon) => {
                         session.hero.equip(*weapon);
                     }

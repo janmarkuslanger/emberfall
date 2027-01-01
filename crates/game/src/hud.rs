@@ -43,6 +43,7 @@ impl Toasts {
             Spoil::HealthPotions(n) => format!("Found {n} health potion{}", many(n)),
             Spoil::ManaPotions(n) => format!("Found {n} mana potion{}", many(n)),
             Spoil::Ore(ore) => format!("Found {ore} ember ore"),
+            Spoil::Hides(hides) => format!("Found {hides} bear hide{}", many(hides)),
             Spoil::Weapon(weapon) => {
                 let weapon = weapon.stats();
                 let praise = match weapon.tier {

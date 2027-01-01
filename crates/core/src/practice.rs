@@ -88,7 +88,7 @@ impl Hero {
 
     /// Takes damage and returns how much of it got through.
     pub fn suffer(&mut self, damage: f32) -> f32 {
-        let damage = damage * self.exposure();
+        let damage = damage * self.exposure() * self.unsheltered();
         self.health -= damage;
         if self.is_dead() && self.knows(SkillId::Stubbornness) && !self.has_stood_firm {
             self.has_stood_firm = true;

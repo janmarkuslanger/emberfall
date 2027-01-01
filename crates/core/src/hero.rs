@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use std::collections::BTreeMap;
 
+use crate::coat::Coat;
 use crate::practice::Practice;
 use crate::skill::SkillId;
 use crate::weapon::{Tier, Weapon, WeaponId, WeaponKind};
@@ -241,6 +242,11 @@ pub struct Hero {
     /// Ember ore, which smiths need to improve weapons.
     #[serde(default)]
     pub ore: u32,
+    /// Bear hides, which smiths make into a coat.
+    #[serde(default)]
+    pub hides: u32,
+    #[serde(default)]
+    pub coat: Option<Coat>,
     pub health_potions: u32,
     pub mana_potions: u32,
     /// Lessons taken from trainers; each one makes the next more expensive.
@@ -278,6 +284,8 @@ impl Hero {
             weapons: vec![weapon],
             upgrades: BTreeMap::new(),
             ore: 0,
+            hides: 0,
+            coat: None,
             health_potions: 1,
             mana_potions: 0,
             lessons: 0,

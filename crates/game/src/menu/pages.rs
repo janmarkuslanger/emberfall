@@ -110,6 +110,7 @@ pub enum Action {
     Buy(Ware),
     Sell(WeaponId),
     Improve(WeaponId),
+    OrderCoat,
     Equip(WeaponId),
     DrinkHealth,
     DrinkMana,

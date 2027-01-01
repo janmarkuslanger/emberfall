@@ -15,6 +15,9 @@ use crate::world::{AreaId, Portal, nearest_village, outdoors_position, refuge, t
 /// Length of a full day in seconds of play.
 pub const DAY_LENGTH: f32 = 600.0;
 
+/// Chance that the hide of a bear is still good for something.
+const HIDE_CHANCE: f32 = 0.5;
+
 /// Everything about a playthrough that outlives the current scene. This is what gets saved.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Adventure {
@@ -42,6 +45,8 @@ pub enum Spoil {
     HealthPotions(u32),
     ManaPotions(u32),
     Ore(u32),
+    /// Bear hides.
+    Hides(u32),
     Weapon(WeaponId),
 }
 
@@ -150,6 +155,7 @@ impl Adventure {
             Spoil::HealthPotions(count) => hero.health_potions += count,
             Spoil::ManaPotions(count) => hero.mana_potions += count,
             Spoil::Ore(ore) => hero.ore += ore,
+            Spoil::Hides(hides) => hero.hides += hides,
             Spoil::Weapon(weapon) => hero.receive_weapon(weapon),
         }
     }
@@ -172,6 +178,9 @@ impl Adventure {
             spoils.push(Spoil::Ore(3));
         } else if dice.chance(0.07 * peril * more) {
             spoils.push(Spoil::Ore(1));
+        }
+        if foe == FoeKind::Bear && dice.chance(HIDE_CHANCE * more) {
+            spoils.push(Spoil::Hides(1));
         }
         // Beasts carry no weapons, and no purse either.
         if stats.gold > 0 && dice.chance(0.05 * more) {
@@ -417,6 +426,16 @@ mod tests {
         let near = found(FoeKind::Bandit, 1.0);
         assert!(!near.is_empty() && near.iter().all(|tier| *tier == Tier::Common));
         assert!(found(FoeKind::Bandit, 1.8).contains(&Tier::Fine));
+    }
+
+    #[test]
+    fn only_bears_leave_hides() {
+        let mut dice = Rng::new(5);
+        for foe in FoeKind::ALL {
+            let mut adventure = adventure(Class::Archer);
+            (0..60).for_each(|_| drop(adventure.plunder(foe, 1.0, &mut dice)));
+            assert_eq!(adventure.hero.hides > 0, foe == FoeKind::Bear, "{foe:?}");
+        }
     }
 
     #[test]

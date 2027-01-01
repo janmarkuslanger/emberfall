@@ -113,6 +113,7 @@ pub fn stolen(person: PersonId, spoils: Option<&[Spoil]>) -> Page {
                     Spoil::HealthPotions(_) => "a health potion".into(),
                     Spoil::ManaPotions(_) => "a mana potion".into(),
                     Spoil::Ore(_) => "a piece of ember ore".into(),
+                    Spoil::Hides(_) => "a bear hide".into(),
                     Spoil::Weapon(weapon) => weapon.stats().name.into(),
                 })
                 .collect();
