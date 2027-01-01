@@ -169,6 +169,17 @@ fn grow_wilds(map: &mut AreaMap, ways: &Mask) {
                 Ground::Snow => (SnowyPine, [0.06, 0.075, 0.081], FrostBloom),
                 _ => continue,
             };
+            // Oaks stand in the meadows, and here and there among the pines of the Greenwood.
+            let oaks = match map.ground(x, y) {
+                Ground::Grass => 0.65,
+                Ground::Forest => 0.3,
+                _ => 0.0,
+            };
+            let tree = if hash_unit(map.seed ^ 0x0A4, x, y) < oaks {
+                Oak
+            } else {
+                tree
+            };
             let kind = if roll < chances[0] {
                 tree
             } else if roll < chances[1] {

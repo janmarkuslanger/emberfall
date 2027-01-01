@@ -15,6 +15,7 @@ pub fn prop(kind: PropKind) -> Canvas {
         PropKind::Pine => pine(false),
         PropKind::SnowyPine => pine(true),
         PropKind::Birch => birch(),
+        PropKind::Oak => oak(),
         PropKind::AmberTree => broadleaf([176, 112, 36], [112, 92, 74]),
         PropKind::Palm => palm(),
         PropKind::Cactus => cactus(),
@@ -93,6 +94,33 @@ fn broadleaf(leaf: Rgb, bark: Rgb) -> Canvas {
     c.ellipse((14.0, 13.0), (11.5, 10.0), leaf);
     c.ellipse((23.0, 17.0), (7.0, 6.0), shade(leaf, 0.88));
     c.ellipse((11.0, 9.0), (6.0, 4.5), shade(leaf, 1.25));
+    c.outline()
+}
+
+/// Low and broad, with a crown made of many clumps of leaves.
+fn oak() -> Canvas {
+    let (bark, leaf): (Rgb, Rgb) = ([92, 72, 52], [74, 104, 46]);
+    let mut c = Canvas::new(46, 46);
+    c.rect(20, 28, 6, 17, bark);
+    c.rect(20, 28, 2, 17, shade(bark, 1.25));
+    c.triangle((16.0, 45.0), (23.0, 37.0), (30.0, 45.0), bark);
+    c.line((21, 32), (13, 26), bark);
+    c.line((24, 32), (33, 25), bark);
+    for (x, y, size) in [(10.0, 22.0, 9.0), (36.0, 22.0, 9.0), (23.0, 21.0, 13.0)] {
+        c.ellipse((x, y), (size, size * 0.85), shade(leaf, 0.66));
+    }
+    for (x, y, size) in [(14.0, 15.0, 9.5), (32.0, 15.0, 9.5), (23.0, 11.0, 10.5)] {
+        c.ellipse((x, y), (size, size * 0.85), shade(leaf, 0.9));
+    }
+    for (x, y, size) in [
+        (17.0, 8.0, 5.5),
+        (10.0, 15.0, 4.5),
+        (27.0, 13.0, 4.5),
+        (36.0, 17.0, 3.5),
+        (20.0, 19.0, 3.5),
+    ] {
+        c.ellipse((x, y), (size, size * 0.7), shade(leaf, 1.22));
+    }
     c.outline()
 }
 
