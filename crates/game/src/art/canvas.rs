@@ -85,6 +85,51 @@ impl Canvas {
         }
     }
 
+    /// Somebody on their side, with their head to the left.
+    pub fn lying_down(&self, blood: Rgb) -> Self {
+        let mut turned = Self::new(self.height, self.width);
+        for y in 0..turned.height {
+            for x in 0..turned.width {
+                let from = (x * self.width + self.width - 1 - y) as usize;
+                turned.pixels[(y * turned.width + x) as usize] = self.pixels[from];
+            }
+        }
+        turned.lifeless(blood)
+    }
+
+    /// Something with its legs in the air.
+    pub fn on_its_back(&self, blood: Rgb) -> Self {
+        let rows = self.pixels.chunks(self.width as usize).rev();
+        let turned = Self {
+            pixels: rows.flatten().copied().collect(),
+            ..*self
+        };
+        turned.lifeless(blood)
+    }
+
+    /// Without any colour left in it, and in a puddle.
+    fn lifeless(self, blood: Rgb) -> Self {
+        let mut c = Self::new(self.width, self.height + 2);
+        let (width, height) = (c.width as f32, c.height as f32);
+        for (x, y, rx, ry) in [(0.45, 0.8, 0.4, 0.17), (0.66, 0.84, 0.3, 0.13)] {
+            c.ellipse(
+                (width * x, height * y),
+                (width * rx, (height * ry).max(2.0)),
+                blood,
+            );
+        }
+        for (i, pixel) in self.pixels.iter().enumerate() {
+            if pixel[3] > 0 {
+                let [r, g, b, alpha] = *pixel;
+                let grey = (r as f32 + g as f32 + b as f32) / 3.0;
+                let pale = [r, g, b].map(|channel| ((channel as f32 * 2.0 + grey) * 0.25) as u8);
+                let i = i as i32;
+                c.set_alpha(i % self.width, i / self.width, pale, alpha);
+            }
+        }
+        c
+    }
+
     /// Copies the left half onto the right half, flipped.
     pub fn mirror(&mut self) {
         for y in 0..self.height {

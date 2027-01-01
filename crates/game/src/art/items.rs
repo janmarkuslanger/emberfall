@@ -2,6 +2,7 @@
 
 use emberfall_core::items::Icon;
 use emberfall_core::quest::Clue;
+use emberfall_core::remains::Trophy;
 
 use super::canvas::{Canvas, Rgb, shade};
 
@@ -108,6 +109,62 @@ fn flask(c: &mut Canvas, liquid: Rgb) {
 pub fn potion(liquid: Rgb) -> Canvas {
     let mut c = Canvas::new(16, 16);
     flask(&mut c, liquid);
+    c.outline()
+}
+
+/// A 16 by 16 picture of what a beast leaves behind.
+pub fn trophy(trophy: Trophy) -> Canvas {
+    let mut c = Canvas::new(16, 16);
+    match trophy {
+        Trophy::WolfPelt => {
+            let fur = [122, 126, 138];
+            c.ellipse((8.0, 8.5), (4.5, 5.0), fur);
+            for (x, y) in [(2, 3), (11, 3), (2, 11), (11, 11)] {
+                c.rect(x, y, 3, 2, shade(fur, 0.8));
+            }
+            c.rect(7, 1, 2, 3, fur);
+            c.rect(7, 12, 2, 3, shade(fur, 0.8));
+            c.line((8, 5), (8, 11), shade(fur, 1.3));
+        }
+        Trophy::SpiderSilk => {
+            c.ellipse((8.0, 8.0), (4.5, 5.5), [216, 220, 232]);
+            for y in [4, 7, 10] {
+                c.line((4, y + 1), (11, y), [150, 156, 178]);
+            }
+            c.rect(7, 1, 2, 2, WOOD);
+            c.rect(7, 13, 2, 2, WOOD);
+        }
+        Trophy::VenomGland => {
+            c.ellipse((8.0, 9.5), (4.5, 4.5), [112, 152, 62]);
+            c.ellipse((6.5, 8.0), (1.5, 1.5), [188, 222, 120]);
+            c.line((8, 5), (10, 2), [150, 88, 96]);
+        }
+        Trophy::ScorpionSting => {
+            c.ellipse((6.0, 10.5), (3.5, 3.0), [168, 106, 56]);
+            c.triangle((7.0, 7.5), (9.5, 11.0), (14.0, 2.0), [88, 40, 42]);
+        }
+        Trophy::BearClaw => {
+            for x in [3, 7, 11] {
+                c.rect(x, 3, 2, 4, [92, 66, 48]);
+                c.triangle(
+                    (x as f32, 7.0),
+                    (x as f32 + 2.5, 7.0),
+                    (x as f32 - 0.5, 14.0),
+                    BONE,
+                );
+            }
+        }
+        Trophy::TrollTusk => {
+            c.triangle((3.0, 14.0), (9.0, 13.0), (13.0, 1.0), BONE);
+            c.triangle((3.0, 14.0), (6.0, 13.5), (13.0, 1.0), shade(BONE, 0.8));
+        }
+        Trophy::WyrmScale => {
+            c.triangle((2.5, 4.0), (13.5, 4.0), (8.0, 15.0), [110, 44, 56]);
+            c.ellipse((8.0, 5.0), (5.5, 3.5), [110, 44, 56]);
+            c.line((8, 3), (8, 12), [176, 92, 92]);
+            c.line((5, 4), (7, 9), [146, 66, 74]);
+        }
+    }
     c.outline()
 }
 

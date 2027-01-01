@@ -74,6 +74,7 @@ pub fn plugin(app: &mut App) {
             (
                 view::navigate.run_if(not(is_closed)),
                 view::type_name,
+                take_all.run_if(in_state(Scene::World)),
                 shortcuts.run_if(in_state(Scene::World)),
                 // Later than the shortcuts, so that a newly assigned key does nothing yet.
                 assign_key,
@@ -153,6 +154,21 @@ fn keep_settings(saves: &Saves, settings: &Settings, menu: &mut Menu) {
             menu,
             &format!("The settings work now but will be forgotten when you quit.\n{problem}"),
         );
+    }
+}
+
+/// The key that opened a body also empties it. As that can close the page, the key must not go on
+/// to whatever stands beside the body.
+fn take_all(
+    bindings: Res<Bindings>,
+    menu: Res<Menu>,
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut chosen: MessageWriter<Chosen>,
+) {
+    if let Some(Page::Remains(id)) = menu.page()
+        && keys.clear_just_pressed(bindings.code(Control::Interact))
+    {
+        chosen.write(Chosen(Action::TakeAll(*id)));
     }
 }
 
@@ -326,11 +342,26 @@ fn carry_out(
                         menu.close();
                     }
                     Action::Track(quest) => session.tracked = Some(*quest),
+                    Action::Take(id, number) => {
+                        if let Some(spoil) = session.loot(*id, *number) {
+                            toasts.found(spoil);
+                        }
+                        leave_if_empty(&mut menu, session, *id);
+                    }
+                    Action::TakeAll(id) => {
+                        for spoil in session.loot_all(*id) {
+                            toasts.found(spoil);
+                        }
+                        leave_if_empty(&mut menu, session, *id);
+                    }
                     Action::Buy(ware) => {
                         session.buy(*ware);
                     }
                     Action::Sell(weapon) => {
                         session.hero.sell_weapon(*weapon);
+                    }
+                    Action::SellTrophies(trophy) => {
+                        session.hero.sell_trophies(*trophy);
                     }
                     Action::Improve(weapon) => {
                         session.hero.improve_weapon(*weapon);
@@ -367,6 +398,14 @@ fn carry_out(
                 }
             }
         }
+    }
+}
+
+/// There is no point in looking at a body with nothing on it.
+fn leave_if_empty(menu: &mut Menu, adventure: &Adventure, id: u32) {
+    let body = adventure.body(id);
+    if !body.is_some_and(|body| adventure.is_worth_searching(body)) {
+        menu.close();
     }
 }
 

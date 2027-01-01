@@ -65,7 +65,7 @@ pub fn task(task: &Task, count: u32) -> String {
         Task::Defeat(foe) => format!("Defeat {}", foe.stats().name),
         Task::Visit(_) => format!("Find {place}"),
         Task::Loot(_) => format!("Open the chest in {place}"),
-        Task::Search(search) => format!("{} ({place})", search.what),
+        Task::Search(search) | Task::Choose(search, _) => format!("{} ({place})", search.what),
         Task::Fight(what, ..) => format!("{what} ({place})"),
         Task::Betrayal(person, ..) => format!("Defeat {} ({place})", person.info().name),
         Task::Talk(person, _)
@@ -95,7 +95,7 @@ pub fn list(adventure: &Adventure) -> View {
         .filter(|quest| journal.is_done(*quest))
         .collect();
     let hint = if main.is_empty() && side.is_empty() {
-        "No quest is calling you. Look for people with a ! above them."
+        "No quest is calling you. Look for people with a ! above them, or search what lies around."
     } else {
         "Choose a quest to read more. > marks the one you are following."
     };
@@ -132,7 +132,10 @@ pub fn entry(quest: QuestId, adventure: &Adventure) -> View {
         is_prose: true,
         ..View::new(info.title, kind(quest))
     }
-    .note(format!("From: {}", whereabouts(info.giver)))
+    .note(match info.find {
+        Some(find) => format!("Found: {}, {}", find.what, find.place().info().name),
+        None => format!("From: {}", whereabouts(info.giver)),
+    })
     .note("");
     let stages = journal.stages(quest);
     for (i, stage) in stages.iter().enumerate() {

@@ -165,6 +165,17 @@ fn weapon_of(foe: FoeKind) -> Option<WeaponId> {
     })
 }
 
+/// Chieftains and kings are drawn like their followers, only larger.
+pub fn scale_of(foe: FoeKind) -> f32 {
+    match foe {
+        FoeKind::BanditChief => 1.25,
+        FoeKind::BarrowKing => 1.4,
+        FoeKind::CinderLord => 1.6,
+        FoeKind::FenWitch => 1.15,
+        _ => 1.0,
+    }
+}
+
 pub fn spawn_foe(
     commands: &mut Commands,
     art: &Art,
@@ -181,14 +192,6 @@ pub fn spawn_foe(
     };
     let poses = person.map_or(&art.foes[&kind], |(person, _)| &art.people[&person]);
     let stats = kind.stats();
-    // Chieftains and kings are drawn like their followers, only larger.
-    let scale = match kind {
-        FoeKind::BanditChief => 1.25,
-        FoeKind::BarrowKing => 1.4,
-        FoeKind::CinderLord => 1.6,
-        FoeKind::FenWitch => 1.15,
-        _ => 1.0,
-    };
     let mut foe = Foe {
         person: person.map(|(person, _)| person),
         outcome: person.map_or(Outcome::Death, |(_, outcome)| outcome),
@@ -202,7 +205,7 @@ pub fn spawn_foe(
         foe,
         origin,
         Actor::bundle(poses.clone()),
-        standing_at(at.x, at.y).with_scale(Vec2::splat(scale).extend(1.0)),
+        standing_at(at.x, at.y).with_scale(Vec2::splat(scale_of(kind)).extend(1.0)),
     ));
     figure.with_children(|parent| {
         parent.spawn(shadow(art, stats.radius * 2.1));

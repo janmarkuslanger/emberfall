@@ -5,9 +5,9 @@ use std::collections::HashSet;
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use emberfall_core::hero::BLESSING_POINTS;
-use emberfall_core::people::{PersonId, small_talk};
+use emberfall_core::people::PersonId;
 use emberfall_core::places::{PlaceId, PlaceKind};
-use emberfall_core::quest::{Deed, Task};
+use emberfall_core::quest::{Deed, QuestId, Task};
 use emberfall_core::skill::SkillId;
 use emberfall_core::theft::STRONGBOXES;
 use emberfall_core::world::peril;
@@ -43,6 +43,10 @@ pub enum Interactable {
     Door(Portal),
     /// Something to examine for a quest.
     Trace(Moment),
+    /// Something that a quest begins with.
+    Find(QuestId),
+    /// A body, by its number.
+    Remains(u32),
     /// Someone without a name, and a number that decides what they say.
     Resident(usize),
 }
@@ -243,10 +247,17 @@ fn interact(
             (distance, entity, *thing, sprite)
         })
         .filter(|(distance, ..)| *distance < ARMS_LENGTH)
-        // Passers-by must not come between the hero and somebody who matters.
+        // Passers-by must not come between the hero and somebody who matters, and neither must
+        // what the hero has left behind on purpose.
         .min_by(|a, b| {
-            let is_passer_by = |thing: &Interactable| matches!(thing, Interactable::Resident(_));
-            let order = is_passer_by(&a.2).cmp(&is_passer_by(&b.2));
+            let rank = |thing: &Interactable| match thing {
+                Interactable::Resident(_) => 2,
+                Interactable::Remains(id) => {
+                    session.body(*id).is_some_and(|body| body.is_searched) as u8
+                }
+                _ => 0,
+            };
+            let order = rank(&a.2).cmp(&rank(&b.2));
             order.then(a.0.total_cmp(&b.0))
         });
     let Some((_, entity, thing, sprite)) = nearest else {
@@ -272,10 +283,21 @@ fn interact(
             (from, AreaId::Outdoors) => format!("Leave {}", from.name()),
             (_, to) => format!("Enter the {}", to.name()),
         },
-        Interactable::Trace(moment) => match moment.task() {
-            Some(Task::Search(search)) => search.what.into(),
-            _ => "Examine".into(),
-        },
+        Interactable::Trace(moment) => moment
+            .task()
+            .and_then(Task::search)
+            .map_or("Examine", |search| search.what)
+            .into(),
+        Interactable::Find(quest) => {
+            let find = quest.info().find;
+            format!("Look at: {}", find.map_or("", |find| find.what))
+        }
+        Interactable::Remains(id) => {
+            format!(
+                "Search: {}",
+                session.body(id).map_or("", |body| body.name())
+            )
+        }
         Interactable::Resident(_) => "Talk".into(),
         Interactable::FrostBloom(_) => "Pick frost bloom".into(),
     };
@@ -295,8 +317,13 @@ fn interact(
         Interactable::Person(person) => menu.open(Page::Talk(person)),
         Interactable::Door(portal) => journey.begin(portal),
         Interactable::Trace(moment) => menu.open(Page::Found(moment)),
+        Interactable::Find(quest) => menu.open(Page::Find(quest)),
+        Interactable::Remains(id) => {
+            session.search(id);
+            menu.open(Page::Remains(id));
+        }
         Interactable::Resident(pick) => {
-            toasts.push(format!("Stranger: \"{}\"", small_talk(session.area, pick)));
+            toasts.push(format!("Stranger: \"{}\"", session.hearsay(pick)));
         }
         Interactable::Chest(place) => {
             show(&art.open_chest);

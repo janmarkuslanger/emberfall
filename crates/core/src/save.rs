@@ -140,6 +140,9 @@ fn validate(adventure: &Adventure) -> Result<(), &'static str> {
     if !adventure.journal.is_valid() {
         return Err("a quest is at a stage that does not exist");
     }
+    if !adventure.graveyard.is_valid() {
+        return Err("somebody has fallen in a place that does not exist");
+    }
     if !adventure.area.is_valid() {
         return Err("the hero is in a place that does not exist");
     }

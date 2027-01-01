@@ -37,7 +37,7 @@ pub(super) struct Shown {
 impl Shown {
     fn choosable(&self) -> Vec<usize> {
         let rows = self.view.rows.iter().enumerate();
-        rows.filter(|(_, row)| row.action.is_some())
+        rows.filter(|(_, row)| row.can_be_selected())
             .map(|(i, _)| i)
             .collect()
     }

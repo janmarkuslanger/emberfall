@@ -77,7 +77,7 @@ pub(super) fn grid(panel: &mut ChildSpawnerCommands, slots: &[Row], art: &Art) {
                         Color::srgb(0.24, 0.25, 0.3)
                     }),
                 ));
-                if row.action.is_some() {
+                if row.can_be_selected() {
                     field.insert(Choice(i));
                 }
                 field.with_children(|field| slot_content(field, slot, art));
@@ -103,6 +103,7 @@ pub(super) fn slot_content(field: &mut ChildSpawnerCommands, slot: Slotted, art:
         Thing::HealthPotion => (&art.health_potion, px(36), px(36)),
         Thing::ManaPotion => (&art.mana_potion, px(36), px(36)),
         Thing::Item(icon) => (&art.items[&icon], px(36), px(36)),
+        Thing::Trophy(trophy) => (&art.trophies[&trophy], px(36), px(36)),
     };
     field.spawn((
         ImageNode::new(image.clone()),

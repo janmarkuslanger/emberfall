@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::coat::Coat;
 use crate::practice::Practice;
+use crate::remains::Trophies;
 use crate::skill::SkillId;
 use crate::weapon::{Tier, Weapon, WeaponId, WeaponKind};
 
@@ -245,6 +246,9 @@ pub struct Hero {
     /// Bear hides, which smiths make into a coat.
     #[serde(default)]
     pub hides: u32,
+    /// What beasts have left behind, for a trader.
+    #[serde(default)]
+    pub trophies: Trophies,
     #[serde(default)]
     pub coat: Option<Coat>,
     pub health_potions: u32,
@@ -285,6 +289,7 @@ impl Hero {
             upgrades: BTreeMap::new(),
             ore: 0,
             hides: 0,
+            trophies: Trophies::new(),
             coat: None,
             health_potions: 1,
             mana_potions: 0,

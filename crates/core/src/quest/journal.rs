@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use super::{Companion, Ending, Goal, Meeting, Outcome, QuestId, Stage, Task, To};
+use super::{Companion, Ending, Find, Goal, Meeting, Outcome, QuestId, Stage, Task, To};
 use crate::foe::FoeKind;
 use crate::items::ItemId;
 use crate::people::PersonId;
@@ -131,7 +131,16 @@ impl Journal {
     pub fn offers_of(&self, person: PersonId, level: u32) -> impl Iterator<Item = QuestId> + '_ {
         QuestId::ALL
             .into_iter()
-            .filter(move |q| q.info().giver == person && self.is_available(*q, level))
+            .filter(move |q| q.info().giver == person && q.info().find.is_none())
+            .filter(move |q| self.is_available(*q, level))
+    }
+
+    /// What lies around for the hero to come across, and the quests that begin with it.
+    pub fn finds(&self, level: u32) -> impl Iterator<Item = (QuestId, Find)> + '_ {
+        QuestId::ALL
+            .into_iter()
+            .filter_map(|quest| Some((quest, quest.info().find?)))
+            .filter(move |(quest, _)| self.is_available(*quest, level))
     }
 
     /// The number of the current stage of an active quest.
@@ -274,10 +283,10 @@ impl Journal {
     }
 
     /// Where the open tasks of a quest can be done. Foes of a kind live in many places, so the
-    /// one closest to whoever gave the quest stands for all of them.
+    /// one closest to where the quest began stands for all of them.
     pub fn goals(&self, quest: QuestId) -> Vec<Goal> {
         let tasks = self.open_tasks(quest);
-        let home = quest.info().giver.info().home;
+        let home = quest.info().origin();
         tasks
             .filter_map(|(_, task)| match *task {
                 Task::Kill(foe, _) => PlaceId::lair_near(foe, home).map(Goal::middle_of),
@@ -297,6 +306,8 @@ impl Journal {
         if available {
             self.quests.insert(quest, QuestState::Active { count: 0 });
             self.trails.insert(quest, Trail::default());
+            let find = quest.info().find;
+            self.items.extend(find.and_then(|find| find.item));
         }
         available
     }
@@ -340,11 +351,13 @@ impl Journal {
             return vec![];
         };
         let to = match (task, reply) {
-            (Task::Decide(_, _, replies), Some(reply)) => match replies.get(reply) {
-                Some(reply) => reply.to,
-                None => return vec![],
-            },
-            (Task::Decide(..), None) | (_, Some(_)) => return vec![],
+            (Task::Decide(_, _, replies) | Task::Choose(_, replies), Some(reply)) => {
+                match replies.get(reply) {
+                    Some(reply) => reply.to,
+                    None => return vec![],
+                }
+            }
+            (Task::Decide(..) | Task::Choose(..), None) | (_, Some(_)) => return vec![],
             (Task::Kill(..) | Task::Gather(_) | Task::Defeat(_), _)
             | (Task::Visit(_) | Task::Loot(_), _) => return vec![],
             _ => To::Next,

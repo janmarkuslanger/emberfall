@@ -23,7 +23,7 @@ fn perform(journal: &mut Journal, quest: QuestId, number: usize, reply: usize) {
         Task::Defeat(foe) => drop(journal.record(Deed::Killed(foe))),
         Task::Visit(place) => drop(journal.record(Deed::Discovered(place))),
         Task::Loot(place) => drop(journal.record(Deed::Opened(place))),
-        Task::Decide(..) => {
+        Task::Decide(..) | Task::Choose(..) => {
             assert!(journal.complete(quest, number, None).is_empty());
             assert!(!journal.complete(quest, number, Some(reply)).is_empty());
         }
@@ -85,7 +85,9 @@ fn all_quests_can_be_done_in_one_life() {
         .into_iter()
         .find(|q| journal.is_available(*q, EXPERT))
     {
-        assert!(quest.info().giver.is_present(&journal), "{quest:?}");
+        let info = quest.info();
+        let can_begin = info.find.is_some() || info.giver.is_present(&journal);
+        assert!(can_begin, "{quest:?}");
         journal.accept(quest, EXPERT);
         journal.advance();
         while let Some((number, _)) = journal.open_tasks(quest).next() {
@@ -125,10 +127,9 @@ fn nobody_leaves_while_another_quest_needs_them() {
 fn stages_are_told_completely() {
     for quest in QuestId::ALL {
         let info = quest.info();
-        assert!(
-            !info.title.is_empty() && !info.offer.is_empty(),
-            "{quest:?}"
-        );
+        assert!(!info.title.is_empty(), "{quest:?}");
+        // Somebody asks for it, or something says enough.
+        assert_eq!(info.offer.is_empty(), info.find.is_some(), "{quest:?}");
         for stage in info.stages {
             let counted = stage.tasks.iter().filter(|task| task.count().is_some());
             assert!(counted.count() <= 1, "{quest:?} counts two things at once");
@@ -306,9 +307,9 @@ fn unique_foes_have_exactly_one_lair() {
 fn every_city_has_many_quests_of_many_kinds() {
     use crate::places::{PlaceId, PlaceKind};
 
-    assert_eq!(QuestId::ALL.len(), 167);
+    assert_eq!(QuestId::ALL.len(), 187);
     let titles: BTreeSet<_> = QuestId::ALL.iter().map(|q| q.info().title).collect();
-    assert_eq!(titles.len(), 167, "two quests share a title");
+    assert_eq!(titles.len(), 187, "two quests share a title");
     let cities = PlaceId::ALL.into_iter();
     for city in cities.filter(|place| place.info().kind == PlaceKind::City) {
         let of_city = QuestId::ALL
@@ -338,7 +339,7 @@ fn some_quests_turn_on_the_hero_and_give_hints_before_they_do() {
         .into_iter()
         .filter(|quest| !traitors(*quest).is_empty())
         .collect();
-    assert_eq!(treacherous.len(), 13);
+    assert_eq!(treacherous.len(), 17);
     for quest in treacherous {
         let info = quest.info();
         let is_betrayal = |stage: &Stage| matches!(stage.tasks, [Task::Betrayal(..)]);
@@ -493,5 +494,141 @@ fn whoever_travels_along_is_not_needed_at_home() {
                 assert!(!needed, "{quest:?}: {:?}", companion.person);
             }
         }
+    }
+}
+
+/// Every quest that begins with something the hero comes across.
+fn finds() -> Vec<(QuestId, Find)> {
+    let quests = QuestId::ALL.into_iter();
+    quests
+        .filter_map(|quest| Some((quest, quest.info().find?)))
+        .collect()
+}
+
+#[test]
+fn twenty_quests_begin_with_a_find_in_the_far_countries() {
+    use crate::world::{AreaMap, Region};
+
+    let finds = finds();
+    assert_eq!(finds.len(), 20);
+    let map = AreaMap::generate(1, AreaId::Outdoors);
+    let mut regions = BTreeSet::new();
+    let mut kinds = BTreeSet::new();
+    for (quest, find) in finds {
+        let info = quest.info();
+        assert!(!find.what.is_empty() && !find.text.is_empty(), "{quest:?}");
+        assert!(info.stages.len() >= 5, "{quest:?} is over too soon");
+        assert!(info.endings.len() >= 2, "{quest:?} leaves no choice");
+        let region = map.region(find.place().info().tile).unwrap();
+        assert!(region.peril() >= 1.4, "{quest:?}: {}", region.name());
+        regions.insert(region.name());
+        kinds.insert(match find.source {
+            Source::Lies(_) => 0,
+            Source::Wayside(..) => 1,
+            Source::Carried(..) => 2,
+        });
+    }
+    let far = [
+        Region::Amberwood,
+        Region::DrownedCoast,
+        Region::Sunscar,
+        Region::Windplains,
+        Region::ShatteredPeaks,
+    ];
+    for region in far {
+        assert!(
+            regions.contains(region.name()),
+            "nothing in {}",
+            region.name()
+        );
+    }
+    assert_eq!(kinds.len(), 3);
+}
+
+#[test]
+fn what_is_found_is_offered_by_nobody_and_taken_along() {
+    for (quest, find) in finds() {
+        let mut journal = Journal::default();
+        for earlier in required(quest) {
+            journal.skip(earlier);
+        }
+        let level = quest.info().level;
+        let lies_around = |journal: &Journal, level| {
+            let mut finds = journal.finds(level);
+            finds.any(|(other, _)| other == quest)
+        };
+        assert!(!lies_around(&journal, level - 1), "{quest:?}");
+        assert!(lies_around(&journal, level), "{quest:?}");
+        let giver = quest.info().giver;
+        let mut offers = journal.offers_of(giver, EXPERT);
+        assert!(!offers.any(|other| other == quest), "{quest:?}");
+        drop(offers);
+
+        assert!(journal.accept(quest, level));
+        assert!(!lies_around(&journal, EXPERT), "{quest:?}");
+        let item = find.item.expect("something to read later");
+        assert!(journal.items().eq([item]), "{quest:?}");
+        assert!(item.info().text.is_some(), "{item:?} says nothing");
+    }
+}
+
+#[test]
+fn whoever_carries_a_find_lives_where_it_is_found() {
+    let mut carriers = vec![];
+    for (quest, find) in finds() {
+        let Source::Carried(foe, place) = find.source else {
+            continue;
+        };
+        let lives_there = place.garrison().iter().any(|(kind, _)| *kind == foe);
+        assert!(lives_there, "{quest:?}");
+        assert!(!foe.is_unique(), "{quest:?} could be missed for ever");
+        assert!(!carriers.contains(&(foe, place)), "{quest:?}");
+        carriers.push((foe, place));
+    }
+}
+
+#[test]
+fn a_choice_without_a_person_leads_on_like_any_other() {
+    let quest = QuestId::TrapsInOrder;
+    let mut journal = Journal::default();
+    assert!(journal.accept(quest, EXPERT));
+    while journal.stage(quest) == Some(0) {
+        let (number, _) = journal.open_tasks(quest).next().unwrap();
+        perform(&mut journal, quest, number, 0);
+    }
+    assert!(journal.complete(quest, 0, None).is_empty());
+    assert!(journal.complete(quest, 0, Some(9)).is_empty());
+    let mut wrong = journal.clone();
+    journal.complete(quest, 0, Some(0));
+    wrong.complete(quest, 0, Some(1));
+    assert_eq!(
+        (journal.stage(quest), wrong.stage(quest)),
+        (Some(3), Some(2))
+    );
+}
+
+#[test]
+fn nobody_from_the_far_countries_is_in_two_places_at_once() {
+    fn check(journal: Journal, quest: QuestId) {
+        let mut met = BTreeSet::new();
+        for person in PersonId::ALL {
+            if person.is_present(&journal) {
+                assert!(met.insert(person.identity()), "{quest:?}: {person:?}");
+            }
+        }
+        let Some((number, task)) = journal.open_tasks(quest).next() else {
+            return;
+        };
+        for reply in 0..task.replies().len().max(1) {
+            let mut journal = journal.clone();
+            perform(&mut journal, quest, number, reply);
+            check(journal, quest);
+        }
+    }
+    for (quest, _) in finds() {
+        let mut journal = Journal::default();
+        check(journal.clone(), quest);
+        journal.accept(quest, EXPERT);
+        check(journal, quest);
     }
 }

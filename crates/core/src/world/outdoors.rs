@@ -41,11 +41,8 @@ pub(super) fn generate(seed: u64) -> AreaMap {
         .into_iter()
         .for_each(|place| clear(&mut map, place));
     let mut ways = Mask(vec![false; (SIZE * SIZE) as usize]);
-    for (i, (from, to)) in PlaceId::ROADS.into_iter().enumerate() {
-        carve_way(&mut map, i as u64, from, to, false, &mut ways);
-    }
-    for (i, (from, to)) in PlaceId::TRAILS.into_iter().enumerate() {
-        carve_way(&mut map, 1000 + i as u64, from, to, true, &mut ways);
+    for (salt, from, to, trail) in all_ways() {
+        carve_way(&mut map, salt, from, to, trail, &mut ways);
     }
     for place in PlaceId::ALL {
         if place.info().kind == PlaceKind::Farm {
@@ -81,6 +78,37 @@ fn clear(map: &mut AreaMap, place: PlaceId) {
     }
 }
 
+/// The tile after a share of a way. Each way winds differently, and differently in each world.
+fn along(seed: u64, salt: u64, from: PlaceId, to: PlaceId, t: f32) -> (i32, i32) {
+    let (a, b) = (from.info().tile, to.info().tile);
+    let (dx, dy) = ((b.0 - a.0) as f32, (b.1 - a.1) as f32);
+    let length = dx.hypot(dy);
+    let sway = (fbm(seed ^ (0xD0AD + salt), t * length / 22.0, 0.5) - 0.5)
+        * 60.0
+        * (t * std::f32::consts::PI).sin();
+    let x = (a.0 as f32 + dx * t - dy / length * sway).round() as i32;
+    let y = (a.1 as f32 + dy * t + dx / length * sway).round() as i32;
+    (x, y)
+}
+
+/// Every road and trail with the number that decides how it winds.
+fn all_ways() -> impl Iterator<Item = (u64, PlaceId, PlaceId, bool)> {
+    let roads = PlaceId::ROADS.into_iter().zip(0..);
+    let trails = PlaceId::TRAILS.into_iter().zip(1000..);
+    roads
+        .map(|((from, to), salt)| (salt, from, to, false))
+        .chain(trails.map(|((from, to), salt)| (salt, from, to, true)))
+}
+
+/// The tile after a share of the way between two places, in percent. Without a way between them it
+/// is where the way would begin.
+pub fn wayside(seed: u64, from: PlaceId, to: PlaceId, share: u32) -> (i32, i32) {
+    let way = all_ways().find(|(_, a, b, _)| (*a, *b) == (from, to));
+    way.map_or(from.info().tile, |(salt, ..)| {
+        along(seed, salt, from, to, share as f32 / 100.0)
+    })
+}
+
 /// Lays a winding, two tiles wide way, bridging water and cutting through rock. A trail leaves
 /// open country as it is, so it only shows where there would be no getting through.
 fn carve_way(
@@ -92,16 +120,9 @@ fn carve_way(
     ways: &mut Mask,
 ) {
     let (a, b) = (from.info().tile, to.info().tile);
-    let (dx, dy) = ((b.0 - a.0) as f32, (b.1 - a.1) as f32);
-    let length = dx.hypot(dy);
-    let steps = (length * 3.0) as i32;
+    let steps = (((b.0 - a.0) as f32).hypot((b.1 - a.1) as f32) * 3.0) as i32;
     for step in 0..=steps {
-        let t = step as f32 / steps as f32;
-        let sway = (fbm(map.seed ^ (0xD0AD + salt), t * length / 22.0, 0.5) - 0.5)
-            * 60.0
-            * (t * std::f32::consts::PI).sin();
-        let x = (a.0 as f32 + dx * t - dy / length * sway).round() as i32;
-        let y = (a.1 as f32 + dy * t + dx / length * sway).round() as i32;
+        let (x, y) = along(map.seed, salt, from, to, step as f32 / steps as f32);
         for (ox, oy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
             let tile = (x + ox, y + oy);
             ways.add(tile);

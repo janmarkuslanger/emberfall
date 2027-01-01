@@ -6,6 +6,7 @@ use emberfall_core::items::{Icon, ItemId};
 use emberfall_core::people::PersonId;
 use emberfall_core::places::PlaceId;
 use emberfall_core::quest::{Clue, QuestId, Task};
+use emberfall_core::remains::Trophy;
 use emberfall_core::skill::SkillId;
 use emberfall_core::weapon::WeaponId;
 
@@ -46,6 +47,12 @@ pub enum Page {
     Answer(Moment, usize),
     /// The result of examining something.
     Found(Moment),
+    /// Something that a quest begins with.
+    Find(QuestId),
+    /// What is written on it.
+    Read(QuestId),
+    /// A body to take things from, by its number.
+    Remains(u32),
     Reward(QuestId),
     /// Something from the pack, to look at or to read.
     Item(ItemId),
@@ -107,8 +114,13 @@ pub enum Action {
     Revive,
     Accept(QuestId),
     Track(QuestId),
+    /// One thing on a body: the number of the body, and that of the thing.
+    Take(u32, usize),
+    TakeAll(u32),
     Buy(Ware),
     Sell(WeaponId),
+    /// Everything of a kind.
+    SellTrophies(Trophy),
     Improve(WeaponId),
     OrderCoat,
     Equip(WeaponId),
@@ -179,6 +191,14 @@ pub struct Row {
     pub is_bright: bool,
 }
 
+impl Row {
+    /// Whether the cursor stops here. Things in the pack say what they are, even if there is
+    /// nothing to do with them.
+    pub fn can_be_selected(&self) -> bool {
+        self.action.is_some() || self.slot.is_some() && !self.text.is_empty()
+    }
+}
+
 /// What a slot of the pack holds.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Slotted {
@@ -196,6 +216,7 @@ pub enum Thing {
     HealthPotion,
     ManaPotion,
     Item(Icon),
+    Trophy(Trophy),
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -496,6 +517,9 @@ pub fn world_page(
         Page::Answer(moment, reply) => dialogue::answer(*moment, *reply, adventure),
         Page::Runner(quest, number, from) => dialogue::runner(*quest, *number, *from, adventure),
         Page::Found(moment) => dialogue::found(*moment, adventure),
+        Page::Find(quest) => dialogue::find(*quest),
+        Page::Read(quest) => dialogue::read(*quest, adventure),
+        Page::Remains(id) => pack::remains(*id, adventure, bindings),
         Page::Reward(quest) => dialogue::reward(*quest, adventure),
         Page::Item(item) => dialogue::item(*item),
         Page::Shop(person) => pack::shop(*person, adventure),

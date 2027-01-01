@@ -15,6 +15,7 @@ use emberfall_core::foe::FoeKind;
 use emberfall_core::items::Icon;
 use emberfall_core::people::PersonId;
 use emberfall_core::quest::Clue;
+use emberfall_core::remains::Trophy;
 use emberfall_core::weapon::{Element, WeaponId, WeaponKind};
 use emberfall_core::world::PropKind;
 
@@ -38,15 +39,53 @@ impl Poses {
         }))
     }
 
-    fn of_creature(draw: fn(usize) -> Canvas, images: &mut Assets<Image>) -> Self {
+    fn of_creature(draw: Creature, images: &mut Assets<Image>) -> Self {
         let steps: [_; 3] = std::array::from_fn(|step| images.add(draw(step).into_image()));
         Self(std::array::from_fn(|i| steps[i % 3].clone()))
+    }
+}
+
+/// Draws a creature at a step of its walk.
+type Creature = fn(usize) -> Canvas;
+
+/// How foes are drawn that do not look like people.
+fn creature(foe: FoeKind) -> Creature {
+    match foe {
+        FoeKind::FrostTroll => creatures::troll,
+        FoeKind::Dragon => creatures::dragon,
+        FoeKind::Bear => creatures::bear,
+        FoeKind::Scorpion => creatures::scorpion,
+        FoeKind::Spider => creatures::spider,
+        _ => creatures::wolf,
+    }
+}
+
+/// What a foe leaves on the ground around it.
+pub fn blood_of(foe: FoeKind) -> Rgb {
+    match foe {
+        FoeKind::Spider | FoeKind::Scorpion => [72, 92, 44],
+        FoeKind::FrostTroll => [70, 92, 128],
+        // Dust, ashes and water.
+        FoeKind::Wight | FoeKind::BarrowKing => [78, 76, 82],
+        FoeKind::EmberFiend | FoeKind::CinderLord => [48, 40, 42],
+        FoeKind::Drowned => [44, 62, 66],
+        _ => [96, 24, 26],
+    }
+}
+
+/// What is left of a foe.
+fn fallen(foe: FoeKind) -> Canvas {
+    match Look::of_foe(foe) {
+        Some(look) => people::humanoid(&look, false, 0).lying_down(blood_of(foe)),
+        None => creature(foe)(0).on_its_back(blood_of(foe)),
     }
 }
 
 #[derive(Resource)]
 pub struct Art {
     pub foes: HashMap<FoeKind, Poses>,
+    /// What is left of them.
+    pub fallen: HashMap<FoeKind, Handle<Image>>,
     pub people: HashMap<PersonId, Poses>,
     pub props: HashMap<PropKind, Handle<Image>>,
     /// Buildings in the style of a region.
@@ -71,6 +110,7 @@ pub struct Art {
     pub shadow: Handle<Image>,
     pub clues: HashMap<Clue, Handle<Image>>,
     pub items: HashMap<Icon, Handle<Image>>,
+    pub trophies: HashMap<Trophy, Handle<Image>>,
     pub health_potion: Handle<Image>,
     pub mana_potion: Handle<Image>,
 }
@@ -80,14 +120,9 @@ impl FromWorld for Art {
         let mut images = world.resource_mut::<Assets<Image>>();
         let images = &mut *images;
         let foes = FoeKind::ALL.map(|foe| {
-            let poses = match (Look::of_foe(foe), foe) {
-                (Some(look), _) => Poses::of(&look, images),
-                (None, FoeKind::FrostTroll) => Poses::of_creature(creatures::troll, images),
-                (None, FoeKind::Dragon) => Poses::of_creature(creatures::dragon, images),
-                (None, FoeKind::Bear) => Poses::of_creature(creatures::bear, images),
-                (None, FoeKind::Scorpion) => Poses::of_creature(creatures::scorpion, images),
-                (None, FoeKind::Spider) => Poses::of_creature(creatures::spider, images),
-                (None, _) => Poses::of_creature(creatures::wolf, images),
+            let poses = match Look::of_foe(foe) {
+                Some(look) => Poses::of(&look, images),
+                None => Poses::of_creature(creature(foe), images),
             };
             (foe, poses)
         });
@@ -113,6 +148,10 @@ impl FromWorld for Art {
         let mut add = |canvas: Canvas| images.add(canvas.into_figure());
         Self {
             foes: foes.into(),
+            fallen: FoeKind::ALL.map(|foe| (foe, add(fallen(foe)))).into(),
+            trophies: Trophy::ALL
+                .map(|trophy| (trophy, add(items::trophy(trophy))))
+                .into(),
             people: people.into(),
             props: props.into(),
             weapons: weapons.into(),

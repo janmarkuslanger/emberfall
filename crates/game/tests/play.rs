@@ -1,5 +1,7 @@
 //! Plays the real game without a window, through the keyboard and mouse only.
 
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bevy::asset::AssetPlugin;
@@ -14,14 +16,17 @@ use emberfall::{
 };
 use emberfall_core::foe::FoeKind;
 use emberfall_core::hero::Class;
+use emberfall_core::noise::Rng;
 use emberfall_core::people::PersonId;
 use emberfall_core::places::PlaceId;
-use emberfall_core::quest::{Deed, Goal, QuestId, QuestState, Spot, Task};
+use emberfall_core::quest::{Deed, Goal, QuestId, QuestState, Source, Spot, Task};
+use emberfall_core::remains::Trophy;
 use emberfall_core::skill::SkillId;
 use emberfall_core::theft::{Pocket, STRONGBOXES};
 use emberfall_core::world::distance;
 use emberfall_core::world::{
-    AreaId, AreaMap, BuildingId, PropKind, nearest_village, refuge, tile_centre,
+    AreaId, AreaMap, BuildingId, PropKind, nearest_village, refuge, settlement_area,
+    settlement_centre, tile_centre,
 };
 
 struct Game {
@@ -173,7 +178,7 @@ impl Game {
     /// Stands at the door to an area and walks through it.
     fn pass_door_to(&mut self, area: AreaId) {
         let session = self.session();
-        let here = AreaMap::generate(session.seed, session.area);
+        let here = map_of(session.seed, session.area);
         let door = here.portals().iter().find(|portal| portal.to == area);
         let door = door.expect("a door to that area");
         self.teleport(tile_centre(door.tile));
@@ -584,7 +589,7 @@ fn a_farmhouse_opens_to_the_country() {
 /// Walks up to somebody and says everything there is to say, always with the first answer.
 fn talk_to(game: &mut Game, person: PersonId) {
     let (x, y) = person.tile();
-    let map = AreaMap::generate(game.session().seed, game.session().area);
+    let map = map_of(game.session().seed, game.session().area);
     // Whether one can get there on foot is tested with the world.
     let beside = [
         (0, -1),
@@ -627,7 +632,7 @@ fn finish_reading(game: &mut Game) {
 }
 
 fn examine(game: &mut Game, spot: Spot) {
-    let map = AreaMap::generate(game.session().seed, game.session().area);
+    let map = map_of(game.session().seed, game.session().area);
     game.teleport(tile_centre(map.free_near(spot.tile())));
     game.press(KeyCode::KeyE);
     assert!(matches!(game.page(), Some(Page::Found(_))), "{spot:?}");
@@ -727,8 +732,21 @@ fn an_ambush_ends_a_task_once_everyone_is_dead() {
 }
 
 /// Puts the hero next to a goal without the long way there, and clears the area of foes.
+/// The open country takes long to generate and is the same for every goal in a world.
+fn map_of(seed: u64, area: AreaId) -> Arc<AreaMap> {
+    static COUNTRIES: Mutex<BTreeMap<u64, Arc<AreaMap>>> = Mutex::new(BTreeMap::new());
+    if area != AreaId::Outdoors {
+        return Arc::new(AreaMap::generate(seed, area));
+    }
+    let mut countries = COUNTRIES.lock().unwrap();
+    let country = countries.entry(seed);
+    country
+        .or_insert_with(|| Arc::new(AreaMap::generate(seed, area)))
+        .clone()
+}
+
 fn travel_to(game: &mut Game, goal: Goal) {
-    let map = AreaMap::generate(game.session().seed, goal.area);
+    let map = map_of(game.session().seed, goal.area);
     let world = game.app.world_mut();
     let mut session = world.resource_mut::<Session>();
     session.area = goal.area;
@@ -747,16 +765,173 @@ fn travel_to(game: &mut Game, goal: Goal) {
     game.wait(2);
 }
 
+/// Begins a quest the way it is meant to if it begins with a find, and at once otherwise.
+fn begin_quest(game: &mut Game, quest: QuestId) {
+    let Some(find) = quest.info().find else {
+        game.app.world_mut().resource_mut::<Session>().accept(quest);
+        return;
+    };
+    let goal = |area, tile| Goal {
+        place: find.place(),
+        area,
+        tile,
+    };
+    if let Source::Carried(foe, place) = find.source {
+        travel_to(game, goal(settlement_area(place), settlement_centre(place)));
+        let mut session = game.app.world_mut().resource_mut::<Session>();
+        let at = session.position;
+        session.lay_down(foe, None, at, 1.0, &mut Rng::new(1));
+        game.wait(2);
+        game.press(KeyCode::KeyE);
+        assert!(matches!(game.page(), Some(Page::Remains(_))), "{quest:?}");
+        game.press(KeyCode::Enter);
+    } else {
+        let (area, tile) = find.lies_at(game.session().seed).unwrap();
+        travel_to(game, goal(area, tile));
+        game.press(KeyCode::KeyE);
+    }
+    assert_eq!(game.page(), Some(Page::Find(quest)));
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::Read(quest)));
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), None);
+    assert_eq!(game.session().journal.stage(quest), Some(0), "{quest:?}");
+}
+
 #[test]
-fn every_quest_can_be_played_through_people_clues_and_fights() {
-    let mut game = Game::start("all-quests");
+fn the_fallen_keep_what_they_have_until_the_hero_takes_it() {
+    let mut game = Game::start("remains");
+    game.begin();
+    let tile = open_country(&mut game);
+    game.teleport(tile_centre(tile));
+    let before = game.session().hero.clone();
+    game.slay_wolf();
+    game.wait(2);
+    let wolf = game.session().remains().next().expect("a body").id;
+    assert!(game.session().hero.trophies.is_empty());
+    assert_eq!(game.session().hero.gold, before.gold);
+
+    // Looking is not taking.
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), Some(Page::Remains(wolf)));
+    game.press(KeyCode::Escape);
+    assert!(game.session().hero.trophies.is_empty());
+    game.press(KeyCode::KeyE);
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), None);
+    assert!(game.session().hero.trophies[&Trophy::WolfPelt] > 0);
+    // Nothing is left to search for.
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), None);
+}
+
+#[test]
+fn the_hero_takes_one_thing_and_leaves_another() {
+    let mut game = Game::start("selective");
+    game.begin();
+    let tile = open_country(&mut game);
+    game.teleport(tile_centre(tile));
+    let mut session = game.app.world_mut().resource_mut::<Session>();
+    let (at, mut dice) = (session.position, Rng::new(4));
+    let has_more = |session: &Session, id| session.body(id).unwrap().spoils.len() == 2;
+    // The others lie too far away to be in the way.
+    let id = loop {
+        let id = session.lay_down(FoeKind::Bandit, None, at, 1.0, &mut dice);
+        if has_more(&session, id) {
+            break id;
+        }
+        session.loot_all(id);
+    };
+    let spoils = session.body(id).unwrap().spoils.clone();
+    let gold = session.hero.gold;
+    game.wait(2);
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), Some(Page::Remains(id)));
+    // Below "Take everything" is the gold, and then the other thing.
+    game.press(KeyCode::ArrowDown);
+    game.press(KeyCode::ArrowDown);
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::Remains(id)));
+    assert_eq!(game.session().body(id).unwrap().spoils, spoils[..1]);
+    assert_eq!(game.session().hero.gold, gold);
+    game.press(KeyCode::Escape);
+    game.press(KeyCode::KeyP);
+    let saved = game.saves.read(Slot::ALL[0]).unwrap().expect("a save file");
+    assert_eq!(saved.body(id).unwrap().spoils, spoils[..1]);
+}
+
+#[test]
+fn a_fallen_traitor_lies_there_under_their_own_name() {
+    let (quest, kianoush) = (QuestId::NumberFortyOne, PersonId::KianoushAtNest);
+    let mut game = Game::start("fallen");
+    game.begin();
+    skip_to(&mut game, quest, 5, &[0]);
+    let (_, task) = game.session().journal.open_tasks(quest).next().unwrap();
+    let goal = task.goal().unwrap();
+    let map = map_of(game.session().seed, goal.area);
+    let world = game.app.world_mut();
+    let mut session = world.resource_mut::<Session>();
+    session.area = goal.area;
+    session.position = tile_centre(map.free_near(goal.tile));
+    session.hero.health = 1.0e6;
+    world.resource_mut::<NextState<Scene>>().set(Scene::Loading);
+    game.wait(6);
+    let (him, health, _) = foes_named(&mut game, kianoush)[0];
+    game.app.world_mut().write_message(Strike {
+        target: him,
+        damage: health * 2.0,
+        push: Vec2::ZERO,
+        burns: false,
+        by_hero: true,
+    });
+    game.wait(3);
+    let mut bodies = game.session().remains();
+    let body = bodies.find(|body| body.person == Some(kianoush)).unwrap();
+    assert_eq!(body.name(), "Kianoush");
+}
+
+mod every_quest_can_be_played_through_people_clues_and_fights {
+    use super::play_quarter_of_the_quests;
+
+    #[test]
+    fn first_quarter() {
+        play_quarter_of_the_quests(0);
+    }
+
+    #[test]
+    fn second_quarter() {
+        play_quarter_of_the_quests(1);
+    }
+
+    #[test]
+    fn third_quarter() {
+        play_quarter_of_the_quests(2);
+    }
+
+    #[test]
+    fn last_quarter() {
+        play_quarter_of_the_quests(3);
+    }
+}
+
+/// Plays every fourth quest. The others are only finished, as some quests follow from them.
+fn play_quarter_of_the_quests(quarter: usize) {
+    let mut game = Game::start(&format!("all-quests-{quarter}"));
     game.begin();
     game.app.world_mut().resource_mut::<Session>().hero.level = 99;
     while let Some(quest) = QuestId::ALL
         .into_iter()
         .find(|quest| game.session().journal.is_available(*quest, 99))
     {
-        game.app.world_mut().resource_mut::<Session>().accept(quest);
+        if quest as usize % 4 != quarter {
+            let mut session = game.app.world_mut().resource_mut::<Session>();
+            session.accept(quest);
+            while !session.journal.is_done(quest) {
+                skip_task(&mut session, quest, 0);
+            }
+            continue;
+        }
+        begin_quest(&mut game, quest);
         while let Some((number, task)) = game.session().journal.open_tasks(quest).next() {
             let stage = game.session().journal.stage(quest);
             match *task {
@@ -767,7 +942,7 @@ fn every_quest_can_be_played_through_people_clues_and_fights() {
                     travel_to(&mut game, task.goal().unwrap());
                     talk_to(&mut game, person);
                 }
-                Task::Search(search) => {
+                Task::Search(search) | Task::Choose(search, _) => {
                     travel_to(&mut game, task.goal().unwrap());
                     examine(&mut game, search.spot);
                 }
@@ -775,14 +950,7 @@ fn every_quest_can_be_played_through_people_clues_and_fights() {
                 // Foes, flowers, chests and places have tests of their own.
                 _ => {
                     let mut session = game.app.world_mut().resource_mut::<Session>();
-                    match *task {
-                        Task::Kill(foe, _) | Task::Defeat(foe) => {
-                            session.record(Deed::Killed(foe));
-                        }
-                        Task::Visit(place) => drop(session.record(Deed::Discovered(place))),
-                        Task::Loot(place) => drop(session.record(Deed::Opened(place))),
-                        _ => drop(session.record(Deed::Gathered)),
-                    }
+                    skip_task(&mut session, quest, 0);
                     continue;
                 }
             }
@@ -837,6 +1005,30 @@ fn somebody_the_hero_trusted_becomes_a_foe_where_they_stood() {
     assert!(matches!(game.page(), Some(Page::Said(moment, 0)) if moment.stage == 11));
 }
 
+/// Finishes the next task of a quest without the way there.
+fn skip_task(session: &mut Session, quest: QuestId, reply: usize) {
+    let (number, task) = session.journal.open_tasks(quest).next().unwrap();
+    let Some(deed) = deed_for(task) else {
+        let reply = (!task.replies().is_empty()).then_some(reply);
+        session.complete(quest, number, reply);
+        return;
+    };
+    for _ in 0..task.count().unwrap_or(1) {
+        session.record(deed);
+    }
+}
+
+/// What a task asks for that is neither talking nor searching nor a fight at a spot.
+fn deed_for(task: &Task) -> Option<Deed> {
+    match *task {
+        Task::Kill(foe, _) | Task::Defeat(foe) => Some(Deed::Killed(foe)),
+        Task::Visit(place) => Some(Deed::Discovered(place)),
+        Task::Loot(place) => Some(Deed::Opened(place)),
+        Task::Gather(..) => Some(Deed::Gathered),
+        _ => None,
+    }
+}
+
 /// Brings a quest to a stage, always with the same answer, without the way there.
 fn skip_to(game: &mut Game, quest: QuestId, stage: usize, replies: &[usize]) {
     let mut replies = replies.iter().copied();
@@ -844,15 +1036,10 @@ fn skip_to(game: &mut Game, quest: QuestId, stage: usize, replies: &[usize]) {
     session.hero.level = quest.info().level;
     session.accept(quest);
     while session.journal.stage(quest) != Some(stage) {
-        let (number, task) = session.journal.open_tasks(quest).next().unwrap();
-        let reply = (!task.replies().is_empty()).then(|| replies.next().unwrap_or(0));
-        let count = task.count().map_or(1, |count| count as usize);
-        match *task {
-            Task::Kill(foe, _) => (0..count).for_each(|_| {
-                session.record(Deed::Killed(foe));
-            }),
-            _ => drop(session.complete(quest, number, reply)),
-        }
+        let (_, task) = session.journal.open_tasks(quest).next().unwrap();
+        let asks = !task.replies().is_empty();
+        let reply = if asks { replies.next().unwrap_or(0) } else { 0 };
+        skip_task(&mut session, quest, reply);
     }
 }
 
@@ -873,7 +1060,7 @@ fn a_beaten_traitor_can_run_and_is_met_again_elsewhere() {
     skip_to(&mut game, quest, 5, &[]);
     let (_, task) = game.session().journal.open_tasks(quest).next().unwrap();
     let goal = task.goal().unwrap();
-    let map = AreaMap::generate(game.session().seed, goal.area);
+    let map = map_of(game.session().seed, goal.area);
     let world = game.app.world_mut();
     let mut session = world.resource_mut::<Session>();
     session.area = goal.area;
@@ -926,7 +1113,7 @@ fn walk_until(game: &mut Game, happened: impl Fn(&mut Game) -> bool) {
 
 /// Somewhere without people, doors or lairs, and with room to walk.
 fn open_country(game: &mut Game) -> (i32, i32) {
-    let map = AreaMap::generate(game.session().seed, AreaId::Outdoors);
+    let map = map_of(game.session().seed, AreaId::Outdoors);
     let is_free = |(x, y): (i32, i32)| {
         map.roaming_foe((x, y), 0.5).is_some()
             && (-1..=1).all(|dx| (-9..=9).all(|dy| !map.is_solid(x + dx, y + dy)))
@@ -1000,7 +1187,7 @@ fn companions_follow_the_hero_and_fight() {
     assert!(!PersonId::Hark.is_present(journal) && !PersonId::Tilly.is_present(journal));
     let goal = quest.info().stages[1].tasks[0].goal().unwrap();
     // The pack waits there, and the hero does not lift a finger.
-    let map = AreaMap::generate(game.session().seed, goal.area);
+    let map = map_of(game.session().seed, goal.area);
     let world = game.app.world_mut();
     let mut session = world.resource_mut::<Session>();
     session.area = goal.area;

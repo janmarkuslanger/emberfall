@@ -14,6 +14,7 @@ use crate::controls::{Control, Controls};
 use crate::folk::Prompt;
 use crate::menu::{describe_task, next_chapter};
 use crate::minimap::minimap;
+use crate::remains::describe;
 use crate::{Play, Scene, Session};
 
 const TOAST_SECONDS: f32 = 4.5;
@@ -38,13 +39,7 @@ impl Toasts {
     }
 
     pub fn found(&mut self, spoil: Spoil) {
-        let many = |count: u32| if count == 1 { "" } else { "s" };
         self.push(match spoil {
-            Spoil::Gold(gold) => format!("Found {gold} gold"),
-            Spoil::HealthPotions(n) => format!("Found {n} health potion{}", many(n)),
-            Spoil::ManaPotions(n) => format!("Found {n} mana potion{}", many(n)),
-            Spoil::Ore(ore) => format!("Found {ore} ember ore"),
-            Spoil::Hides(hides) => format!("Found {hides} bear hide{}", many(hides)),
             Spoil::Weapon(weapon) => {
                 let weapon = weapon.stats();
                 let praise = match weapon.tier {
@@ -54,6 +49,7 @@ impl Toasts {
                 };
                 format!("Found {praise}: {}", weapon.name)
             }
+            _ => format!("Found {}", describe(spoil)),
         });
     }
 

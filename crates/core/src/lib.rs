@@ -13,6 +13,7 @@ pub mod people;
 pub mod places;
 pub mod practice;
 pub mod quest;
+pub mod remains;
 pub mod save;
 pub mod skill;
 pub mod survey;

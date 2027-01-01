@@ -3,6 +3,7 @@
 pub mod aldermark;
 pub mod cities;
 pub mod country;
+pub mod finds;
 pub mod frosthold;
 pub mod late;
 pub mod saltmere;
@@ -13,8 +14,8 @@ pub mod wyrm;
 /// Everything a tale needs, and shorthand that keeps the tables readable.
 mod prelude {
     pub use super::super::{
-        Clue, Companion, Encounter, Ending, Genre, Meeting, Meeting::*, Outcome::*, Quest, QuestId,
-        Reply, Say::*, Search, Spot, Spot::*, Stage, Task, Task::*, To,
+        Clue, Companion, Encounter, Ending, Find, Genre, Meeting, Meeting::*, Outcome::*, Quest,
+        QuestId, Reply, Say::*, Search, Source, Source::*, Spot, Spot::*, Stage, Task, Task::*, To,
     };
     pub use crate::foe::FoeKind::*;
     pub use crate::items::ItemId::*;
@@ -33,6 +34,7 @@ mod prelude {
         title: "",
         genre: Genre::Hunt,
         giver: PersonId::Maren,
+        find: None,
         hails: false,
         requires: &[],
         level: 1,
@@ -111,6 +113,41 @@ mod prelude {
             spot,
             text,
             item: None,
+        })
+    }
+
+    /// Something to examine that leaves the hero with a choice.
+    pub const fn choose(
+        what: &'static str,
+        clue: Clue,
+        spot: Spot,
+        text: &'static str,
+        replies: &'static [Reply],
+    ) -> Task {
+        let search = Search {
+            what,
+            clue,
+            spot,
+            text,
+            item: None,
+        };
+        Task::Choose(search, replies)
+    }
+
+    /// What a quest begins with, and what the hero takes along.
+    pub const fn found(
+        what: &'static str,
+        clue: Clue,
+        source: Source,
+        text: &'static str,
+        item: ItemId,
+    ) -> Option<Find> {
+        Some(Find {
+            what,
+            clue,
+            source,
+            text,
+            item: Some(item),
         })
     }
 

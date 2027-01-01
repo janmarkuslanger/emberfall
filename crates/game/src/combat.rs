@@ -485,9 +485,8 @@ pub fn land_strikes(
             let back = session.hero.bloodthirst();
             session.hero.heal(back);
         }
-        for spoil in session.plunder(foe.kind, foe.peril, &mut dice.0) {
-            toasts.found(spoil);
-        }
+        let at = transform.translation.truncate().into();
+        session.lay_down(foe.kind, foe.person, at, foe.peril, &mut dice.0);
         if foe.kind.is_unique() || foe.person.is_some() {
             toasts.push(format!("{} has fallen", stats.name));
         }

@@ -15,6 +15,7 @@ pub use area::{AreaId, BuildingId, Portal};
 pub use cave::chamber;
 pub use climate::{HEARTH, Region, is_open_sea};
 pub use interior::entry;
+pub use outdoors::wayside;
 pub use props::{Ground, Prop, PropKind};
 
 use std::collections::HashSet;
