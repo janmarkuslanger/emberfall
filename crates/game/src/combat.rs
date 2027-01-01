@@ -3,7 +3,7 @@
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use emberfall_core::quest::Deed;
-use emberfall_core::weapon::Element;
+use emberfall_core::weapon::{Element, WeaponKind};
 
 use emberfall_core::world::WorldMap;
 
@@ -71,6 +71,15 @@ pub fn hits_terrain(land: &WorldMap, at: Vec2) -> bool {
 }
 
 impl ShotKind {
+    /// What a weapon shoots, if it shoots at all.
+    pub fn of(weapon: WeaponKind) -> Option<Self> {
+        match weapon {
+            WeaponKind::Bow => Some(Self::Arrow),
+            WeaponKind::Magic(element) => Some(Self::Spell(element)),
+            WeaponKind::OneHanded | WeaponKind::TwoHanded | WeaponKind::TwinBlades => None,
+        }
+    }
+
     /// Flight speed of the hero's own shots in world units per second.
     pub fn speed(self) -> f32 {
         match self {

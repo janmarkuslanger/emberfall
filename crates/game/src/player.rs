@@ -45,7 +45,7 @@ const WEAPON_KEYS: [KeyCode; 9] = [
 pub struct Player {
     /// Direction of attacks.
     aim: Vec2,
-    /// The foe that magic homes in on.
+    /// The foe that bows and magic are aimed at.
     target: Option<Entity>,
     attack_cooldown: f32,
     /// Time until the other sword of a pair follows.
@@ -174,8 +174,7 @@ fn use_pack(
     }
 }
 
-/// Mages, and anyone wielding magic, aim at the nearest foe they can see. Everyone else aims at
-/// the mouse. Without a foe or a mouse, attacks go where the hero is walking.
+/// Bows, magic and mages aim at the nearest foe in sight. Blades aim at the mouse. Without a foe or a mouse, attacks go where the hero is walking.
 fn aim(
     controls: Controls,
     session: Res<Session>,
@@ -188,12 +187,9 @@ fn aim(
     let (player, transform) = &mut *player;
     let from = transform.translation.truncate() + Vec2::Y * CHEST_HEIGHT;
     let hero = &session.hero;
-    let magic = match hero.weapon().kind {
-        WeaponKind::Magic(element) => Some(ShotKind::Spell(element)),
-        _ => None,
-    };
+    let shot = ShotKind::of(hero.weapon().kind);
     player.target = None;
-    let direction = if hero.class == Class::Mage || magic.is_some() {
+    let direction = if hero.class == Class::Mage || shot.is_some() {
         let reach = hero.weapon().reach.max(MIN_TARGET_RANGE);
         let nearest = foes
             .iter()
@@ -206,8 +202,8 @@ fn aim(
         match nearest {
             Some((distance, entity, centre, velocity)) => {
                 player.target = Some(entity);
-                // Lead a moving foe by the time the spell needs to get there.
-                let flight = magic.map_or(0.0, |shot| distance / shot.speed());
+                // Lead a moving foe by the time the shot needs to get there.
+                let flight = shot.map_or(0.0, |shot| distance / shot.speed());
                 centre + velocity * flight - from
             }
             None => controls.walking_direction(),
@@ -343,12 +339,7 @@ fn attack(
         player.attack_cooldown = session.hero.attack_interval();
         player.swing = SWING_SECONDS;
         let weapon = session.hero.weapon();
-        let shot = match weapon.kind {
-            WeaponKind::Bow => Some(ShotKind::Arrow),
-            WeaponKind::Magic(element) => Some(ShotKind::Spell(element)),
-            _ => None,
-        };
-        if let Some(kind) = shot {
+        if let Some(kind) = ShotKind::of(weapon.kind) {
             let damage = session.hero.strike_damage(session.hero.equipped);
             let muzzle = from + player.aim * 8.0;
             Shot::spawn(
