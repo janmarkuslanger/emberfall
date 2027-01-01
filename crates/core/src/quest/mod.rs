@@ -306,7 +306,7 @@ pub struct Quest {
     pub scene: &'static [(Clue, Spot)],
 }
 
-use tales::{aldermark, country, frosthold, saltmere, wilds, wyrm};
+use tales::{aldermark, cities, country, frosthold, saltmere, wilds, wyrm};
 
 catalogue! {
     QuestId: Quest {
@@ -376,6 +376,16 @@ catalogue! {
         AshesForTheScholar => wilds::ASHES_FOR_THE_SCHOLAR,
         // Aldermark.
         // Saltmere.
+        EyesForTheLady => cities::saltmere::EYES_FOR_THE_LADY,
+        TheLanternThatWalked => cities::saltmere::THE_LANTERN_THAT_WALKED,
+        WolvesOnTheSaltRoad => cities::saltmere::WOLVES_ON_THE_SALT_ROAD,
+        PresumedDrowned => cities::saltmere::PRESUMED_DROWNED,
+        TheTenantOfTheBackRoom => cities::saltmere::THE_TENANT_OF_THE_BACK_ROOM,
+        TheLowerLamp => cities::saltmere::THE_LOWER_LAMP,
+        TheDoorInTheNet => cities::saltmere::THE_DOOR_IN_THE_NET,
+        UnderTheYellowFlag => cities::saltmere::UNDER_THE_YELLOW_FLAG,
+        NothingToDeclare => cities::saltmere::NOTHING_TO_DECLARE,
+        SevenStrokes => cities::saltmere::SEVEN_STROKES,
         // Frosthold.
         // Elarion.
         // Greywater.

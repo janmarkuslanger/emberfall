@@ -147,6 +147,20 @@ catalogue! {
         WarmAsh => thing("Warm Ash", Icon::Ash, "In an iron box. It remembers what was burnt."),
         // Aldermark.
         // Saltmere.
+        ChapelBook => saltmere::CHAPEL_BOOK,
+        FeverHouseKey => saltmere::FEVER_HOUSE_KEY,
+        GrainContract => saltmere::GRAIN_CONTRACT,
+        BasketNote => saltmere::BASKET_NOTE,
+        DornsOrder => saltmere::DORNS_ORDER,
+        StoneRubbing => saltmere::STONE_RUBBING,
+        SaltBill => saltmere::SALT_BILL,
+        PilotsCard => saltmere::PILOTS_CARD,
+        TwelveTokens => saltmere::TWELVE_TOKENS,
+        WicksWill => saltmere::WICKS_WILL,
+        TavernDeed => saltmere::TAVERN_DEED,
+        TobaccoLetter => saltmere::TOBACCO_LETTER,
+        GreenGlass => saltmere::GREEN_GLASS,
+        GullsEye => saltmere::GULLS_EYE,
         // Frosthold.
         // Elarion.
         // Greywater.
