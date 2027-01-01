@@ -380,6 +380,16 @@ catalogue! {
         // Elarion.
         // Greywater.
         // Qaresh.
+        SixNotSeven => cities::qaresh::SIX_NOT_SEVEN,
+        TheManWhoMovedTheCairns => cities::qaresh::THE_MAN_WHO_MOVED_THE_CAIRNS,
+        AnHourThatRunsLong => cities::qaresh::AN_HOUR_THAT_RUNS_LONG,
+        TheGuideWhoStayedHome => cities::qaresh::THE_GUIDE_WHO_STAYED_HOME,
+        OneSkinOfWater => cities::qaresh::ONE_SKIN_OF_WATER,
+        TheStarThatCameLate => cities::qaresh::THE_STAR_THAT_CAME_LATE,
+        NothingGoesIntoTheGround => cities::qaresh::NOTHING_GOES_INTO_THE_GROUND,
+        TheCaravanThatCameTwice => cities::qaresh::THE_CARAVAN_THAT_CAME_TWICE,
+        ShortByAFinger => cities::qaresh::SHORT_BY_A_FINGER,
+        NineTombsTenNames => cities::qaresh::NINE_TOMBS_TEN_NAMES,
         // Ironmoor.
         // Highspire.
         WhatThePortersCarry => cities::highspire::WHAT_THE_PORTERS_CARRY,
