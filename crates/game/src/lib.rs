@@ -16,6 +16,7 @@ mod light;
 mod menu;
 mod minimap;
 mod music;
+mod outline;
 mod player;
 mod road;
 mod settings;
@@ -109,7 +110,12 @@ impl Plugin for EmberfallPlugin {
                 menu::plugin,
                 player::plugin,
                 held::plugin,
-                (hints::plugin, minimap::plugin, settings::plugin),
+                (
+                    hints::plugin,
+                    minimap::plugin,
+                    outline::plugin,
+                    settings::plugin,
+                ),
                 road::plugin,
                 terrain::plugin,
                 travel::plugin,

@@ -70,7 +70,7 @@ pub fn plugin(app: &mut App) {
     app.add_systems(Update, animate.in_set(Play::Present));
 }
 
-fn animate(time: Res<Time>, mut actors: Query<(&mut Actor, &mut Sprite, &mut Transform)>) {
+pub fn animate(time: Res<Time>, mut actors: Query<(&mut Actor, &mut Sprite, &mut Transform)>) {
     for (mut actor, mut sprite, mut transform) in &mut actors {
         transform.translation.z = depth(transform.translation.y);
         let speed = actor.velocity.length();

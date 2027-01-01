@@ -57,7 +57,13 @@ struct Stroller {
 
 /// What pressing the interaction key would do right now.
 #[derive(Resource, Default)]
-pub struct Prompt(pub Option<String>);
+pub struct Prompt(pub Option<Offer>);
+
+pub struct Offer {
+    pub text: String,
+    /// What it would be done to.
+    pub thing: Entity,
+}
 
 /// The mark above a villager that has a quest to give or to end.
 #[derive(Component)]
@@ -273,7 +279,10 @@ fn interact(
         Interactable::Resident(_) => "Talk".into(),
         Interactable::FrostBloom(_) => "Pick frost bloom".into(),
     };
-    prompt.0 = Some(format!("[{}]  {offer}", controls.label(Control::Interact)));
+    prompt.0 = Some(Offer {
+        text: format!("[{}]  {offer}", controls.label(Control::Interact)),
+        thing: entity,
+    });
     if !controls.just_pressed(Control::Interact) {
         return;
     }

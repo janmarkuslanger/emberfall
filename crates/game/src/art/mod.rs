@@ -34,7 +34,7 @@ impl Poses {
 
     pub fn of(look: &Look, images: &mut Assets<Image>) -> Self {
         Self(std::array::from_fn(|i| {
-            images.add(people::humanoid(look, i >= 3, i % 3).into_image())
+            images.add(people::humanoid(look, i >= 3, i % 3).into_figure())
         }))
     }
 
@@ -93,7 +93,7 @@ impl FromWorld for Art {
         let people =
             PersonId::ALL.map(|person| (person, Poses::of(&Look::of_person(person), images)));
         let residents = std::array::from_fn(|i| Poses::of(&Look::of_resident(i), images));
-        let props = PropKind::ALL.map(|kind| (kind, images.add(scenery::prop(kind).into_image())));
+        let props = PropKind::ALL.map(|kind| (kind, images.add(scenery::prop(kind).into_figure())));
         let local_props = Finish::ALL
             .into_iter()
             .flat_map(|finish| PropKind::ALL.map(|kind| (finish, kind)))
@@ -109,7 +109,7 @@ impl FromWorld for Art {
             .collect();
         let weapons =
             WeaponId::ALL.map(|weapon| (weapon, images.add(scenery::weapon(weapon).into_image())));
-        let mut add = |canvas: Canvas| images.add(canvas.into_image());
+        let mut add = |canvas: Canvas| images.add(canvas.into_figure());
         Self {
             foes: foes.into(),
             people: people.into(),

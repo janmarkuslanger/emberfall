@@ -159,6 +159,8 @@ Change any of these under **Settings > Keys** in the title or pause menu, except
 and Esc. A key that is already in use is swapped. The choice is kept in `keys.json` beside the saves
 and applies to every hero.
 
+Whatever you would talk to, open or pick with E has a bright outline.
+
 Bows, magic and mages aim at the nearest foe in sight, marked by a ring on the ground. Every kind
 of country, cities, villages, houses, caves and ruins have music of their own. All sounds are made in
 code, like the music.

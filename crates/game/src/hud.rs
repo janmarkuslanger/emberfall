@@ -301,7 +301,10 @@ fn update_labels(
                 .map(|quest| quest_marker(&session, quest))
                 .or_else(|| story_marker(&session))
                 .unwrap_or_default(),
-            Label::Prompt => prompt.0.clone().unwrap_or_default(),
+            Label::Prompt => {
+                let offer = prompt.0.as_ref();
+                offer.map_or_else(String::new, |offer| offer.text.clone())
+            }
             Label::Toasts => {
                 let lines: Vec<_> = toasts.0.iter().map(|(text, _)| text.as_str()).collect();
                 lines.join("\n")

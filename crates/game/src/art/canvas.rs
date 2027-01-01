@@ -111,6 +111,42 @@ impl Canvas {
         self
     }
 
+    /// Reads a picture back that was made with `into_figure`.
+    pub fn from_image(image: &Image) -> Option<Self> {
+        Some(Self {
+            width: image.width() as i32,
+            height: image.height() as i32,
+            pixels: image.data.as_ref()?.as_chunks().0.to_vec(),
+        })
+    }
+
+    /// Only the bright line around everything in the picture, which is a pixel larger on all sides.
+    pub fn halo(&self) -> Self {
+        let filled = |x, y| self.index(x, y).is_some_and(|i| self.pixels[i][3] > 0);
+        let mut halo = Self::new(self.width + 2, self.height + 2);
+        for y in 0..halo.height {
+            for x in 0..halo.width {
+                let (px, py) = (x - 1, y - 1);
+                let touches = filled(px - 1, py)
+                    || filled(px + 1, py)
+                    || filled(px, py - 1)
+                    || filled(px, py + 1);
+                if touches && !filled(px, py) {
+                    halo.set(x, y, [255, 224, 140]);
+                }
+            }
+        }
+        halo
+    }
+
+    /// A picture that can be read again after it has gone to the graphics card.
+    pub fn into_figure(self) -> Image {
+        Image {
+            asset_usage: RenderAssetUsages::default(),
+            ..self.into_image()
+        }
+    }
+
     pub fn into_image(self) -> Image {
         Image::new(
             Extent3d {
@@ -123,5 +159,22 @@ impl Canvas {
             TextureFormat::Rgba8UnormSrgb,
             RenderAssetUsages::RENDER_WORLD,
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_halo_surrounds_the_figure_without_covering_it() {
+        let mut dot = Canvas::new(1, 1);
+        dot.set(0, 0, [9, 9, 9]);
+        let read = Canvas::from_image(&dot.into_figure()).unwrap();
+        let halo = read.halo();
+        assert_eq!((halo.width, halo.height), (3, 3));
+        let lit: Vec<_> = halo.pixels.iter().map(|pixel| pixel[3] > 0).collect();
+        let (on, off) = (true, false);
+        assert_eq!(lit, [off, on, off, on, off, on, off, on, off]);
     }
 }
