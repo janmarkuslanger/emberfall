@@ -501,6 +501,28 @@ catalogue! {
         // Frosthold.
         // Elarion.
         // Greywater.
+        Senara => greywater::SENARA,
+        Merryn => greywater::MERRYN,
+        Gryff => greywater::GRYFF,
+        Kerensa => greywater::KERENSA,
+        Gwenora => greywater::GWENORA,
+        Isott => greywater::ISOTT,
+        Ysella => greywater::YSELLA,
+        Hedrek => greywater::HEDREK,
+        Cubert => greywater::CUBERT,
+        Lowen => greywater::LOWEN,
+        Hedra => greywater::HEDRA,
+        Jago => greywater::JAGO,
+        Petrok => greywater::PETROK,
+        Tegen => greywater::TEGEN,
+        Colan => greywater::COLAN,
+        Gerren => greywater::GERREN,
+        Ruan => greywater::RUAN,
+        Massen => greywater::MASSEN,
+        Talek => greywater::TALEK,
+        Demelza => greywater::DEMELZA,
+        Branok => greywater::BRANOK,
+        Loveday => greywater::LOVEDAY,
         // Qaresh.
         Rustam => qaresh::RUSTAM,
         Delara => qaresh::DELARA,

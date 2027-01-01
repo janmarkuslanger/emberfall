@@ -150,6 +150,20 @@ catalogue! {
         // Frosthold.
         // Elarion.
         // Greywater.
+        MendedTrap => greywater::MENDED_TRAP,
+        WetSilk => greywater::WET_SILK,
+        JarOfLeeches => greywater::JAR_OF_LEECHES,
+        HungryLeech => greywater::HUNGRY_LEECH,
+        WreckersTally => greywater::WRECKERS_TALLY,
+        AbbeyHours => greywater::ABBEY_HOURS,
+        CadorDrafts => greywater::CADOR_DRAFTS,
+        BookOfOtherNames => greywater::BOOK_OF_OTHER_NAMES,
+        CrakeLetter => greywater::CRAKE_LETTER,
+        PromiseStone => greywater::PROMISE_STONE,
+        LovedayLetter => greywater::LOVEDAY_LETTER,
+        BranokLetter => greywater::BRANOK_LETTER,
+        HymnTwist => greywater::HYMN_TWIST,
+        HangingOrder => greywater::HANGING_ORDER,
         // Qaresh.
         SingingSand => qaresh::SINGING_SAND,
         GiantSand => qaresh::GIANT_SAND,
