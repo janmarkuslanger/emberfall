@@ -9,6 +9,7 @@ use crate::catalogue::catalogue;
 use crate::foe::FoeKind;
 use crate::hero::Attribute;
 use crate::weapon::Tier;
+use crate::world::SEA;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlaceKind {
@@ -72,7 +73,8 @@ const fn place(name: &'static str, kind: PlaceKind, tile: (i32, i32), radius: i3
     Place {
         name,
         kind,
-        tile,
+        // The table below counts from where the map began before there was a sea around the land.
+        tile: (tile.0 + SEA, tile.1 + SEA),
         radius,
     }
 }

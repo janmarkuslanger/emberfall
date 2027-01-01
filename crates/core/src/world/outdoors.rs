@@ -152,7 +152,7 @@ fn grow_wilds(map: &mut AreaMap, ways: &Mask) {
             if clearings.has((x, y)) || ways.has((x, y)) {
                 continue;
             }
-            let roll = hash_unit(map.seed ^ 0x7EE5, x, y);
+            let roll = hash_unit(map.seed ^ 0x7EE5, x - SEA, y - SEA);
             // Cumulative chances: tree, boulder, and what glows or blooms there.
             use PropKind::*;
             let (tree, chances, light) = match map.ground(x, y) {

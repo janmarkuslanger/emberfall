@@ -24,7 +24,10 @@ use crate::people::PersonId;
 use crate::places::{PlaceId, PlaceKind};
 
 /// Width and height of the outdoors in tiles.
-pub const SIZE: i32 = 2560;
+pub const SIZE: i32 = 3584;
+/// Tiles between the edge of the map and where the land used to begin. New countries can be raised
+/// out of this sea without moving anything.
+pub const SEA: i32 = 512;
 /// Edge length of a tile in world units.
 pub const TILE: f32 = 16.0;
 /// Edge length of a chunk in tiles.

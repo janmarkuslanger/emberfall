@@ -198,7 +198,7 @@ mod tests {
         assert_eq!(inside(AreaId::Cave(PlaceId::WeepingCave)), Mood::Depths);
 
         // Out in the country, all other pieces can be heard somewhere.
-        let country = (0..1500).step_by(10);
+        let country = (600..2100).step_by(10);
         let tiles = country
             .clone()
             .flat_map(|x| country.clone().map(move |y| (x, y)));

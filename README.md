@@ -7,7 +7,8 @@ scattered across it.
 
 ## The world
 
-The open country is one continuous map of 2560 by 2560 tiles without loading screens. In the middle are
+The world is an island with a ragged coast and open sea all around it. The open country is one
+continuous map without loading screens. In the middle are
 the Heartlands and Greenwood with their villages and farms, and around them the spider-ridden
 Gloomwood, the Black Fen, the burning Ashlands, the Barrow Moors and the Frozen North with its wyrm.
 Further out lie the golden Amberwood in the west, the Drowned Coast and the desert of the Sunscar in

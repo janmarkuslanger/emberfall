@@ -918,9 +918,9 @@ fn open_country(game: &mut Game) -> (i32, i32) {
                 (px - x).abs().max((py - y).abs()) > 45
             })
     };
-    (100..1400)
+    (612..1912)
         .step_by(7)
-        .flat_map(|x| (100..1400).step_by(7).map(move |y| (x, y)))
+        .flat_map(|x| (612..1912).step_by(7).map(move |y| (x, y)))
         .find(|tile| is_free(*tile))
         .expect("open country")
 }

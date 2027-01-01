@@ -9,7 +9,7 @@ use crate::art::{Art, Poses};
 /// Draw order of things standing on the ground: further south is drawn in front.
 /// Stays between flat things on the ground (1) and the weather (30) everywhere in the world.
 pub fn depth(y: f32) -> f32 {
-    28.0 - y * 0.0006
+    28.0 - y * 0.00045
 }
 
 /// Places something by the point where it touches the ground.

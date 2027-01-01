@@ -6,12 +6,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::adventure::{Adventure, DAY_LENGTH};
 use crate::places::PlaceId;
-use crate::world::{AreaId, HEARTH, TILE, tile_at};
+use crate::world::{AreaId, HEARTH, SEA, TILE, tile_at};
 
-pub const VERSION: u32 = 6;
+pub const VERSION: u32 = 7;
 /// Version 4 added stages and items to the journal; what older files lack is filled in. Version 5
 /// has a larger world, so positions in older files are moved. Version 6 begins with a prologue, which
-/// heroes from older files have behind them.
+/// heroes from older files have behind them. Version 7 has the sea around the land, which moves
+/// everything outdoors once more.
 const OLDEST: u32 = 3;
 
 #[derive(Serialize)]
@@ -78,12 +79,23 @@ pub fn from_json(text: &str) -> Result<Adventure, SaveError> {
     validate(&body.adventure).map_err(SaveError::Inconsistent)?;
     if header.version < 5 {
         move_to_larger_world(&mut body.adventure);
+    } else if header.version < 7 {
+        put_to_sea(&mut body.adventure);
     }
     if header.version < 6 {
         body.adventure.skip_prologue();
     }
     body.adventure.catch_up();
     Ok(body.adventure)
+}
+
+/// Before version 7, the map ended at the coast.
+fn put_to_sea(adventure: &mut Adventure) {
+    if adventure.area == AreaId::Outdoors {
+        adventure.position.0 += SEA as f32 * TILE;
+        adventure.position.1 += SEA as f32 * TILE;
+    }
+    adventure.survey.put_to_sea();
 }
 
 /// Before version 5, the outdoors began where the old lands do, and the cities were smaller.
@@ -254,6 +266,24 @@ mod tests {
             assert_eq!(loaded.position, there);
             assert!(loaded.survey.covers(PlaceId::WolfDen.info().tile, 0));
             assert!(!loaded.survey.covers(PlaceId::Qaresh.info().tile, 0));
+        }
+    }
+
+    #[test]
+    fn a_file_from_before_the_sea_keeps_the_hero_and_the_map_where_they_were() {
+        let sea = SEA as f32 * TILE;
+        for (area, moved) in [
+            (AreaId::Outdoors, sea),
+            (AreaId::City(PlaceId::Aldermark), 0.0),
+        ] {
+            let mut old = adventure();
+            old.area = area;
+            let text = to_json(&old).unwrap();
+            let mut file: serde_json::Value = serde_json::from_str(&text).unwrap();
+            file["version"] = 6.into();
+            let loaded = from_json(&file.to_string()).unwrap();
+            let there = (old.position.0 + moved, old.position.1 + moved);
+            assert_eq!(loaded.position, there);
         }
     }
 

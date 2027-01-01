@@ -560,8 +560,8 @@ mod tests {
     #[test]
     fn standing_against_a_cliff_does_not_block_shots() {
         let land = AreaMap::generate(1, AreaId::Outdoors);
-        let foot_of_a_cliff = (100..600)
-            .flat_map(|y| (100..600).map(move |x| (x, y)))
+        let foot_of_a_cliff = (700..1200)
+            .flat_map(|y| (700..1200).map(move |x| (x, y)))
             .find(|(x, y)| {
                 land.ground(*x, *y) != Ground::Rock
                     && !land.is_solid(*x, *y)

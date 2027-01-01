@@ -134,7 +134,8 @@ fn the_world_offers_every_landscape() {
             Ground::Scree,
         ] {
             let count = map.ground.iter().filter(|g| **g == ground).count();
-            let share = count as f32 / map.ground.len() as f32;
+            // The land and the waters in it, without the sea around it.
+            let share = count as f32 / ((SIZE - 2 * SEA) * (SIZE - 2 * SEA)) as f32;
             assert!(share > 0.008, "seed {seed}: {ground:?} covers only {share}");
         }
     }
@@ -174,6 +175,20 @@ fn the_edge_of_the_world_is_closed() {
         }
     }
     assert!(map.is_solid(-1, 5) && map.is_solid(5, SIZE));
+}
+
+#[test]
+fn the_land_is_an_island_with_room_for_more_around_it() {
+    for seed in SEEDS {
+        let map = outdoors(seed);
+        let tiles = (0..SIZE).flat_map(|y| (0..SIZE).map(move |x| (x, y)));
+        let to_edge = |(x, y): (i32, i32)| x.min(y).min(SIZE - 1 - x).min(SIZE - 1 - y);
+        let coast = tiles
+            .filter(|(x, y)| map.ground(*x, *y) != Ground::Water)
+            .map(to_edge)
+            .min();
+        assert!(coast.unwrap() > 100, "seed {seed}: {coast:?}");
+    }
 }
 
 #[test]

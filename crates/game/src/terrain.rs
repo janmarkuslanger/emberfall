@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use emberfall_core::noise::hash_unit;
-use emberfall_core::world::{CHUNK, Ground, Prop, PropKind, SIZE, TILE, tile_at};
+use emberfall_core::world::{CHUNK, Ground, HEARTH, Prop, PropKind, SIZE, TILE, tile_at};
 
 use crate::actor::standing_at;
 use crate::art::{Art, Canvas, Finish, Rgb, shade};
@@ -250,7 +250,7 @@ fn pixel_colour(land: &Land, x: i32, y: i32) -> Rgb {
         }
         Ground::Rock => {
             // Level with where the Frozen North begins.
-            let snow_line = y > 1480 * PIXELS;
+            let snow_line = y > (HEARTH.1 + 920) * PIXELS;
             let top = if snow_line { [116, 126, 146] } else { base };
             // A dark rim and a lit ledge inside it set mountains apart from the ground around.
             let near_edge = |reach: i32| {

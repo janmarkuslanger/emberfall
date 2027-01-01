@@ -1,12 +1,15 @@
 //! Which landscape lies where, before places and roads are laid out.
 
-use super::{Ground, SIZE};
+use super::{Ground, SEA, SIZE};
 use crate::noise::{fbm, hash_unit};
 
-/// Tiles of ocean around the land.
-const SHORE: f32 = 26.0;
+/// Tiles over which the land sinks into the sea.
+const SHORE: f32 = 30.0;
+/// How far the coast is from the middle of the map, and how far capes and bays stray from that.
+const COAST: f32 = 1450.0;
+const CAPES: f32 = 430.0;
 /// The old lands in the middle: their south-western corner and their edge length in tiles.
-pub const HEARTH: (i32, i32) = (480, 560);
+pub const HEARTH: (i32, i32) = (480 + SEA, 560 + SEA);
 const HEARTH_SIZE: f32 = 1536.0;
 
 /// A part of the country with its own landscape and dangers.
@@ -95,7 +98,7 @@ fn from_hearth(x: i32, y: i32) -> (f32, f32) {
 /// between. Around them are the far countries, one on each side.
 pub(super) fn region(seed: u64, x: i32, y: i32) -> Region {
     let (fx, fy) = from_hearth(x, y);
-    let ragged = hash_unit(seed ^ 0xF1, x, y) - 0.5;
+    let ragged = hash_unit(seed ^ 0xF1, x - SEA, y - SEA) - 0.5;
     let warp = |salt: u64| (fbm(seed ^ salt, fx / 68.0, fy / 68.0) - 0.5) * 0.2 + ragged * 0.004;
     let east = fx / HEARTH_SIZE + warp(0xEA57);
     let north = fy / HEARTH_SIZE + warp(0xC01D);
@@ -134,15 +137,33 @@ pub(super) fn region(seed: u64, x: i32, y: i32) -> Region {
 
 /// How deep a tile lies in the Sound, the bay that the ships of Saltmere sail. 0 is the shore.
 fn sound(x: i32, y: i32) -> f32 {
-    let (dx, dy) = ((x - 2015) as f32 / 90.0, (y - 1390) as f32 / 190.0);
+    let (dx, dy) = (
+        (x - SEA - 2015) as f32 / 90.0,
+        (y - SEA - 1390) as f32 / 190.0,
+    );
     (1.0 - dx.hypot(dy)).max(0.0)
+}
+
+/// How many tiles inland a tile lies; below zero is the open sea. The island is a square with round
+/// corners, and its coast wanders.
+fn inland(seed: u64, x: i32, y: i32) -> f32 {
+    let (dx, dy) = ((x - SIZE / 2) as f32, (y - SIZE / 2) as f32);
+    let from_middle = (dx.powi(4) + dy.powi(4)).powf(0.25);
+    if from_middle < COAST - CAPES || from_middle > COAST + CAPES {
+        return COAST - from_middle;
+    }
+    let cape = fbm(seed ^ 0xC0A57, x as f32 / 260.0, y as f32 / 260.0) - 0.5;
+    COAST + cape * CAPES - from_middle
 }
 
 pub(super) fn wild_ground(seed: u64, x: i32, y: i32) -> Ground {
     let (fx, fy) = from_hearth(x, y);
-    let to_edge = x.min(y).min(SIZE - 1 - x).min(SIZE - 1 - y) as f32;
-    // Steep enough that the outermost tiles are below the waterline whatever the noise says.
-    let sinking = (1.0 - to_edge / SHORE).max(0.0) * 0.7 + sound(x, y) * 1.2;
+    let to_coast = inland(seed, x, y);
+    if to_coast <= 0.0 {
+        return Ground::Water;
+    }
+    // Steep enough that everything is below the waterline at the coast, whatever the noise says.
+    let sinking = (1.0 - to_coast / SHORE).max(0.0) * 0.7 + sound(x, y) * 1.2;
     let height = fbm(seed ^ 0xE1E7, fx / 32.0, fy / 32.0) - sinking;
     let region = region_ground(seed, x, y);
     // Mountains gather in the north, and most of all in the Shattered Peaks.
@@ -153,7 +174,7 @@ pub(super) fn wild_ground(seed: u64, x: i32, y: i32) -> Ground {
     };
     let waterline = match region {
         // Hardly a drop in the desert.
-        Ground::Dune if to_edge > SHORE => 0.2,
+        Ground::Dune if to_coast > SHORE => 0.2,
         _ => 0.32,
     };
     if height < waterline {

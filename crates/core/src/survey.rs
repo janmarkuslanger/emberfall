@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::world::SIZE;
+use crate::world::{SEA, SIZE};
 
 /// Edge length in tiles of the squares in which the country is uncovered.
 const SQUARE: i32 = 32;
@@ -48,6 +48,17 @@ impl Survey {
         in_sight(tile, farther).all(|square| self.knows(square))
     }
 
+    /// What was seen when the map still ended at the coast and had no sea around it.
+    pub(crate) fn put_to_sea(&mut self) {
+        let margin = (SEA / SQUARE) as usize;
+        let mut rows = vec![[0; 2]; SQUARES as usize];
+        for (row, seen) in rows.iter_mut().skip(margin).zip(&self.0) {
+            let seen = (seen[0] as u128 | (seen[1] as u128) << 64) << margin;
+            *row = [seen as u64, (seen >> 64) as u64];
+        }
+        self.0 = rows;
+    }
+
     pub fn uncover(&mut self, tile: (i32, i32), farther: i32) {
         for (x, y) in in_sight(tile, farther) {
             if let Some(row) = self.0.get_mut(y as usize) {
@@ -60,6 +71,23 @@ impl Survey {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_was_seen_before_there_was_a_sea_stays_where_it_was() {
+        let mut survey = Survey::default();
+        let old = [(0, 0), (63, 5), (64, 40), (79, 79)];
+        for (x, y) in old {
+            survey.0[y as usize][x as usize / 64] |= 1 << (x % 64);
+        }
+        survey.0.truncate(80);
+        survey.put_to_sea();
+        let squares = (0..SQUARES).flat_map(|y| (0..SQUARES).map(move |x| (x, y)));
+        let known: Vec<_> = squares.filter(|square| survey.knows(*square)).collect();
+        assert_eq!(
+            known,
+            old.map(|(x, y)| (x + SEA / SQUARE, y + SEA / SQUARE))
+        );
+    }
 
     #[test]
     fn only_what_is_in_sight_is_uncovered() {
