@@ -19,6 +19,9 @@ const EFFECT_DEPTH: f32 = 20.0;
 const BURN_SECONDS: f32 = 3.0;
 /// Share of a spell's damage dealt by explosions and lightning leaps.
 const SPLASH: f32 = 0.6;
+/// Seconds until the light of a spell shines fully.
+const KINDLE_SECONDS: f32 = 0.15;
+const SPELL_GLOW: f32 = 60.0;
 const BLAST_RADIUS: f32 = 34.0;
 const LEAP_RANGE: f32 = 75.0;
 
@@ -81,7 +84,9 @@ impl ShotKind {
     fn light(self) -> Option<Light> {
         match self {
             Self::Arrow => None,
-            Self::Spell(element) => Some(Light::steady(60.0, element_colour(element))),
+            Self::Spell(element) => {
+                Some(Light::steady(SPELL_GLOW, element_colour(element)).with_strength(0.0))
+            }
         }
     }
 }
@@ -170,7 +175,14 @@ pub fn spawn_slash(commands: &mut Commands, art: &Art, from: Vec2, direction: Ve
     ));
 }
 
-fn spawn_burst(commands: &mut Commands, art: &Art, at: Vec2, size: f32, element: Element) {
+fn spawn_burst(
+    commands: &mut Commands,
+    art: &Art,
+    at: Vec2,
+    size: f32,
+    element: Element,
+    strength: f32,
+) {
     let [r, g, b] = element_colour(element);
     commands.spawn((
         DespawnOnExit(Scene::World),
@@ -182,6 +194,7 @@ fn spawn_burst(commands: &mut Commands, art: &Art, at: Vec2, size: f32, element:
         },
         Transform::from_translation(at.extend(EFFECT_DEPTH)),
         Fading::over(0.3),
+        Light::steady(SPELL_GLOW, [r, g, b]).with_strength(strength),
     ));
 }
 
@@ -224,14 +237,20 @@ fn fly(
     time: Res<Time>,
     land: Res<Land>,
     art: Res<Art>,
-    mut shots: Query<(Entity, &mut Shot, &mut Transform), (Without<Foe>, Without<Player>)>,
+    mut shots: Query<
+        (Entity, &mut Shot, &mut Transform, Option<&mut Light>),
+        (Without<Foe>, Without<Player>),
+    >,
     foes: Query<(Entity, &Foe, &Transform)>,
     player: Single<&Transform, With<Player>>,
     mut strikes: MessageWriter<Strike>,
     mut wounds: MessageWriter<Wound>,
 ) {
     let heart = player.translation.truncate() + Vec2::Y * 9.0;
-    for (entity, mut shot, mut transform) in &mut shots {
+    for (entity, mut shot, mut transform, mut light) in &mut shots {
+        if let Some(light) = &mut light {
+            light.strength = (light.strength + time.delta_secs() / KINDLE_SECONDS).min(1.0);
+        }
         let step = shot.velocity * time.delta_secs();
         transform.translation += step.extend(0.0);
         shot.range -= step.length();
@@ -318,7 +337,9 @@ fn fly(
             } else {
                 22.0
             };
-            spawn_burst(&mut commands, &art, at, size, element);
+            // The burst takes over the light of the spell and lets it die down.
+            let strength = light.map_or(0.0, |light| light.strength);
+            spawn_burst(&mut commands, &art, at, size, element, strength);
         }
     }
 }
@@ -440,9 +461,11 @@ fn fade(
         &mut Transform,
         Option<&mut Sprite>,
         Option<&mut TextColor>,
+        Option<&mut Light>,
     )>,
 ) {
-    for (entity, mut fading, mut transform, sprite, text) in &mut fading {
+    for (entity, mut fading, mut transform, sprite, text, light) in &mut fading {
+        let before = fading.left;
         fading.left -= time.delta_secs();
         if fading.left <= 0.0 {
             commands.entity(entity).despawn();
@@ -455,6 +478,9 @@ fn fade(
         }
         if let Some(mut text) = text {
             text.0.set_alpha(alpha);
+        }
+        if let Some(mut light) = light {
+            light.strength *= fading.left / before;
         }
     }
 }

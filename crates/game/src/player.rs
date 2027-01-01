@@ -418,7 +418,9 @@ fn hold_weapon(
             // A wand stays upright in the hand at the hero's side and only dips towards the
             // target while casting.
             let side = if player.aim.x < 0.0 { -1.0 } else { 1.0 };
-            let lean = side * (0.3 + 0.7 * swung);
+            // Dips and rises again within one cast, without a jump at either end.
+            let dip = (swung * std::f32::consts::PI).sin();
+            let lean = side * (0.3 + 0.5 * dip);
             let grip = Vec2::new(side * 6.5, CHEST_HEIGHT - 4.0);
             *transform = Transform::from_translation(grip.extend(layer))
                 .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2 - lean));

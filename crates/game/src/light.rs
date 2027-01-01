@@ -3,7 +3,7 @@
 //! A small picture covers the view, a few world units per pixel. Each pixel holds how dark its
 //! spot is, given the time of day, the region and every light nearby.
 
-use bevy::asset::RenderAssetUsages;
+use bevy::asset::{AssetEventSystems, RenderAssetUsages};
 use bevy::image::ImageSampler;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
@@ -31,6 +31,8 @@ pub struct Light {
     radius: f32,
     colour: Rgb,
     flickers: bool,
+    /// From 0, dark, to 1, fully lit. Short-lived lights fade with it instead of popping.
+    pub strength: f32,
 }
 
 impl Light {
@@ -39,7 +41,12 @@ impl Light {
             radius,
             colour,
             flickers: false,
+            strength: 1.0,
         }
+    }
+
+    pub fn with_strength(self, strength: f32) -> Self {
+        Self { strength, ..self }
     }
 
     pub fn flickering(radius: f32, colour: Rgb) -> Self {
@@ -57,9 +64,17 @@ pub fn plugin(app: &mut App) {
     app.add_systems(OnEnter(Scene::World), spawn_map)
         .add_systems(
             Update,
-            shine
+            cover_view
                 .in_set(Play::Present)
                 .after(crate::ambience::follow_hero),
+        )
+        .add_systems(
+            PostUpdate,
+            // Before that, lights born this frame have no place yet and would blink.
+            shine
+                .after(TransformSystems::Propagate)
+                .before(AssetEventSystems)
+                .run_if(in_state(Scene::World).and_then(crate::menu::is_closed)),
         );
 }
 
@@ -131,6 +146,14 @@ struct Glow {
     at: Vec2,
     radius: f32,
     colour: [f32; 3],
+    strength: f32,
+}
+
+fn cover_view(
+    camera: Single<&Transform, (With<Camera>, Without<LightMap>)>,
+    mut map: Single<&mut Transform, With<LightMap>>,
+) {
+    map.translation = camera.translation.truncate().extend(DEPTH);
 }
 
 fn shine(
@@ -138,14 +161,12 @@ fn shine(
     session: Res<Session>,
     land: Res<Land>,
     mut images: ResMut<Assets<Image>>,
-    camera: Single<&Transform, (With<Camera>, Without<LightMap>)>,
-    mut map: Single<(&LightMap, &mut Transform)>,
+    map: Single<(&LightMap, &Transform)>,
     lights: Query<(Entity, &Light, &GlobalTransform)>,
     mut settled: Local<Option<f32>>,
 ) {
-    let (map, transform) = &mut *map;
-    let centre = camera.translation.truncate();
-    transform.translation = centre.extend(DEPTH);
+    let (map, transform) = *map;
+    let centre = transform.translation.truncate();
 
     let hero = Vec2::from(session.position);
     let (x, y) = tile_at(hero.x, hero.y);
@@ -169,6 +190,7 @@ fn shine(
                 at: place.translation().truncate() + Vec2::Y * 10.0,
                 radius: light.radius * flicker,
                 colour: light.colour.map(f32::from),
+                strength: light.strength,
             }
         })
         .filter(|glow| {
@@ -200,7 +222,7 @@ fn veil(ambient: f32, glows: &[Glow], at: Vec2) -> [u8; 4] {
     for glow in glows {
         let share = 1.0 - at.distance_squared(glow.at) / (glow.radius * glow.radius);
         if share > 0.0 {
-            let strength = share * share;
+            let strength = share * share * glow.strength;
             lit += strength;
             for (sum, channel) in colour.iter_mut().zip(glow.colour) {
                 *sum += channel * strength;
@@ -246,11 +268,23 @@ mod tests {
     }
 
     #[test]
+    fn a_light_without_strength_changes_nothing() {
+        let glow = Glow {
+            at: Vec2::ZERO,
+            radius: 50.0,
+            colour: [255.0, 180.0, 90.0],
+            strength: 0.0,
+        };
+        assert_eq!(veil(0.9, &[glow], Vec2::ZERO), veil(0.9, &[], Vec2::ZERO));
+    }
+
+    #[test]
     fn a_light_thins_the_darkness_around_it() {
         let glow = Glow {
             at: Vec2::ZERO,
             radius: 50.0,
             colour: [255.0, 180.0, 90.0],
+            strength: 1.0,
         };
         let opacity = |x| veil(0.9, std::slice::from_ref(&glow), Vec2::X * x)[3];
         assert!(opacity(0.0) < opacity(25.0));
