@@ -149,6 +149,16 @@ catalogue! {
         // Saltmere.
         // Frosthold.
         // Elarion.
+        NaerisLetter => elarion::NAERIS_LETTER,
+        CrossingSong => elarion::CROSSING_SONG,
+        CradleSong => elarion::CRADLE_SONG,
+        UnsignedLetter => elarion::UNSIGNED_LETTER,
+        VigilOrder => elarion::VIGIL_ORDER,
+        SilverString => elarion::SILVER_STRING,
+        FaelinDiary => elarion::FAELIN_DIARY,
+        ResidencePermit => elarion::RESIDENCE_PERMIT,
+        WendelLetters => elarion::WENDEL_LETTERS,
+        PoachersAccounts => elarion::POACHERS_ACCOUNTS,
         // Greywater.
         MendedTrap => greywater::MENDED_TRAP,
         WetSilk => greywater::WET_SILK,

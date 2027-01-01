@@ -378,6 +378,16 @@ catalogue! {
         // Saltmere.
         // Frosthold.
         // Elarion.
+        FourAtThePool => cities::elarion::FOUR_AT_THE_POOL,
+        SilkForTheUncounted => cities::elarion::SILK_FOR_THE_UNCOUNTED,
+        TheHundredthVerse => cities::elarion::THE_HUNDREDTH_VERSE,
+        TheJudgesOwnCase => cities::elarion::THE_JUDGES_OWN_CASE,
+        TheTreeThatWouldNotLetGo => cities::elarion::THE_TREE_THAT_WOULD_NOT_LET_GO,
+        LateAutumn => cities::elarion::LATE_AUTUMN,
+        AnAnswerInDueTime => cities::elarion::AN_ANSWER_IN_DUE_TIME,
+        ThePoachersPaint => cities::elarion::THE_POACHERS_PAINT,
+        Whitewash => cities::elarion::WHITEWASH,
+        PlumButtonAndMagistrate => cities::elarion::PLUM_BUTTON_AND_MAGISTRATE,
         // Greywater.
         TheKnotThatHeld => cities::greywater::THE_KNOT_THAT_HELD,
         ARopeThatBreaks => cities::greywater::A_ROPE_THAT_BREAKS,
