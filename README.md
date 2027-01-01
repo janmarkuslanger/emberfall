@@ -22,6 +22,16 @@ key. Shops, taverns and smithies are furnished and inhabited but have no service
 cargo run --release
 ```
 
+### As a Mac app
+
+```sh
+./scripts/build-dmg.sh
+```
+
+builds `target/dmg/Emberfall-<version>-<arch>.dmg` for the kind of Mac it runs on. Open it and drag
+Emberfall into Applications. The app is not notarized by Apple, so a Mac that downloaded it blocks
+the first start; allow it under System Settings > Privacy & Security > Open Anyway.
+
 ## Your hero
 
 - **Gender:** man or woman. **Race:** human (+health, +strength) or elf (+mana, +speed).
