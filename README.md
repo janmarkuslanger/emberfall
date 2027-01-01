@@ -14,7 +14,7 @@ Further out lie the golden Amberwood in the west, the Drowned Coast and the dese
 the south, the Windplains in the east, the Shattered Peaks in the north-east and the nearly empty Pale
 Waste. The name of a region appears on entering it.
 
-Eight walled cities are maps of their own behind a gate: Aldermark, Saltmere and Frosthold in the old
+The walled cities are maps of their own behind a gate: Aldermark, Saltmere and Frosthold in the old
 lands, and Elarion, Greywater, Qaresh, Ironmoor and Highspire beyond them. Every building in cities,
 villages and farms can be entered: stand at the door and press the interact key. Caves are maps of
 their own as well: six chambers in the rock, and the deeper, the worse.
@@ -24,14 +24,14 @@ have found them or a quest has told you about them. It shows the surroundings or
 
 ## Quests
 
-There are 166 quests, and every city has its own. Some are short: kill, fetch, deliver. Others are
+There are more than 150 quests, and every city has its own. Some are short: kill, fetch, deliver. Others are
 investigations: question witnesses, search huts, woods and caves, read what you find and decide how
 it ends. Decisions lead to different endings, and some of them change who is still around
 afterwards.
 
 - **!** above somebody means a new quest, **?** that a quest needs them. Some people call out to you as
   you pass. Some only trust a hero of a certain level.
-- Twelve long quests wait for heroes of level 12 to 30. Six of them tell what came of slaying the wyrm.
+- Long quests wait for heroes from level 12 on. Some of them tell what came of slaying the wyrm.
   Their foes are far stronger than what roams the land.
 - Not everybody who is kind to you is a friend. Some turn on you, and there are hints for those who look
   closely.
@@ -94,7 +94,7 @@ Attributes rise in three ways:
 - **Use:** walking makes you faster, blows and arrows that hit make you stronger, spells that hit
   deepen your mana, wounds harden you, and mana that returns trains the spirit. Every step takes
   longer than the last; the pack shows how close the next one is.
-- **Trainers:** five masters across the world each teach one attribute for gold. Every lesson
+- **Trainers:** masters across the world each teach one attribute for gold. Every lesson
   raises the price of the next.
 - **Shrines:** hidden in the wilds, each blesses an attribute once.
 
@@ -115,7 +115,7 @@ take a point each on the skill page:
 | Iron Skin   | Ironmoor              | 3     | Less damage taken                         |
 | Quick Step  | Ironmoor              | 2     | Dash again sooner                         |
 | Discipline  | Highspire             | 2     | Attributes grow faster                    |
-| Lockpicking | Hearthvale            | 1     | Opens strongboxes in 13 cities and villages |
+| Lockpicking | Hearthvale            | 1     | Opens strongboxes in cities and villages  |
 | Sneaking    | Trapper's Cabin       | 3     | Foes notice you later                     |
 | Ambush      | Warden's Lodge        | 3     | More damage to foes that suspect nothing  |
 | Persuasion  | Kestrel Ford          | 3     | Quests pay more gold                      |
