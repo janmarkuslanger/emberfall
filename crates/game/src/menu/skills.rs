@@ -36,14 +36,9 @@ pub fn page(adventure: &Adventure) -> View {
             };
         }
     }
+    // Where a skill is taught is left for the hero to find out on their travels.
     for skill in unknown {
-        let info = skill.info();
-        let cities: Vec<_> = info
-            .teachers
-            .iter()
-            .map(|teacher| teacher.info().home.info().name)
-            .collect();
-        view = view.note(format!("{}: taught in {}", info.name, cities.join(" and ")));
+        view = view.note(format!("{}: not yet learned", skill.info().name));
     }
     view.row("Close", Action::Close)
 }
@@ -159,6 +154,25 @@ mod tests {
             !offers(&page(&adventure), &Action::Deepen(skill)),
             "no points"
         );
+    }
+
+    #[test]
+    fn the_page_does_not_tell_where_unknown_skills_are_taught() {
+        let adventure = adventure();
+        let view = page(&adventure);
+        let text: Vec<String> = std::iter::once(view.body.clone())
+            .chain(view.rows.iter().map(|row| row.text.clone()))
+            .collect();
+        for skill in SkillId::ALL {
+            for teacher in skill.info().teachers {
+                let (name, home) = (teacher.info().name, teacher.info().home.info().name);
+                assert!(
+                    text.iter()
+                        .all(|line| !line.contains(name) && !line.contains(home)),
+                    "{name} of {home} is spoiled"
+                );
+            }
+        }
     }
 
     #[test]
