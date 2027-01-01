@@ -12,6 +12,7 @@ const LANDS = [
   { file: "depths", name: "The caves", tale: "Bring potions. There is a chest in the sixth chamber, and you have to get through the other five first.", alt: "A mage with a lantern in a pitch-dark cave" },
 ];
 const LOUDNESS = 0.6;
+const RELEASES = "https://api.github.com/repos/janmarkuslanger/emberfall/releases";
 
 const find = (id) => document.getElementById(id);
 const view = find("view");
@@ -58,6 +59,24 @@ async function travelTo(land) {
   view.alt = land.alt;
   view.classList.remove("leaving");
 }
+
+/**
+ * Lets the button download the newest version at once. GitHub's own link to the latest release
+ * leaves out betas. Until this is done, or if it fails, the button leads to the list of releases.
+ */
+async function offerNewest() {
+  try {
+    const answer = await fetch(RELEASES);
+    if (!answer.ok) throw new Error(`GitHub answered ${answer.status}`);
+    // The file of a new release is missing while it is being built.
+    const files = (await answer.json()).flatMap((release) => release.assets);
+    const newest = files.find((file) => file.name.endsWith(".dmg"));
+    if (newest) find("get").href = newest.browser_download_url;
+  } catch (error) {
+    console.error("The newest version cannot be found:", error);
+  }
+}
+offerNewest();
 
 find("lands").append(
   ...LANDS.map((land) => {
