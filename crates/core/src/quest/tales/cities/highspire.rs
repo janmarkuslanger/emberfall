@@ -454,7 +454,7 @@ pub const NINETY_YEARS_OVERDUE: Quest = Quest {
             "The book was brought from Last Lantern, the last house on the road to the south-west.",
             &[
                 Talk(
-                    Sunniva,
+                    Torhild,
                     &[
                         You("You had a book returned to Highspire."),
                         Them(
@@ -536,7 +536,7 @@ pub const NINETY_YEARS_OVERDUE: Quest = Quest {
     ],
     endings: &[
         ending(
-            "It was a cold winter in Highspire, and the scholars wore their blankets to the lectures. Over the door of the fourteenth tower there is a name again. Sunniva came in person, on the sledge, to hear them read out a cook.",
+            "It was a cold winter in Highspire, and the scholars wore their blankets to the lectures. Over the door of the fourteenth tower there is a name again. Torhild came in person, on the sledge, to hear them read out a cook.",
             270,
             450,
         ),
@@ -879,7 +879,7 @@ pub const FORTY_YEARS_IN_THE_POST: Quest = Quest {
         stage(
             "The letter is addressed to W. Larkstone at Last Lantern, in the south-west.",
             &[Talk(
-                Sunniva,
+                Torhild,
                 &[
                     You("I have a letter for somebody by the name of Larkstone."),
                     Them(
@@ -1023,7 +1023,7 @@ pub const SIX_WOLVES_TOO_MANY: Quest = Quest {
 pub const A_TOLL_IN_GOOD_VERSE: Quest = Quest {
     title: "A Toll in Good Verse",
     genre: Genre::Bounty,
-    giver: Mechthild,
+    giver: Ermengard,
     level: 8,
     offer: &[
         Them(
@@ -1054,9 +1054,9 @@ pub const A_TOLL_IN_GOOD_VERSE: Quest = Quest {
             ],
         ),
         stage(
-            "Gerwin used the toll to pay the fees of poor students, who know nothing about it. Mechthild is waiting for the ledger in the barracks.",
+            "Gerwin used the toll to pay the fees of poor students, who know nothing about it. Ermengard is waiting for the ledger in the barracks.",
             &[Decide(
-                Mechthild,
+                Ermengard,
                 &[
                     You("The road is free. Gerwin is dead."),
                     Them(

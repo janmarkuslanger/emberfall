@@ -177,8 +177,8 @@ pub const TIBURTIUS: Person = soul(
     (5, 1),
     "Do not move. There is a sparrow behind you that I have not counted yet.",
 );
-pub const MECHTHILD: Person = soul(
-    "Mechthild",
+pub const ERMENGARD: Person = soul(
+    "Ermengard",
     "Captain of the guard",
     Female,
     Human,
@@ -260,8 +260,8 @@ pub const MELCHIOR: Person = soul(
     (1, -1),
     "Put that torch down. You are ruining a perfectly good dark.",
 );
-pub const SUNNIVA: Person = soul(
-    "Sunniva",
+pub const TORHILD: Person = soul(
+    "Torhild",
     "Keeper of the lantern",
     Female,
     Human,

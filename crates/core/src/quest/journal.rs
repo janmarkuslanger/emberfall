@@ -203,10 +203,17 @@ impl Journal {
             .collect()
     }
 
-    /// Where the open tasks of a quest can be done.
+    /// Where the open tasks of a quest can be done. Foes of a kind live in many places, so the
+    /// one closest to whoever gave the quest stands for all of them.
     pub fn goals(&self, quest: QuestId) -> Vec<Goal> {
         let tasks = self.open_tasks(quest);
-        tasks.filter_map(|(_, task)| task.goal()).collect()
+        let home = quest.info().giver.info().home;
+        tasks
+            .filter_map(|(_, task)| match *task {
+                Task::Kill(foe, _) => PlaceId::lair_near(foe, home).map(Goal::middle_of),
+                _ => task.goal(),
+            })
+            .collect()
     }
 
     /// Returns false when the quest is not on offer.

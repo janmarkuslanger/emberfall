@@ -222,10 +222,23 @@ impl PlaceId {
         (x, y + 2)
     }
 
-    /// The only place a unique foe can be found.
-    pub fn lair_of(foe: FoeKind) -> Option<Self> {
+    fn lairs_of(foe: FoeKind) -> impl Iterator<Item = Self> {
         Self::ALL
             .into_iter()
-            .find(|place| place.garrison().iter().any(|(kind, _)| *kind == foe))
+            .filter(move |place| place.garrison().iter().any(|(kind, _)| *kind == foe))
+    }
+
+    /// The only place a unique foe can be found.
+    pub fn lair_of(foe: FoeKind) -> Option<Self> {
+        Self::lairs_of(foe).next()
+    }
+
+    /// The closest place to another where a kind of foe lives.
+    pub fn lair_near(foe: FoeKind, home: Self) -> Option<Self> {
+        let (x, y) = home.info().tile;
+        Self::lairs_of(foe).min_by_key(|place| {
+            let (to_x, to_y) = place.info().tile;
+            (to_x - x).pow(2) + (to_y - y).pow(2)
+        })
     }
 }

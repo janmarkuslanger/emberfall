@@ -187,6 +187,16 @@ pub struct Goal {
     pub tile: (i32, i32),
 }
 
+impl Goal {
+    fn middle_of(place: PlaceId) -> Self {
+        Self {
+            place,
+            area: settlement_area(place),
+            tile: settlement_centre(place),
+        }
+    }
+}
+
 impl Task {
     /// The person to talk to and what is said.
     pub fn conversation(&self) -> Option<(PersonId, &'static [Say])> {
@@ -216,19 +226,14 @@ impl Task {
 
     /// `None` when it can be done anywhere.
     pub fn goal(&self) -> Option<Goal> {
-        let centre = |place: PlaceId| Goal {
-            place,
-            area: settlement_area(place),
-            tile: settlement_centre(place),
-        };
         let at = |spot: Spot| Goal {
             place: spot.place(),
             area: spot.area(),
             tile: spot.tile(),
         };
         match *self {
-            Self::Kill(foe, _) | Self::Defeat(foe) => PlaceId::lair_of(foe).map(centre),
-            Self::Gather(_) => None,
+            Self::Defeat(foe) => PlaceId::lair_of(foe).map(Goal::middle_of),
+            Self::Kill(..) | Self::Gather(_) => None,
             Self::Visit(place) => Some(Goal {
                 area: AreaId::Outdoors,
                 tile: place.info().tile,

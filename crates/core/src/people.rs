@@ -670,14 +670,14 @@ catalogue! {
         Saelwyn => highspire::SAELWYN,
         Odilo => highspire::ODILO,
         Tiburtius => highspire::TIBURTIUS,
-        Mechthild => highspire::MECHTHILD,
+        Ermengard => highspire::ERMENGARD,
         Irmhild => highspire::IRMHILD,
         Fridolin => highspire::FRIDOLIN,
         Ubbe => highspire::UBBE,
         Mirte => highspire::MIRTE,
         Wiebka => highspire::WIEBKA,
         Melchior => highspire::MELCHIOR,
-        Sunniva => highspire::SUNNIVA,
+        Torhild => highspire::TORHILD,
         Jostein => highspire::JOSTEIN,
         // End of the cities.
     }
