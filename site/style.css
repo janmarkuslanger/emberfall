@@ -1,0 +1,125 @@
+@font-face { font-family: "Jacquard 24"; src: url(fonts/jacquard-24.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Grenze Gotisch"; src: url(fonts/grenze-gotisch.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: Vollkorn; src: url(fonts/vollkorn.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: Vollkorn; src: url(fonts/vollkorn-italic.woff2) format("woff2"); font-weight: 400 700; font-style: italic; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  --night: #0b0d13;
+  --snow: #d3dae3;
+  --ember: #f07828;
+  --gold: #f2d68f;
+  --steel: #a9b3c4;
+  --gutter: max(5vw, 20px);
+  /* The pixel blackletter is for the name of the game alone: whole sentences are hard to read in it. */
+  --logo: "Jacquard 24", "Old English Text MT", serif;
+  --display: "Grenze Gotisch", Vollkorn, Georgia, serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; background: var(--night); }
+body { margin: 0; background: var(--night); color: var(--snow); font: 18px/1.55 Vollkorn, Georgia, serif; font-variant-numeric: lining-nums; overflow-x: clip; }
+img, video { display: block; max-width: 100%; height: auto; }
+h1, h2, h3, p, ul, figure, blockquote { margin: 0; padding: 0; }
+ul { list-style: none; }
+h1, h2, h3 { font-family: var(--display); font-weight: 500; line-height: 1; text-wrap: balance; }
+h2 { font-size: clamp(42px, 5.6vw, 80px); }
+h3 { font-size: 34px; }
+a { color: inherit; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.skip { position: absolute; left: -999px; z-index: 9; padding: 12px 20px; background: var(--night); }
+.skip:focus { left: 0; }
+
+.button, .quiet { display: inline-flex; align-items: center; min-height: 52px; padding: 8px 26px; font: 600 18px/1.2 Vollkorn, Georgia, serif; cursor: pointer; text-decoration: none; }
+.button { background: var(--ember); color: var(--night); box-shadow: inset 0 -4px #b94c14, inset 0 4px #ffab5a; }
+.button:hover { background: #ff8f3f; }
+.quiet { border: 2px solid currentColor; background: #0b0d1399; color: var(--snow); }
+.quiet:hover { color: var(--gold); }
+[hidden] { display: none; }
+
+/* The ragged borders between the lands of the game. */
+.people, .heroes, .download { position: relative; }
+.people::before, .heroes::before, .download::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 44px; background: url(media/edge-snow.png) 0 100% / 1920px 44px repeat-x; image-rendering: pixelated; pointer-events: none; }
+.heroes::before { background-image: url(media/edge-night.png); }
+.download::before { background-image: url(media/edge-ember.png); }
+
+.hero { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 100vh; min-height: 100svh; overflow: hidden; isolation: isolate; }
+.hero video { position: absolute; inset: 0; z-index: -2; width: 100%; height: 84%; object-fit: cover; }
+.hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(#0b0d13b3, #0b0d1300 22%), linear-gradient(to top, #0b0d13 16%, #0b0d13a6 36%, #0b0d1300 60%); }
+nav { display: flex; flex-wrap: wrap; gap: 4px 28px; padding: 16px var(--gutter); }
+nav a { padding: 10px 0; text-decoration: none; }
+nav a:hover { color: var(--gold); text-decoration: underline; }
+.title { padding: 0 var(--gutter) clamp(36px, 7vh, 80px); }
+h1 { margin-left: -.03em; color: var(--gold); font-family: var(--logo); font-weight: 400; font-size: clamp(84px, 17vw, 250px); line-height: .8; }
+.lead { margin-top: 26px; font-size: clamp(21px, 2.2vw, 29px); line-height: 1.3; text-wrap: balance; }
+.act { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 26px; }
+.small { margin-top: 14px; color: var(--steel); font-size: 17px; }
+
+.intro { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px 6vw; align-items: end; padding: 0 var(--gutter); }
+.intro p { max-width: 36em; }
+
+.world { padding: clamp(56px, 8vw, 110px) 0 120px; }
+.stage { position: relative; margin-top: 48px; }
+.stage img { width: 100%; height: min(50vw, 78vh); min-height: 420px; object-fit: cover; transition: opacity .3s; }
+.stage img.leaving { opacity: 0; }
+.stage::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(to top, #0b0d13 4%, #0b0d1300); }
+.stage figcaption { position: absolute; z-index: 1; left: var(--gutter); right: var(--gutter); bottom: 20px; max-width: 34em; min-height: 152px; }
+.stage h3 { margin-bottom: 10px; color: var(--gold); font-size: clamp(40px, 4.4vw, 60px); }
+.lands { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; padding: 12px var(--gutter) 0; }
+.lands button { display: flex; flex-direction: column; padding: 0 0 8px; border: 0; background: none; color: var(--steel); font: 16px/1.2 Vollkorn, Georgia, serif; text-align: left; cursor: pointer; }
+.lands img { flex: none; width: 100%; height: 76px; margin-bottom: 8px; object-fit: cover; opacity: .6; }
+.lands button:hover, .lands [aria-pressed=true] { color: var(--gold); }
+.lands button:hover img, .lands [aria-pressed=true] img { opacity: 1; }
+.lands [aria-pressed=true] img { box-shadow: 0 0 0 3px var(--gold); }
+.listen { padding: 24px var(--gutter) 0; }
+
+.people { padding: clamp(56px, 7vw, 100px) 0 130px; background: var(--snow); color: #141a26; }
+.people :focus-visible, .download :focus-visible { outline-color: var(--night); }
+.voices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px 5vw; padding: 64px var(--gutter); }
+.voices li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px 18px; align-content: start; }
+.voices img { grid-row: 1 / 3; width: 76px; height: 76px; image-rendering: pixelated; box-shadow: 0 0 0 4px #141a26; }
+.voices blockquote { font-size: 21px; font-style: italic; line-height: 1.4; }
+.voices p { font-size: 16px; color: #3d4658; }
+.talk { padding: 0 var(--gutter); }
+.talk img { width: 100%; max-width: 1400px; margin: 0 auto; box-shadow: 0 0 0 6px #141a26; }
+.talk figcaption { max-width: 1400px; margin: 20px auto 0; font-size: 20px; }
+
+.heroes { padding: clamp(56px, 7vw, 100px) 0 140px; background: var(--night); }
+.classes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 4vw; margin-top: 72px; padding: 0 var(--gutter); background: radial-gradient(closest-side, #59493a, #59493a00) 50% 0 / 92% 380px no-repeat; }
+.classes li { display: grid; justify-items: center; align-content: start; text-align: center; grid-template-rows: 300px auto auto; }
+.classes img { align-self: end; width: 168px; image-rendering: pixelated; }
+.classes h3 { margin: 26px 0 8px; color: var(--gold); font-size: 40px; }
+.classes p { max-width: 17em; }
+
+.download { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 32px 6vw; align-items: center; padding: clamp(72px, 9vw, 140px) var(--gutter); background: var(--ember); color: #170b06; }
+.get { display: grid; gap: 24px; align-content: start; font-size: 20px; }
+.download h2 { font-size: clamp(52px, 7.6vw, 116px); }
+.download .button { min-height: 64px; padding: 10px 34px; background: var(--night); color: var(--gold); font-size: 21px; box-shadow: inset 0 -4px #000, inset 0 4px #2c3347; }
+.download .button:hover { background: #1b2130; }
+
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 40px; padding: 36px var(--gutter); color: var(--steel); font-size: 16px; }
+footer a { display: inline-block; margin-right: 20px; padding: 6px 0; }
+
+@media (max-width: 900px) {
+  .intro, .download { grid-template-columns: minmax(0, 1fr); }
+  .lands { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .voices, .classes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .classes { background-size: 140% 340px; }
+}
+@media (max-width: 600px) {
+  nav { gap: 4px 20px; }
+  .hero video { object-position: 50% 0; height: 78%; }
+  .voices { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .lands img { height: 48px; }
+  .lands button { font-size: 14px; }
+  .classes li { grid-template-rows: 200px auto auto; }
+  .classes img { width: 112px; }
+  .classes h3 { font-size: 32px; }
+  .talk { padding: 0; }
+  .talk img { aspect-ratio: 1 / 1.02; object-fit: cover; }
+  .talk figcaption { padding: 0 var(--gutter); }
+  .stage figcaption { min-height: 176px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .stage img { transition: none; }
+}

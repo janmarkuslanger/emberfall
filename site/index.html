@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall: a dark open-world RPG</title>
+<meta name="description" content="Carry a lantern through a dark northern world. Emberfall is a 2D open-world RPG with 154 quests, eight cities and one wyrm. Free beta for Mac.">
+<meta property="og:title" content="Emberfall">
+<meta property="og:description" content="Snow falls on old stones. Something stirs above them. A dark open-world RPG, free beta for Mac.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://janmarkuslanger.github.io/emberfall/">
+<meta property="og:image" content="https://janmarkuslanger.github.io/emberfall/media/share.jpg">
+<meta property="og:image:alt" content="A mage fights the black wyrm in the snow at night">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://janmarkuslanger.github.io/emberfall/">
+<meta name="theme-color" content="#0b0d13">
+<link rel="icon" href="media/icon.png">
+<link rel="preload" href="fonts/jacquard-24.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="media/wyrm.webp" as="image">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#world">Skip to content</a>
+
+<header class="hero">
+  <video id="scene" poster="media/wyrm.webp" autoplay muted loop playsinline aria-label="Gameplay: a mage fights the black wyrm in the snow at night">
+    <source src="media/wyrm.mp4" type="video/mp4">
+  </video>
+  <nav aria-label="Main">
+    <a href="#world">World</a>
+    <a href="#people">People</a>
+    <a href="#heroes">Heroes</a>
+    <a href="#download">Download</a>
+  </nav>
+  <div class="title">
+    <h1>Emberfall</h1>
+    <p class="lead">Snow falls on old stones. Something stirs above them.</p>
+    <p class="act">
+      <a class="button" href="#download">Download the free beta</a>
+      <button class="quiet" id="pause" type="button" hidden>Pause the scene</button>
+    </p>
+    <p class="small">A dark open-world RPG for Mac</p>
+  </div>
+</header>
+
+<main>
+<section class="world" id="world" aria-labelledby="world-title">
+  <div class="intro">
+    <h2 id="world-title">Where will you carry the lantern?</h2>
+    <p>One continuous country, with no loading screens between the first village and the end of the world. Your map starts empty. It shows only where you have been, and what people have told you.</p>
+  </div>
+  <figure class="stage">
+    <img id="view" src="media/heartlands.webp" width="1920" height="960" alt="A village square at dusk with lit windows and villagers waiting">
+    <figcaption aria-live="polite">
+      <h3 id="land">The Heartlands</h3>
+      <p id="tale">Villages, farms and a fire for every traveller. Three sheep are gone this week, and last night they came for the dog.</p>
+    </figcaption>
+  </figure>
+  <div class="lands" id="lands" role="group" aria-label="Choose a land"></div>
+  <p class="listen"><button class="quiet" id="music" type="button" aria-pressed="false" hidden>Play the music of this land</button></p>
+</section>
+
+<section class="people" id="people" aria-labelledby="people-title">
+  <div class="intro">
+    <h2 id="people-title">Everybody here needs something. Some of them are lying.</h2>
+    <p>There are 154 quests. Some take one good fight. Others are investigations: question witnesses, search their huts, read their letters. The quest log holds only what you have seen. Who is to blame is for you to say, and you can be wrong.</p>
+  </div>
+  <ul class="voices">
+    <li><img src="media/gerda.png" alt="" width="116" height="116"><blockquote>If you want to burn me, please wait until the bread is done.</blockquote><p><b>Gerda</b>, old woman, Millbrook</p></li>
+    <li><img src="media/petrok.png" alt="" width="116" height="116"><blockquote>My brother Branok drowned seven years ago. This spring he came home to Reedham, hung up his hat and asked what there was for supper.</blockquote><p><b>Petrok</b>, fisherman without a boat, Greywater</p></li>
+    <li><img src="media/hrolf.png" alt="" width="116" height="116"><blockquote>A hundred and twelve. That is what my book says. … Since the new moon, it is a hundred and thirteen.</blockquote><p><b>Hrolf</b>, gravedigger, Frosthold</p></li>
+    <li><img src="media/ysella.png" alt="" width="116" height="116"><blockquote>Whoever comes to Greywater to be somebody else gets a new name from me. I write the old one into a book, so that one of us knows whom we are burying.</blockquote><p><b>Ysella</b>, mother of the temple, Greywater</p></li>
+    <li><img src="media/tegen.png" alt="" width="116" height="116"><blockquote>They are going to hang my brother because of a woman who has been dead for a thousand years.</blockquote><p><b>Tegen</b>, peat seller, Greywater</p></li>
+    <li><img src="media/dankmar.png" alt="" width="116" height="116"><blockquote>Stop right there! Do not step on him. That is the fourth one this month.</blockquote><p><b>Dankmar</b>, sergeant of the gate, Ironmoor</p></li>
+  </ul>
+  <figure class="talk">
+    <img src="media/talk.webp" width="1600" height="900" loading="lazy" alt="A conversation in the game. Dankmar says: A robber. They are all robbers. Somebody kills them at night and puts them down in front of my gate. Washed, with their hands folded, and a coin on each eye. The hero answers: It sounds as if somebody were doing your work.">
+    <figcaption>Your choices lead to different endings. Some decide who is still around afterwards.</figcaption>
+  </figure>
+</section>
+
+<section class="heroes" id="heroes" aria-labelledby="heroes-title">
+  <div class="intro">
+    <h2 id="heroes-title">One worn weapon, ten gold, one potion</h2>
+    <p>That is all you set out with. Choose human or elf, man or woman, and a class. The rest you earn: walking makes you faster, every wound hardens you, and the best blades lie in the worst places.</p>
+  </div>
+  <ul class="classes">
+    <li><img src="media/swordsman.png" alt="Swordsman in steel helmet and mail" width="56" height="88" loading="lazy"><h3>Swordsman</h3><p>Master of one- and two-handed swords. Tough and strong.</p></li>
+    <li><img src="media/archer.png" alt="Archer in a green hood" width="56" height="88" loading="lazy"><h3>Archer</h3><p>Strikes from afar with the bow. Quick on their feet.</p></li>
+    <li><img src="media/mage.png" alt="Mage in a blue robe and hat" width="56" height="92" loading="lazy"><h3>Mage</h3><p>Commands fire, lightning and wind. Deep mana, frail body.</p></li>
+    <li><img src="media/samurai.png" alt="Samurai in red armour with a horned helmet" width="56" height="92" loading="lazy"><h3>Samurai</h3><p>Wields two swords at once. Fast, balanced, relentless.</p></li>
+  </ul>
+</section>
+
+<section class="download" id="download" aria-labelledby="download-title">
+  <h2 id="download-title">The fire is lit. Come in.</h2>
+  <div class="get">
+    <p>Emberfall is in beta and free to download. You need a Mac with Apple Silicon and macOS 11 or later.</p>
+    <p><a class="button" href="https://github.com/janmarkuslanger/emberfall/releases">Get Emberfall for Mac</a></p>
+    <p>On Linux or Windows, or on an Intel Mac, you can <a href="https://github.com/janmarkuslanger/emberfall#run">build it from source</a>.</p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p>The pictures, the music and everything people say on this page are from the game.</p>
+  <p><a href="https://github.com/janmarkuslanger/emberfall">Source on GitHub</a> <a href="https://github.com/janmarkuslanger/emberfall/issues">Report a problem</a></p>
+</footer>
+<script src="main.js"></script>
+</body>
+</html>
