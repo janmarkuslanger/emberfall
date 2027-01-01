@@ -306,7 +306,7 @@ pub struct Quest {
     pub scene: &'static [(Clue, Spot)],
 }
 
-use tales::{aldermark, country, frosthold, saltmere, wilds, wyrm};
+use tales::{aldermark, cities, country, frosthold, saltmere, wilds, wyrm};
 
 catalogue! {
     QuestId: Quest {
@@ -375,6 +375,16 @@ catalogue! {
         GraveGoods => wilds::GRAVE_GOODS,
         AshesForTheScholar => wilds::ASHES_FOR_THE_SCHOLAR,
         // Aldermark.
+        TheHorseCameHomeAlone => cities::aldermark::THE_HORSE_CAME_HOME_ALONE,
+        TheKingWithManyFaces => cities::aldermark::THE_KING_WITH_MANY_FACES,
+        TheUnreadLetter => cities::aldermark::THE_UNREAD_LETTER,
+        TheManWhoHangedTwice => cities::aldermark::THE_MAN_WHO_HANGED_TWICE,
+        TheSecondCellarDoor => cities::aldermark::THE_SECOND_CELLAR_DOOR,
+        TheWomanInNoRegister => cities::aldermark::THE_WOMAN_IN_NO_REGISTER,
+        TheKinderWill => cities::aldermark::THE_KINDER_WILL,
+        SwordsAtFirstLight => cities::aldermark::SWORDS_AT_FIRST_LIGHT,
+        ADoorstepFromRavenKeep => cities::aldermark::A_DOORSTEP_FROM_RAVEN_KEEP,
+        WhatTheGranaryAte => cities::aldermark::WHAT_THE_GRANARY_ATE,
         // Saltmere.
         // Frosthold.
         // Elarion.

@@ -146,6 +146,19 @@ catalogue! {
         GraveBrooch => thing("Grave Brooch", Icon::Jewel, "Do not put it on."),
         WarmAsh => thing("Warm Ash", Icon::Ash, "In an iron box. It remembers what was burnt."),
         // Aldermark.
+        NoticeOfSuccession => aldermark::NOTICE_OF_SUCCESSION,
+        CutPage => aldermark::CUT_PAGE,
+        BalduinNote => aldermark::BALDUIN_NOTE,
+        LetterToLeander => aldermark::LETTER_TO_LEANDER,
+        KonradLetter => aldermark::KONRAD_LETTER,
+        GranaryBook => aldermark::GRANARY_BOOK,
+        EkkehardLetter => aldermark::EKKEHARD_LETTER,
+        ClayFace => aldermark::CLAY_FACE,
+        WillOfGantz => aldermark::WILL_OF_GANTZ,
+        WillInTheHand => aldermark::WILL_IN_THE_HAND,
+        UnreadStatement => aldermark::UNREAD_STATEMENT,
+        HangmansReceipt => aldermark::HANGMANS_RECEIPT,
+        GraveSlab => aldermark::GRAVE_SLAB,
         // Saltmere.
         // Frosthold.
         // Elarion.
