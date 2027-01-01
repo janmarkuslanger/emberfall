@@ -52,5 +52,11 @@ codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 
 ln -s /Applications "$content/Applications"
-hdiutil create -quiet -volname Emberfall -srcfolder "$content" -format UDZO "$dmg"
+# hdiutil sometimes finds its own volume busy, above all on the build servers. Trying again helps.
+attempt=1
+until hdiutil create -ov -volname Emberfall -srcfolder "$content" -format UDZO "$dmg"; do
+    [ "$attempt" -lt 5 ] || exit 1
+    attempt=$((attempt + 1))
+    sleep 5
+done
 echo "$dmg"
