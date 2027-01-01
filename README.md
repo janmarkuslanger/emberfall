@@ -116,7 +116,8 @@ and Esc. A key that is already in use is swapped. The choice is kept in `keys.js
 and applies to every hero.
 
 Bows, magic and mages aim at the nearest foe in sight, marked by a ring on the ground. The pause
-menu turns the music on and off; the choice lasts until the game is closed.
+menu turns the music on and off; the choice lasts until the game is closed. Every kind of country,
+cities, villages, houses, caves and ruins have music of their own.
 
 Menus work with the mouse or with the arrow keys and Enter. After creating a hero, the game does not save on its own;
 closing the window discards progress since the last save.
