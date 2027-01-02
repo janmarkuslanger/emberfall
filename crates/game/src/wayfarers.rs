@@ -5,7 +5,7 @@ use emberfall_core::daytime::Daytime;
 use emberfall_core::places::PlaceId;
 use emberfall_core::wayfarer::Wayfarer;
 use emberfall_core::weapon::WeaponId;
-use emberfall_core::world::{AreaId, TILE, Waypoint, distance, tile_at, tile_centre};
+use emberfall_core::world::{AreaId, Ground, TILE, Waypoint, distance, tile_at, tile_centre};
 
 use crate::actor::{Actor, shadow, standing_at};
 use crate::art::Art;
@@ -14,21 +14,24 @@ use crate::held::arm;
 use crate::player::{HALF_WIDTH, OUT_OF_SIGHT};
 use crate::{Dice, Land, Play, Scene, Session};
 
-/// How many of them are about at most, and the seconds until somebody else may come along.
+/// How many of them are about at most, how many of those hunt, and the seconds until somebody else may
+/// come along.
 const COMPANY: usize = 4;
+const HUNTERS: usize = 2;
 const PAUSE: f32 = 4.0;
 /// Where they come from, and from where on nobody remembers them.
 const ARRIVAL: f32 = OUT_OF_SIGHT * 1.4;
 const FORGOTTEN: f32 = OUT_OF_SIGHT * 1.9;
 /// How many come towards the hero instead of walking ahead.
 const FACING: f32 = 0.75;
-/// They stand still for somebody who is as close as that.
+/// They stand still for somebody who is as close as that, for so many seconds.
 const TALKING: f32 = 34.0;
+const LEISURE: f32 = 10.0;
 /// Tiles that they look ahead on a road.
 const AHEAD: f32 = 2.5;
-/// Seconds after which somebody who is stuck climbs over whatever it is, or turns aside where there
-/// is no road, and how far.
-const PATIENCE: f32 = 0.8;
+/// Seconds after which somebody who is stuck pushes through whatever it is, or turns aside where one
+/// cannot walk, and how far.
+const PATIENCE: f32 = 0.3;
 const DETOUR: f32 = 1.1;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -59,6 +62,8 @@ pub struct Walker {
     way: Way,
     /// Seconds without getting any further.
     stuck: f32,
+    /// Seconds spent on the hero.
+    stood: f32,
 }
 
 pub fn plugin(app: &mut App) {
@@ -80,6 +85,7 @@ pub fn set_out(
             who,
             way,
             stuck: 0.0,
+            stood: 0.0,
         },
         Interactable::Wayfarer(who, pick, way.goal()),
         Actor::bundle(art.wayfarers[&who][pick % 2].clone()),
@@ -107,15 +113,16 @@ fn send(
     session: Res<Session>,
     mut dice: ResMut<Dice>,
     mut wait: Local<f32>,
-    walkers: Query<(Entity, &Transform), With<Walker>>,
+    walkers: Query<(Entity, &Walker, &Transform)>,
 ) {
     let hero = Vec2::from(session.position);
-    let mut count = 0;
-    for (entity, transform) in &walkers {
+    let (mut count, mut hunters) = (0, 0);
+    for (entity, walker, transform) in &walkers {
         if transform.translation.truncate().distance(hero) > FORGOTTEN {
             commands.entity(entity).despawn();
         } else {
             count += 1;
+            hunters += (walker.who == Wayfarer::Hunter) as usize;
         }
     }
     *wait -= time.delta_secs();
@@ -124,12 +131,11 @@ fn send(
     }
     *wait = PAUSE;
     let daytime = session.daytime();
-    let coming = if dice.chance(0.6) {
-        on_the_road(&land, &mut dice, hero, daytime)
-    } else {
-        in_the_wilds(&land, &mut dice, hero, daytime)
-    };
-    if let Some((who, at, way)) = coming {
+    let mut coming = None;
+    if hunters < HUNTERS && dice.chance(0.5) {
+        coming = in_the_wilds(&land, &mut dice, hero, daytime);
+    }
+    if let Some((who, at, way)) = coming.or_else(|| on_the_road(&land, &mut dice, hero, daytime)) {
         let pick = pick(&mut dice);
         set_out(&mut commands, &art, who, pick, at, way);
     }
@@ -184,7 +190,8 @@ fn walk(
     let hero = Vec2::from(session.position);
     for (entity, mut walker, mut actor, mut transform) in &mut walkers {
         let at = transform.translation.truncate();
-        if at.distance(hero) < TALKING {
+        if at.distance(hero) < TALKING && walker.stood < LEISURE {
+            walker.stood += dt;
             actor.velocity = Vec2::ZERO;
             actor.gaze = Some(hero - at);
             continue;
@@ -221,15 +228,19 @@ fn walk(
         } else {
             (walker.stuck - dt).max(0.0)
         };
+        let ahead = at + velocity.normalize_or_zero() * TILE;
+        let ahead = tile_at(ahead.x, ahead.y);
         let to = match walker.way {
             _ if walker.stuck < PATIENCE => Vec2::new(x, y),
-            // Nobody gives up a road because something has fallen on it.
-            Way::Road(..) => at + by,
-            _ => {
+            Way::Country(_)
+                if matches!(land.ground(ahead.0, ahead.1), Ground::Water | Ground::Rock) =>
+            {
                 walker.stuck = 0.0;
                 walker.way = Way::Country(at + (goal - at).rotate(Vec2::from_angle(DETOUR)));
                 at
             }
+            // Nobody gives up a road because something has fallen on it, and no hunter minds a thicket.
+            _ => at + by,
         };
         transform.translation.x = to.x;
         transform.translation.y = to.y;

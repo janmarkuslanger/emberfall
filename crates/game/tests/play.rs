@@ -1853,9 +1853,13 @@ fn people_are_met_on_the_road_and_hunters_in_the_woods() {
             session_of(&mut game).hero.health = 1.0e6;
             let world = game.app.world_mut();
             let mut walkers = world.query::<(Entity, &Walker, &Transform)>();
+            let is_in_sight = |at: &Transform| {
+                let (x, y) = tile_centre(place);
+                at.translation.truncate().distance(Vec2::new(x, y)) < 12.0 * 16.0
+            };
             let walker = walkers
                 .iter(world)
-                .find(|(_, walker, _)| is_meant(walker.who));
+                .find(|(_, walker, at)| is_meant(walker.who) && is_in_sight(at));
             met = walker.map(|(entity, walker, at)| (entity, walker.who, at.translation));
             if met.is_some() {
                 break;
