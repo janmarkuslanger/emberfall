@@ -95,9 +95,8 @@ afterwards.
   closely.
 - The quest log only holds what you have seen. Who is to blame is for you to say, and you can be wrong.
 - Some people travel and fight with you for a while, and on the road you may be followed.
-- The display in the top right corner lists the open tasks of the quest you follow and the way to the
-  closest one. Below it are the other quests you have accepted; T puts that list away. Things to examine
-  give off a faint light.
+- The display in the top right corner names the quest you follow and the way to the closest of its tasks;
+  T puts it away. What there is to do is in the quest log (L). Things to examine give off a faint light.
 - Conversations go line by line, with the faces of both speakers.
 - If you get no closer to your goal for a few minutes, your hero remembers what there was to do.
 - The quest log (L) tells the story of each quest so far and lists its tasks.
@@ -244,19 +243,23 @@ Trails that leave the roads show as gaps between the trees. They lead to places 
 | Mouse            | Aim blades                 |
 | Left Shift       | Dash, untouchable meanwhile |
 | E                | Talk, open, pick, search, sleep, enter and leave, board a boat |
-| 1-9              | Switch weapon              |
-| Q / R            | Health / mana potion       |
+| X                | Switch between primary and secondary weapon |
+| 1-9              | Draw a weapon by its place in the pack |
+| Q / R / C / F    | Use what lies in the four slots: at first health potions, mana potions, apples and, once you know how to tame beasts, the rope |
 | I / L / M        | Pack / quest log / map     |
 | K                | Skills                     |
 | N                | Small map on or off        |
-| T                | List of other quests on or off |
-| F                | Throw the rope, once you know how to tame beasts |
+| T                | Way to the goal on or off  |
 | P                | Save                       |
 | Esc              | Pause, close               |
 
 Change any of these under **Settings > Keys** in the title or pause menu, except for the mouse, arrows, 1-9
 and Esc. A key that is already in use is swapped. The choice is kept in `keys.json` beside the saves
 and applies to every hero.
+
+The bottom right corner shows your two weapons, the one in hand in a golden frame, and the four slots with
+their keys and how much is left. The same slots are at the bottom of the pack (I): choose one there to put
+something else into it.
 
 Whatever you would talk to, open or pick with E has a bright outline.
 
@@ -266,7 +269,7 @@ open sky it gives way to a more threatening one when it gets dark. Foes call out
 they notice you, and in a fight somebody shouts now and then. All sounds are made in code, like the music.
 
 **Settings** in the title or pause menu sets the volume of music and sounds and turns full screen, the
-small map, the quest list and autosave on and off. The choice is kept in `settings.json` beside the saves and
+small map, the way to the goal and autosave on and off. The choice is kept in `settings.json` beside the saves and
 applies to every hero.
 
 Menus work with the mouse, with the arrow keys and Enter, or with the keys for walking and E, so the

@@ -1,19 +1,23 @@
 //! Bars, the quest marker, prompts and short messages during play.
 
+use std::collections::BTreeMap;
+
 use bevy::prelude::*;
 use emberfall_core::adventure::Spoil;
 use emberfall_core::adventure::{Adventure, Progress};
+use emberfall_core::belt::Belt;
 use emberfall_core::daytime::clock_face;
 use emberfall_core::people::PersonId;
-use emberfall_core::quest::{Event, Goal, QuestId};
-use emberfall_core::skill::SkillId;
+use emberfall_core::quest::{Event, Goal, QuestId, Task};
 use emberfall_core::weapon::Tier;
-use emberfall_core::weapon::WeaponId;
 use emberfall_core::world::{AreaId, TILE, tile_centre, way_in};
 
-use crate::controls::{Control, Controls};
+use crate::art::Art;
+use crate::controls::{Bindings, Control};
 use crate::folk::Prompt;
-use crate::menu::{describe_task, next_chapter, promotion, wanted};
+use crate::menu::{
+    Slotted, at_hand, describe_task, next_chapter, promotion, slot_content, slot_frame, wanted,
+};
 use crate::minimap::minimap;
 use crate::remains::describe;
 use crate::settings::Settings;
@@ -21,10 +25,6 @@ use crate::{Play, Scene, Session};
 
 const TOAST_SECONDS: f32 = 4.5;
 const MAX_TOASTS: usize = 5;
-/// Tasks of the followed quest shown at once.
-const MAX_TASKS: usize = 4;
-/// Other quests listed below it.
-const MAX_OTHERS: usize = 6;
 const BAR_WIDTH: f32 = 240.0;
 
 /// Short messages, newest last.
@@ -91,15 +91,17 @@ enum Label {
     Health,
     Mana,
     Status,
-    Pack,
     Clock,
     /// Who is looking for the hero, and for how much.
     Bounties,
-    Quest,
-    Others,
+    Goal,
     Prompt,
     Toasts,
 }
+
+/// One of the slots for what is at hand, by its number, and what it shows.
+#[derive(Component)]
+struct HandSlot(usize, Option<Slotted>);
 
 pub fn plugin(app: &mut App) {
     app.init_resource::<Toasts>()
@@ -109,8 +111,41 @@ pub fn plugin(app: &mut App) {
         )
         .add_systems(
             Update,
-            (announce_growth, age_toasts, update_bars, update_labels).in_set(Play::Present),
+            (
+                announce_growth,
+                announce_count,
+                age_toasts,
+                update_bars,
+                update_slots,
+                update_labels,
+            )
+                .in_set(Play::Present),
         );
+}
+
+/// Tells how many are still missing when one of them is done, as the display does not count.
+fn announce_count(
+    session: Res<Session>,
+    mut toasts: ResMut<Toasts>,
+    mut known: Local<BTreeMap<QuestId, (usize, u32)>>,
+) {
+    let journal = &session.journal;
+    let now = journal.active().filter_map(|quest| {
+        let stage = journal.stage(quest)?;
+        Some((quest, (stage, journal.count(quest))))
+    });
+    let now: BTreeMap<_, _> = now.collect();
+    for (quest, (stage, count)) in &now {
+        let before = known.get(quest);
+        if !before.is_some_and(|(at, before)| at == stage && before < count) {
+            continue;
+        }
+        let tasks = journal.open_tasks(*quest).map(|(_, task)| task);
+        for task in tasks.filter(|task| matches!(task, Task::Kill(..) | Task::Gather(_))) {
+            toasts.push(describe_task(task, *count));
+        }
+    }
+    *known = now;
 }
 
 /// Tells when an attribute has grown with use.
@@ -225,11 +260,30 @@ fn spawn(mut commands: Commands) {
         .spawn((
             scoped.clone(),
             Node {
-                align_items: AlignItems::End,
+                flex_direction: FlexDirection::Row,
+                // The weapons stand a little apart from the rest.
+                column_gap: px(12),
                 ..corner(auto(), px(18), auto(), px(16))
             },
         ))
-        .with_child((label(Label::Pack, 14.0, pale, Justify::Right), plate()));
+        .with_children(|parent| {
+            let all = Belt::WEAPONS + Belt::USABLES;
+            for numbers in [0..Belt::WEAPONS, Belt::WEAPONS..all] {
+                parent
+                    .spawn(Node {
+                        column_gap: px(4),
+                        ..default()
+                    })
+                    .with_children(|group| {
+                        for number in numbers {
+                            group.spawn((
+                                HandSlot(number, None),
+                                BackgroundColor(Color::srgba(0.09, 0.09, 0.13, 0.82)),
+                            ));
+                        }
+                    });
+            }
+        });
     commands
         .spawn((
             scoped.clone(),
@@ -243,8 +297,7 @@ fn spawn(mut commands: Commands) {
             parent.spawn((label(Label::Clock, 15.0, pale, Justify::Right), plate()));
             parent.spawn((label(Label::Bounties, 14.0, red, Justify::Right), plate()));
             parent.spawn(minimap());
-            parent.spawn((label(Label::Quest, 14.0, gold, Justify::Right), plate()));
-            parent.spawn((label(Label::Others, 13.0, pale, Justify::Right), plate()));
+            parent.spawn((label(Label::Goal, 14.0, gold, Justify::Right), plate()));
         });
     commands
         .spawn((scoped.clone(), corner(px(18), auto(), px(16), auto())))
@@ -255,7 +308,8 @@ fn spawn(mut commands: Commands) {
             Node {
                 width: percent(100),
                 align_items: AlignItems::Center,
-                ..corner(px(0), auto(), auto(), px(120))
+                // Above the hints.
+                ..corner(px(0), auto(), auto(), px(196))
             },
         ))
         .with_child((label(Label::Prompt, 18.0, pale, Justify::Center), plate()));
@@ -283,10 +337,32 @@ fn update_bars(session: Res<Session>, mut bars: Query<(&Bar, &mut Node)>) {
     }
 }
 
+fn update_slots(
+    mut commands: Commands,
+    session: Res<Session>,
+    art: Res<Art>,
+    bindings: Res<Bindings>,
+    mut slots: Query<(Entity, &mut HandSlot)>,
+) {
+    let wanted = at_hand(&session.hero);
+    for (entity, mut slot) in &mut slots {
+        let wanted = wanted[slot.0];
+        if slot.1 == Some(wanted) && !bindings.is_changed() {
+            continue;
+        }
+        slot.1 = Some(wanted);
+        commands
+            .entity(entity)
+            .despawn_related::<Children>()
+            .insert(slot_frame(wanted))
+            .with_children(|field| slot_content(field, wanted, &art, &bindings));
+    }
+}
+
 fn update_labels(
     session: Res<Session>,
     settings: Res<Settings>,
-    controls: Controls,
+    bindings: Res<Bindings>,
     prompt: Res<Prompt>,
     toasts: Res<Toasts>,
     mut labels: Query<(&Label, &mut Text, &mut Visibility)>,
@@ -303,32 +379,13 @@ fn update_labels(
             ),
             Label::Mana => format!("{:.0} / {:.0}", hero.mana.floor(), hero.max_mana()),
             Label::Status => format!("{}  Level {}  {} gold", hero.name, hero.level, hero.gold),
-            Label::Pack => format!(
-                "{}\n{}\n\n{}Health potions [{}]  {}\nMana potions [{}]  {}",
-                hero.label_of(hero.equipped),
-                weapon_keys(&hero.weapons, hero.equipped),
-                if hero.knows(SkillId::Taming) {
-                    format!("Rope [{}]\n", controls.label(Control::Rope))
-                } else {
-                    String::new()
-                },
-                controls.label(Control::HealthPotion),
-                hero.health_potions,
-                controls.label(Control::ManaPotion),
-                hero.mana_potions
-            ),
             Label::Clock => {
                 let daytime = session.daytime().label();
                 format!("{daytime}  {}", clock_face(session.hour()))
             }
             Label::Bounties => wanted(&session).join("\n"),
-            Label::Quest => session
-                .tracked
-                .map(|quest| quest_marker(&session, quest))
-                .or_else(|| story_marker(&session))
-                .unwrap_or_default(),
-            Label::Others if settings.quest_list => other_quests(&session, &controls),
-            Label::Others => String::new(),
+            Label::Goal if settings.goal => goal_line(&session, &bindings),
+            Label::Goal => String::new(),
             Label::Prompt => {
                 let offer = prompt.0.as_ref();
                 offer.map_or_else(String::new, |offer| offer.text.clone())
@@ -349,26 +406,28 @@ fn update_labels(
     }
 }
 
-/// The number keys for the weapons in the pack, with the equipped one in brackets.
-fn weapon_keys(weapons: &[WeaponId], equipped: WeaponId) -> String {
-    let keys = weapons.iter().take(9).enumerate().map(|(i, weapon)| {
-        if *weapon == equipped {
-            format!("[{}]", i + 1)
-        } else {
-            format!(" {} ", i + 1)
-        }
-    });
-    keys.collect()
-}
-
-/// What is left to do for a quest and the way to the closest of it.
-fn quest_marker(session: &Session, quest: QuestId) -> String {
-    let journal = &session.journal;
-    let mut lines = vec![quest.info().title.to_string()];
-    let tasks = journal.open_tasks(quest).take(MAX_TASKS);
-    lines.extend(tasks.map(|(_, task)| describe_task(task, journal.count(quest))));
-    lines.extend(nearest(session, journal.goals(quest)).map(describe_route));
-    lines.join("\n")
+/// Which quest the hero follows, or that it is the main story, and which way to go. What there is to
+/// do is told by the quest log, so its key is there as well.
+fn goal_line(adventure: &Adventure, bindings: &Bindings) -> String {
+    let title = match adventure.tracked {
+        Some(quest) => quest.info().title.to_string(),
+        None => match adventure
+            .journal
+            .next_chapter()
+            .map(|quest| quest.info().level)
+        {
+            Some(level) if level > adventure.hero.level => {
+                format!("Main story, from level {level}")
+            }
+            Some(_) => "Main story".into(),
+            None => return String::new(),
+        },
+    };
+    let title = format!("{title}  [{}]", bindings.label(Control::Journal));
+    match nearest(adventure, goals(adventure)) {
+        Some(way) => format!("{title}\n{}", describe_route(way)),
+        None => title,
+    }
 }
 
 /// The way to the goal that is closest.
@@ -383,35 +442,6 @@ fn nearest(adventure: &Adventure, goals: Vec<Goal>) -> Option<Route> {
         a_away.cmp(b_away).then(closer)
     })
     .map(|(_, route)| route)
-}
-
-/// What else the hero has promised to do, and where.
-fn other_quests(session: &Session, controls: &Controls) -> String {
-    let journal = &session.journal;
-    let others = journal
-        .active()
-        .filter(|quest| session.tracked != Some(*quest));
-    let others: Vec<_> = others.collect();
-    if others.is_empty() {
-        return String::new();
-    }
-    let mut lines = vec![format!(
-        "Other quests  [{}]",
-        controls.label(Control::Quests)
-    )];
-    lines.extend(others.iter().take(MAX_OTHERS).map(|quest| {
-        let title = quest.info().title;
-        match nearest(session, journal.goals(*quest)) {
-            Some(route) => format!("{title}:  {}", describe_route(route)),
-            None => title.to_string(),
-        }
-    }));
-    if others.len() > MAX_OTHERS {
-        let more = others.len() - MAX_OTHERS;
-        let key = controls.label(Control::Journal);
-        lines.push(format!("and {more} more in the quest log  [{key}]"));
-    }
-    lines.join("\n")
 }
 
 /// Where what the hero follows can be done, or else where the main story goes on.
@@ -452,13 +482,6 @@ fn at_home(person: PersonId) -> Goal {
         area: person.area(),
         tile: person.tile(),
     }
-}
-
-/// Who the main story goes on with, while the hero follows nothing else.
-fn story_marker(session: &Session) -> Option<String> {
-    let (person, text) = next_chapter(session)?;
-    let way = route(session, at_home(person));
-    Some(format!("{text}\n{}", describe_route(way)))
 }
 
 /// The place it leads to, if that has to be named, and the way in world units.
@@ -533,22 +556,52 @@ mod tests {
             slot: crate::Slot::ALL[0],
         };
         let letter = QuestId::LetterToTheNorth;
-        assert!(story_marker(&session).unwrap().contains("Speak to Maren"));
+        let goal_line = |session: &Session| goal_line(session, &Bindings::default());
+        assert!(goal_line(&session).starts_with("Main story  [L]\nHearthvale"));
         session.skip_prologue();
         assert!(session.accept(letter));
-        assert!(quest_marker(&session, letter).contains("Frosthold  N"));
+        let title = format!("{}  [L]", letter.info().title);
+        assert!(goal_line(&session).starts_with(&format!("{title}\nFrosthold  N")));
 
         let hall = PersonId::Sigrun.building().unwrap();
         session.area = hall.surroundings();
         let door = hall.doorstep();
         session.position = tile_centre((door.0, door.1 - 20));
-        let marker = quest_marker(&session, letter);
-        assert!(marker.contains("Great Hall") && marker.ends_with("\nN 20"));
+        assert_eq!(goal_line(&session), format!("{title}\nN 20"));
 
         session.area = PersonId::Sigrun.area();
         let (x, y) = PersonId::Sigrun.tile();
         session.position = tile_centre((x - 5, y));
-        assert!(quest_marker(&session, letter).ends_with("\nE 5"));
+        assert_eq!(goal_line(&session), format!("{title}\nE 5"));
+    }
+
+    #[test]
+    fn the_display_says_from_which_level_on_the_story_continues() {
+        use emberfall_core::adventure::Adventure;
+        use emberfall_core::hero::{Class, Gender, Hero, Race};
+        use emberfall_core::quest::{Deed, Task};
+
+        let hero = Hero::new("Liv".into(), Gender::Female, Race::Elf, Class::Mage);
+        let mut adventure = Adventure::new(1, hero);
+        adventure.skip_prologue();
+        while let Some(chapter) = adventure.journal.next_chapter()
+            && adventure.accept(chapter)
+        {
+            while let Some((number, task)) = adventure.journal.open_tasks(chapter).next() {
+                match *task {
+                    Task::Kill(foe, _) | Task::Defeat(foe) => {
+                        adventure.record(Deed::Killed(foe));
+                    }
+                    Task::Visit(place) => drop(adventure.record(Deed::Discovered(place))),
+                    Task::Loot(place) => drop(adventure.record(Deed::Opened(place))),
+                    _ => drop(adventure.complete(chapter, number, None)),
+                }
+            }
+            adventure.hero.level = 1;
+        }
+        let level = adventure.journal.next_chapter().unwrap().info().level;
+        let expected = format!("Main story, from level {level}  ");
+        assert!(goal_line(&adventure, &Bindings::default()).starts_with(&expected));
     }
 
     #[test]
@@ -601,7 +654,7 @@ mod tests {
         );
         session.area = cabin.area();
         session.position = tile_centre(cabin.tile());
-        assert!(quest_marker(&session, murder).ends_with("\nN 3"));
+        assert!(goal_line(&session, &Bindings::default()).ends_with("\nN 3"));
     }
 
     #[test]

@@ -23,20 +23,17 @@ pub fn page(adventure: &Adventure) -> View {
         let rank = hero.rank(skill);
         let text = format!("{}: {}", title(skill, rank), effect(skill, rank));
         let slot = Slotted {
-            thing: Thing::Skill(skill),
             count: (skill.max_rank() > 1).then_some(rank),
             is_marked: can_be_deepened(skill, adventure),
-            is_faint: false,
+            ..Slotted::new(Thing::Skill(skill))
         };
         view = view.slot(text, slot, Some(Action::Open(Page::Skill(skill))));
     }
     // Where a skill is taught is left for the hero to find out on their travels.
     for skill in unknown {
         let slot = Slotted {
-            thing: Thing::Skill(skill),
-            count: None,
-            is_marked: false,
             is_faint: true,
+            ..Slotted::new(Thing::Skill(skill))
         };
         let text = format!("{}: not yet learned", skill.info().name);
         view = view.slot(text, slot, None);

@@ -2,10 +2,13 @@
 
 use bevy::prelude::*;
 
+use emberfall_core::weapon::WeaponKind;
+
 use super::pages::{Row, SLOTS_IN_A_ROW, Slotted, Thing};
 use crate::art::{Art, Look, Poses};
+use crate::controls::Bindings;
 
-const SLOT_SIZE: f32 = 52.0;
+pub const SLOT_SIZE: f32 = 52.0;
 pub(super) const PALE: Color = Color::srgb(0.88, 0.88, 0.84);
 pub(super) const DIM: Color = Color::srgb(0.56, 0.57, 0.6);
 pub(super) const GOLD: Color = Color::srgb(0.93, 0.79, 0.47);
@@ -49,7 +52,14 @@ pub(super) fn line(panel: &mut ChildSpawnerCommands, number: usize, row: &Row, i
 }
 
 /// The slots of the pack, and below them what is in the selected one.
-pub(super) fn grid(panel: &mut ChildSpawnerCommands, slots: &[Row], art: &Art) {
+pub(super) fn grid(
+    panel: &mut ChildSpawnerCommands,
+    slots: &[Row],
+    art: &Art,
+    bindings: &Bindings,
+) {
+    let is_at_hand = |row: &Row| row.slot.is_some_and(|slot| slot.is_at_hand);
+    let at_hand = slots.iter().position(is_at_hand);
     panel
         .spawn(Node {
             width: px((SLOT_SIZE + 4.0) * SLOTS_IN_A_ROW as f32),
@@ -63,26 +73,22 @@ pub(super) fn grid(panel: &mut ChildSpawnerCommands, slots: &[Row], art: &Art) {
         .with_children(|grid| {
             for (i, row) in slots.iter().enumerate() {
                 let Some(slot) = row.slot else { continue };
-                let mut field = grid.spawn((
-                    Node {
-                        width: px(SLOT_SIZE),
-                        height: px(SLOT_SIZE),
-                        align_items: AlignItems::Center,
-                        justify_content: JustifyContent::Center,
-                        border: UiRect::all(px(if slot.is_marked { 2 } else { 1 })),
-                        ..default()
-                    },
-                    BackgroundColor(Color::NONE),
-                    BorderColor::from(if slot.is_marked {
-                        GOLD
-                    } else {
-                        Color::srgb(0.24, 0.25, 0.3)
-                    }),
-                ));
+                // What is at hand begins a part of its own.
+                if at_hand == Some(i) {
+                    grid.spawn((
+                        text("At hand", 13.0, DIM, Justify::Left),
+                        Node {
+                            width: percent(100),
+                            margin: UiRect::top(px(6)),
+                            ..default()
+                        },
+                    ));
+                }
+                let mut field = grid.spawn((slot_frame(slot), BackgroundColor(Color::NONE)));
                 if row.can_be_selected() {
                     field.insert(Choice(i));
                 }
-                field.with_children(|field| slot_content(field, slot, art));
+                field.with_children(|field| slot_content(field, slot, art, bindings));
             }
         });
     panel
@@ -97,11 +103,73 @@ pub(super) fn grid(panel: &mut ChildSpawnerCommands, slots: &[Row], art: &Art) {
         .with_child((Caption, text("", 15.0, GOLD, Justify::Center)));
 }
 
-pub(super) fn slot_content(field: &mut ChildSpawnerCommands, slot: Slotted, art: &Art) {
+/// The field of a slot, without what is in it.
+pub fn slot_frame(slot: Slotted) -> impl Bundle {
+    (
+        Node {
+            width: px(SLOT_SIZE),
+            height: px(SLOT_SIZE),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
+            border: UiRect::all(px(if slot.is_marked { 2 } else { 1 })),
+            ..default()
+        },
+        BorderColor::from(if slot.is_marked {
+            GOLD
+        } else {
+            Color::srgb(0.24, 0.25, 0.3)
+        }),
+    )
+}
+
+/// What lies in a slot, how much of it there is, and the key for it.
+pub fn slot_content(
+    field: &mut ChildSpawnerCommands,
+    slot: Slotted,
+    art: &Art,
+    bindings: &Bindings,
+) {
+    let mut note = |content: &str, size: f32, place: Node| {
+        field.spawn((
+            text(content, size, PALE, Justify::Left),
+            Node {
+                position_type: PositionType::Absolute,
+                ..place
+            },
+            TextShadow {
+                offset: Vec2::splat(1.0),
+                color: Color::BLACK,
+            },
+            // In front of the picture, which comes later.
+            ZIndex(1),
+            Pickable::IGNORE,
+        ));
+    };
+    if let Some(count) = slot.count {
+        let place = Node {
+            right: px(4),
+            bottom: px(1),
+            ..default()
+        };
+        note(&count.to_string(), 13.0, place);
+    }
+    if let Some(control) = slot.key {
+        let place = Node {
+            left: px(3),
+            top: px(1),
+            max_width: percent(100),
+            ..default()
+        };
+        note(bindings.label(control), 11.0, place);
+    }
     let (image, width, height) = match slot.thing {
         Thing::Nothing => return,
-        // Weapons are drawn lying down and longer than high.
+        // Bows stand upright, all other weapons lie.
+        Thing::Weapon(weapon) if weapon.stats().kind == WeaponKind::Bow => {
+            (&art.weapons[&weapon], auto(), px(38))
+        }
         Thing::Weapon(weapon) => (&art.weapons[&weapon], px(44), auto()),
+        Thing::Rope => (&art.rope, px(40), auto()),
         Thing::HealthPotion => (&art.health_potion, px(36), px(36)),
         Thing::ManaPotion => (&art.mana_potion, px(36), px(36)),
         Thing::Apple => (&art.apple, px(36), px(36)),
@@ -118,19 +186,6 @@ pub(super) fn slot_content(field: &mut ChildSpawnerCommands, slot: Slotted, art:
         },
         Pickable::IGNORE,
     ));
-    if let Some(count) = slot.count {
-        field.spawn((
-            text(&count.to_string(), 13.0, PALE, Justify::Right),
-            Node {
-                position_type: PositionType::Absolute,
-                right: px(4),
-                bottom: px(1),
-                ..default()
-            },
-            TextShadow::default(),
-            Pickable::IGNORE,
-        ));
-    }
 }
 
 /// A sheet with something written on it.

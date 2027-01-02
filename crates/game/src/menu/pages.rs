@@ -1,6 +1,7 @@
 //! What each menu page says and offers, as plain data.
 
 use emberfall_core::adventure::{Adventure, Ware};
+use emberfall_core::belt::Usable;
 use emberfall_core::daytime::Bedding;
 use emberfall_core::guild::GuildId;
 use emberfall_core::hero::{Attributes, Class, Gender, Hero, Race};
@@ -45,6 +46,10 @@ pub enum Page {
     /// Somebody who was knocked out.
     Unconscious(PersonId),
     Pack,
+    /// What belongs into one of the two slots for weapons, by its number.
+    ChooseWeapon(usize),
+    /// What belongs into one of the four slots for things to use, by its number.
+    ChooseUsable(usize),
     Skills,
     /// One skill, with everything it can become.
     Skill(SkillId),
@@ -154,6 +159,10 @@ pub enum Action {
     Improve(WeaponId),
     OrderCoat,
     Equip(WeaponId),
+    /// Puts a weapon into one of the two slots for them.
+    Arm(usize, WeaponId),
+    /// Fills one of the slots for things to use, or empties it.
+    Put(usize, Option<Usable>),
     DrinkHealth,
     DrinkMana,
     EatApple,
@@ -178,7 +187,7 @@ pub enum Action {
     ChangeSounds,
     ToggleFullscreen,
     ToggleMinimap,
-    ToggleQuestList,
+    ToggleGoal,
     ToggleAutosave,
     ResetKeys,
 }
@@ -256,6 +265,23 @@ pub struct Slotted {
     pub is_marked: bool,
     /// Not there yet.
     pub is_faint: bool,
+    /// The key that uses it.
+    pub key: Option<Control>,
+    /// Belongs to the slots that can be reached without opening the pack.
+    pub is_at_hand: bool,
+}
+
+impl Slotted {
+    pub fn new(thing: Thing) -> Self {
+        Self {
+            thing,
+            count: None,
+            is_marked: false,
+            is_faint: false,
+            key: None,
+            is_at_hand: false,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -265,6 +291,7 @@ pub enum Thing {
     HealthPotion,
     ManaPotion,
     Apple,
+    Rope,
     Item(Icon),
     Trophy(Trophy),
     Skill(SkillId),
@@ -539,8 +566,8 @@ fn choices(settings: &Settings, back: Page) -> View {
             Action::ToggleMinimap,
         )
         .row(
-            format!("Quest list:  {}", on_or_off(settings.quest_list)),
-            Action::ToggleQuestList,
+            format!("Way to the goal:  {}", on_or_off(settings.goal)),
+            Action::ToggleGoal,
         )
         .row("Keys", Action::Open(Page::Keys))
         .row(
@@ -616,6 +643,8 @@ pub fn world_page(
         Page::Attack(person) => law::attack(*person, adventure),
         Page::Unconscious(person) => law::unconscious(*person, adventure),
         Page::Pack => pack::page(adventure),
+        Page::ChooseWeapon(slot) => pack::choose_weapon(*slot, adventure, bindings),
+        Page::ChooseUsable(slot) => pack::choose_usable(*slot, adventure, bindings),
         Page::Skills => skills::page(adventure),
         Page::Skill(skill) => skills::skill(*skill, adventure),
         Page::Journal => quest_log::list(adventure),
@@ -847,6 +876,8 @@ mod tests {
             Page::Attack(PersonId::Bram),
             Page::Unconscious(PersonId::Bram),
             Page::Pack,
+            Page::ChooseWeapon(1),
+            Page::ChooseUsable(3),
             Page::Skills,
             Page::Journal,
             Page::Guilds,

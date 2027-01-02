@@ -2,6 +2,7 @@
 
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
+use emberfall_core::belt::Usable;
 use emberfall_core::boat::BOAT_SPEED;
 use emberfall_core::hero::Class;
 use emberfall_core::weapon::WeaponKind;
@@ -195,19 +196,30 @@ fn use_pack(
     mut toasts: ResMut<Toasts>,
 ) {
     let hero = &mut session.hero;
-    if controls.just_pressed(Control::HealthPotion) && !hero.drink_health() {
-        toasts.push(if hero.health_potions == 0 {
-            "No health potions left"
-        } else {
-            "You are in full health"
+    for usable in controls.just_used(&hero.belt) {
+        let is_used = match usable {
+            Some(Usable::HealthPotion) => hero.drink_health(),
+            Some(Usable::ManaPotion) => hero.drink_mana(),
+            Some(Usable::Apple) => hero.eat_apple(),
+            // Whoever throws it takes care of that.
+            Some(Usable::Rope) => true,
+            None => false,
+        };
+        if is_used {
+            continue;
+        }
+        let is_gone = usable.is_none_or(|usable| hero.supply_of(usable) == 0);
+        toasts.push(match (usable, is_gone) {
+            (Some(Usable::HealthPotion), true) => "No health potions left",
+            (Some(Usable::ManaPotion), true) => "No mana potions left",
+            (Some(Usable::ManaPotion), false) => "Your mana is full",
+            (Some(Usable::Apple), true) => "No apples left",
+            (Some(_), _) => "You are in full health",
+            (None, _) => "Nothing is in that slot. You can fill it in the pack",
         });
     }
-    if controls.just_pressed(Control::ManaPotion) && !hero.drink_mana() {
-        toasts.push(if hero.mana_potions == 0 {
-            "No mana potions left"
-        } else {
-            "Your mana is full"
-        });
+    if controls.just_pressed(Control::SwitchWeapon) && !hero.switch_weapon() {
+        toasts.push("You have no second weapon");
     }
     for (slot, key) in WEAPON_KEYS.into_iter().enumerate() {
         if keys.just_pressed(key)

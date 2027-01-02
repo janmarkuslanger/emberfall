@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use bevy::ecs::system::SystemParam;
 use bevy::input::keyboard::Key;
 use bevy::prelude::*;
+use emberfall_core::belt::{Belt, Usable};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -16,20 +17,26 @@ pub enum Control {
     Attack,
     Dash,
     Interact,
-    HealthPotion,
-    ManaPotion,
+    SwitchWeapon,
+    // Before the slots could be filled by the player, each of these stood for one thing.
+    #[serde(alias = "HealthPotion")]
+    FirstUsable,
+    #[serde(alias = "ManaPotion")]
+    SecondUsable,
+    ThirdUsable,
+    #[serde(alias = "Rope")]
+    FourthUsable,
     Pack,
     Journal,
     Map,
     Save,
     Skills,
     Minimap,
-    Rope,
     Quests,
 }
 
 impl Control {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 19] = [
         Self::Up,
         Self::Down,
         Self::Left,
@@ -37,16 +44,26 @@ impl Control {
         Self::Attack,
         Self::Dash,
         Self::Interact,
-        Self::HealthPotion,
-        Self::ManaPotion,
+        Self::SwitchWeapon,
+        Self::FirstUsable,
+        Self::SecondUsable,
+        Self::ThirdUsable,
+        Self::FourthUsable,
         Self::Pack,
         Self::Journal,
         Self::Map,
         Self::Save,
         Self::Skills,
         Self::Minimap,
-        Self::Rope,
         Self::Quests,
+    ];
+
+    /// The slots for things to use, in the order of the belt.
+    pub const USABLES: [Self; Belt::USABLES] = [
+        Self::FirstUsable,
+        Self::SecondUsable,
+        Self::ThirdUsable,
+        Self::FourthUsable,
     ];
 
     pub fn label(self) -> &'static str {
@@ -58,16 +75,18 @@ impl Control {
             Self::Attack => "Attack",
             Self::Dash => "Dash",
             Self::Interact => "Talk, open, pick",
-            Self::HealthPotion => "Health potion",
-            Self::ManaPotion => "Mana potion",
+            Self::SwitchWeapon => "Switch weapon",
+            Self::FirstUsable => "Use slot 1",
+            Self::SecondUsable => "Use slot 2",
+            Self::ThirdUsable => "Use slot 3",
+            Self::FourthUsable => "Use slot 4",
             Self::Pack => "Pack",
             Self::Journal => "Quest log",
             Self::Map => "Map",
             Self::Save => "Save",
             Self::Skills => "Skills",
             Self::Minimap => "Small map on or off",
-            Self::Rope => "Throw the rope",
-            Self::Quests => "Quest list on or off",
+            Self::Quests => "Way to the goal",
         }
     }
 
@@ -82,30 +101,34 @@ impl Control {
             Self::Attack => KeyCode::KeyJ,
             Self::Dash => KeyCode::ShiftLeft,
             Self::Interact => KeyCode::KeyE,
-            Self::HealthPotion => KeyCode::KeyQ,
-            Self::ManaPotion => KeyCode::KeyR,
+            Self::SwitchWeapon => KeyCode::KeyX,
+            Self::FirstUsable => KeyCode::KeyQ,
+            Self::SecondUsable => KeyCode::KeyR,
+            Self::ThirdUsable => KeyCode::KeyC,
+            Self::FourthUsable => KeyCode::KeyF,
             Self::Pack => KeyCode::KeyI,
             Self::Journal => KeyCode::KeyL,
             Self::Map => KeyCode::KeyM,
             Self::Save => KeyCode::KeyP,
             Self::Skills => KeyCode::KeyK,
             Self::Minimap => KeyCode::KeyN,
-            Self::Rope => KeyCode::KeyF,
             Self::Quests => KeyCode::KeyT,
         }
     }
 }
 
 /// Controls that files from older versions do not know.
-const NEWER: [Control; 4] = [
+const NEWER: [Control; 6] = [
     Control::Skills,
     Control::Minimap,
-    Control::Rope,
+    Control::FourthUsable,
     Control::Quests,
+    Control::SwitchWeapon,
+    Control::ThirdUsable,
 ];
 
 /// More keys than there are other controls, so that one of them is always free.
-const SPARE_KEYS: [KeyCode; 17] = [
+const SPARE_KEYS: [KeyCode; 19] = [
     KeyCode::KeyC,
     KeyCode::KeyN,
     KeyCode::KeyB,
@@ -123,6 +146,8 @@ const SPARE_KEYS: [KeyCode; 17] = [
     KeyCode::KeyL,
     KeyCode::KeyP,
     KeyCode::KeyQ,
+    KeyCode::KeyK,
+    KeyCode::KeyM,
 ];
 
 /// A key by its position on the keyboard, and what is printed on it.
@@ -152,16 +177,21 @@ impl TryFrom<BTreeMap<Control, BoundKey>> for Bindings {
     type Error = String;
 
     fn try_from(mut keys: BTreeMap<Control, BoundKey>) -> Result<Self, String> {
-        for control in NEWER {
-            if keys.contains_key(&control) {
-                continue;
-            }
+        let missing = NEWER.into_iter().filter(|new| !keys.contains_key(new));
+        let mut missing: Vec<_> = missing.collect();
+        let mut give = |control: Control, codes: &[KeyCode]| {
             let is_free = |code: &KeyCode| keys.values().all(|key| key.code != *code);
-            let mut codes = std::iter::once(control.default_key()).chain(SPARE_KEYS);
-            let code = codes.find(is_free);
-            let code = code.ok_or_else(|| format!("no key is left for {control:?}"))?;
-            let label = code_name(code);
-            keys.insert(control, BoundKey { code, label });
+            let code = codes.iter().copied().find(is_free);
+            let label = code.map(code_name).unwrap_or_default();
+            code.map(|code| keys.insert(control, BoundKey { code, label }))
+                .is_some()
+        };
+        // Nothing takes a key away from a control that is meant to have it.
+        missing.retain(|control| !give(*control, &[control.default_key()]));
+        for control in missing {
+            if !give(control, &SPARE_KEYS) {
+                return Err(format!("no key is left for {control:?}"));
+            }
         }
         let mut taken = BTreeSet::new();
         for control in Control::ALL {
@@ -294,6 +324,15 @@ impl Controls<'_> {
         self.bindings.label(control)
     }
 
+    /// What lies in the slots whose keys were just pressed.
+    pub fn just_used(&self, belt: &Belt) -> Vec<Option<Usable>> {
+        let slots = Control::USABLES.into_iter().zip(belt.usables());
+        slots
+            .filter(|(control, _)| self.just_pressed(*control))
+            .map(|(_, usable)| usable)
+            .collect()
+    }
+
     /// The arrow keys always work besides the chosen keys.
     pub fn walking_direction(&self) -> Vec2 {
         let held = |control, arrow| (self.pressed(control) || self.keys.pressed(arrow)) as i32;
@@ -376,7 +415,35 @@ mod tests {
         assert_eq!(load(false), Bindings::default());
         let bindings = load(true);
         assert_eq!(bindings.code(Control::Dash), KeyCode::KeyK);
-        assert_eq!(bindings.code(Control::Skills), KeyCode::KeyC);
+        assert_eq!(bindings.code(Control::Skills), KeyCode::KeyB);
+    }
+
+    #[test]
+    fn keys_from_before_the_slots_could_be_filled_stay_where_they_were() {
+        let mut bindings = Bindings::default();
+        let chosen = [
+            (Control::FirstUsable, KeyCode::KeyG, "HealthPotion"),
+            (Control::SecondUsable, KeyCode::KeyH, "ManaPotion"),
+            (Control::FourthUsable, KeyCode::KeyX, "Rope"),
+        ];
+        for (control, code, _) in chosen {
+            assert!(bindings.assign(control, code, &printed("x")));
+        }
+        for newer in [Control::SwitchWeapon, Control::ThirdUsable] {
+            bindings.0.remove(&newer);
+        }
+        let mut json = serde_json::to_string(&bindings).unwrap();
+        for (control, _, before) in chosen {
+            json = json.replace(&format!("{control:?}"), before);
+        }
+        let loaded: Bindings = serde_json::from_str(&json).unwrap();
+        for (control, code, _) in chosen {
+            assert_eq!(loaded.code(control), code);
+        }
+        // The key for switching was taken, so it gets another.
+        assert_eq!(loaded.code(Control::ThirdUsable), KeyCode::KeyC);
+        assert_ne!(loaded.code(Control::SwitchWeapon), KeyCode::KeyX);
+        assert!(reread(&loaded).is_ok());
     }
 
     #[test]

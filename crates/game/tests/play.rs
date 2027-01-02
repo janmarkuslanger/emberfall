@@ -26,6 +26,7 @@ use emberfall_core::quest::{Deed, Goal, QuestId, QuestState, Source, Spot, Task}
 use emberfall_core::remains::Trophy;
 use emberfall_core::skill::SkillId;
 use emberfall_core::theft::{Pocket, STRONGBOXES};
+use emberfall_core::weapon::WeaponId;
 use emberfall_core::world::distance;
 use emberfall_core::world::{
     AreaId, AreaMap, BuildingId, CHUNK, Ground, Harbour, PropKind, nearest_village, refuge,
@@ -1104,30 +1105,93 @@ fn the_story_of_a_new_hero_cannot_be_skipped_and_is_told_only_once() {
 }
 
 #[test]
-fn other_quests_are_listed_until_the_list_is_put_away() {
-    let mut game = Game::start("list");
+fn the_followed_quest_and_the_way_to_it_are_shown_until_they_are_put_away() {
+    let mut game = Game::start("goal");
     game.begin();
-    let shown = |game: &mut Game| {
+    let shown = |game: &mut Game| -> Vec<String> {
         game.wait(2);
         let world = game.app.world_mut();
         let mut texts = world.query::<(&Text, &Visibility)>();
-        texts
+        let seen = texts
             .iter(world)
-            .any(|(text, seen)| text.0.starts_with("Other quests") && *seen != Visibility::Hidden)
+            .filter(|(_, seen)| **seen != Visibility::Hidden);
+        seen.map(|(text, _)| text.0.clone()).collect()
     };
+    let names = |texts: &[String], quest: QuestId| {
+        let title = quest.info().title;
+        texts.iter().any(|text| text.starts_with(title))
+    };
+    let (followed, other) = (QuestId::WolvesAtTheGate, QuestId::LetterToTheNorth);
     let mut session = game.app.world_mut().resource_mut::<Session>();
-    assert!(session.accept(QuestId::LetterToTheNorth));
-    assert!(
-        !shown(&mut game),
-        "the only quest is the one that is followed"
-    );
+    assert!(session.accept(other) && session.accept(followed));
+    assert_eq!(session.tracked, Some(followed));
+    let texts = shown(&mut game);
+    assert!(names(&texts, followed) && !names(&texts, other));
+    // What there is to do is a matter for the quest log.
+    let counts = |texts: &[String]| texts.iter().any(|text| text.contains("Kill: "));
+    assert!(!counts(&texts));
+    game.press(KeyCode::KeyT);
+    assert!(!names(&shown(&mut game), followed));
+    game.press(KeyCode::KeyT);
+    assert!(names(&shown(&mut game), followed));
+    // But it is told for a moment how many are still missing.
     let mut session = game.app.world_mut().resource_mut::<Session>();
-    assert!(session.accept(QuestId::WolvesAtTheGate));
-    assert!(shown(&mut game));
-    game.press(KeyCode::KeyT);
-    assert!(!shown(&mut game));
-    game.press(KeyCode::KeyT);
-    assert!(shown(&mut game));
+    session.record(Deed::Killed(FoeKind::Wolf));
+    assert!(counts(&shown(&mut game)));
+    game.wait(400);
+    assert!(!counts(&shown(&mut game)));
+}
+
+#[test]
+fn two_weapons_and_four_things_to_use_are_at_hand() {
+    let mut game = Game::start("at-hand");
+    game.begin();
+    let equipped = |game: &Game| game.session().hero.equipped;
+    game.press(KeyCode::KeyX);
+    assert_eq!(equipped(&game), WeaponId::RustySword, "there is no other");
+    let hero = &mut game.app.world_mut().resource_mut::<Session>().hero;
+    hero.receive_weapon(WeaponId::SteelSword);
+    hero.receive_weapon(WeaponId::HuntingBow);
+    for weapon in [WeaponId::SteelSword, WeaponId::RustySword] {
+        game.press(KeyCode::KeyX);
+        assert_eq!(equipped(&game), weapon);
+    }
+
+    // The slots lie below everything in the pack. The bow is to be the secondary weapon.
+    game.press(KeyCode::KeyI);
+    game.press(KeyCode::ArrowDown);
+    game.press(KeyCode::ArrowRight);
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::ChooseWeapon(1)));
+    (0..2).for_each(|_| game.press(KeyCode::ArrowRight));
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::Pack));
+    // And apples are to be where the health potions are.
+    game.press(KeyCode::ArrowDown);
+    (0..2).for_each(|_| game.press(KeyCode::ArrowRight));
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::ChooseUsable(0)));
+    (0..2).for_each(|_| game.press(KeyCode::ArrowRight));
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::Pack));
+    game.press(KeyCode::KeyI);
+    assert_eq!(game.page(), None);
+
+    game.press(KeyCode::KeyX);
+    assert_eq!(equipped(&game), WeaponId::HuntingBow);
+    let hero = &mut game.app.world_mut().resource_mut::<Session>().hero;
+    (hero.health, hero.apples, hero.health_potions) = (10.0, 2, 2);
+    game.press(KeyCode::KeyQ);
+    let hero = &game.session().hero;
+    assert_eq!((hero.apples, hero.health_potions), (1, 2));
+    game.press(KeyCode::KeyC);
+    let hero = &game.session().hero;
+    assert_eq!((hero.apples, hero.health_potions), (1, 1));
+
+    game.press(KeyCode::KeyP);
+    let saved = game.saves.read(Slot::ALL[0]).unwrap().expect("a save file");
+    assert_eq!(saved.hero.belt, game.session().hero.belt);
+    assert_eq!(saved.hero.arms(), game.session().hero.arms());
 }
 
 #[test]

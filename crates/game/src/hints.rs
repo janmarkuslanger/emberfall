@@ -3,6 +3,7 @@
 
 use bevy::prelude::*;
 use emberfall_core::adventure::Adventure;
+use emberfall_core::belt::Usable;
 use emberfall_core::quest::QuestId;
 use emberfall_core::weapon::WeaponKind;
 use emberfall_core::world::TILE;
@@ -81,7 +82,8 @@ fn spawn(mut commands: Commands) {
             Node {
                 position_type: PositionType::Absolute,
                 width: percent(100),
-                bottom: px(24),
+                // Above the slots and the bars in the corners, so that it covers neither.
+                bottom: px(108),
                 justify_content: JustifyContent::Center,
                 ..default()
             },
@@ -157,7 +159,8 @@ fn hint_for(adventure: &Adventure, bindings: &Bindings) -> Option<String> {
     let attack = key(Control::Attack);
     Some(match journal.stage(LESSON)? {
         0 => format!(
-            "The top right corner shows what to do and which way to go.\nGo up to Tomas and press {interact}."
+            "The top right corner shows which way to go, {} what there is to do.\nGo up to Tomas and press {interact}.",
+            key(Control::Journal),
         ),
         1 => format!(
             "Leave the village to the south. Look for a faint light on the ground.\nGo up to it and press {interact}."
@@ -172,10 +175,13 @@ fn hint_for(adventure: &Adventure, bindings: &Bindings) -> Option<String> {
                 ),
                 _ => format!("Hold {attack} or the left mouse button to strike. The mouse aims."),
             };
+            let potion = adventure.hero.belt.slot_of(Usable::HealthPotion);
+            let potion = potion.map_or_else(String::new, |slot| {
+                format!("   {}: health potion", key(Control::USABLES[slot]))
+            });
             format!(
-                "{fight}\nFoes glow before they attack.  {}: dash away   {}: health potion",
+                "{fight}\nFoes glow before they attack.  {}: dash away{potion}",
                 key(Control::Dash),
-                key(Control::HealthPotion),
             )
         }
         _ => format!(
