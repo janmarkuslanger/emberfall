@@ -385,6 +385,7 @@ catalogue! {
         // The war with the orcs.
         WyrmCollar => orcs::WYRM_COLLAR,
         BarkOrders => orcs::BARK_ORDERS,
+        BarkToTheCaller => orcs::BARK_TO_THE_CALLER,
         TreeTally => orcs::TREE_TALLY,
         PitKey => orcs::PIT_KEY,
         HomewardHorn => orcs::HOMEWARD_HORN,
