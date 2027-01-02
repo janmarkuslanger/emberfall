@@ -12,23 +12,38 @@ const LANDS = [
   { file: "frozen-north", name: "The Frozen North", tale: "Six dogs came home to Frosthold with an empty sledge. Somebody had cut the reins, and then tied up the ends so that no dog would get caught.", alt: "A swordswoman faces a troll and a wolf in the snow" },
 ];
 
-/** The same street every two hours. Pictures are named after the hour, and all are taken at half past. */
+/** What happens in Hearthvale from an hour on. The film of its day begins at six. */
 const HOURS = [
-  ["06", "Maren is up with the sun, and so is Tomas.", "Two people are out in the first light."],
-  ["08", "Jonas is awake as well. When he grows up, he will have a sword.", "Three people are out and the lamp is off."],
-  ["10", "The lamp is off. Somebody has something to tell you.", "Three people are out in the daylight."],
-  ["12", "Noon. The road looks almost safe from here.", "Three people are out in the daylight."],
-  ["14", "The apples by the water are ripe. Nobody is counting them.", "Three people are out in the daylight."],
-  ["16", "If you want to be somewhere by dark, go now.", "Three people are out in the daylight."],
-  ["18", "Everybody is still out, but the windows are already lit.", "Three people are out and the windows are lit."],
-  ["20", "Jonas has been sent to bed. Tomas is still on the road.", "One person is out in the dusk and the windows are lit."],
-  ["22", "The street is empty. There is still light behind some of the windows.", "Nobody is out. A few windows are lit."],
-  ["00", "One lamp. Everything else is asleep, or wants you to think so.", "Nobody is out and every window is dark."],
-  ["02", "You are the only one in the street.", "Nobody is out and every window is dark."],
-  ["04", "Two windows are lit. Somebody has to be the first.", "Nobody is out. Two windows are lit."],
+  [6, "Maren is up with the sun. Jonas is not."],
+  [9, "The lamp is off. Somebody has something to tell you."],
+  [13, "The apples by the water are ripe. Nobody is counting them."],
+  [17, "If you want to be somewhere by dark, go now."],
+  [20, "Jonas has been sent to bed. Soon nobody will open any more."],
+  [23, "One lamp. Everything else is asleep, or wants you to think so."],
+  [29, "The windows light up again. You have made it through."],
 ];
-/** The last version without the war. */
-const BEFORE_THE_WAR = "0.5.0";
+const DAY = 24 * 60;
+
+/** The hearing of the orc at Eastwatch, as in the game. */
+const HEARING = {
+  lines: [
+    ["ushka", "You have sand on your boots. So you went to look. Good. And?"],
+    ["you", "Three ships. They are marching."],
+    ["ushka", "I knew most of them. The one with the red shield stole my bread when he was five. I have just told you where he sleeps. Do not thank me for it. Tell me what happens with me now."],
+  ],
+  replies: [
+    {
+      say: "You go back over the sea, and you go as my ally.",
+      answer: "Ally. We have a word for that, too. It means ‘someone who carries the other end’. I go tonight. There is a village of runaways over there. Ask for me.",
+      ending: "In the morning a rowing boat is missing at Eastwatch. Aslaug has written it down as stolen, with a very small pen.",
+    },
+    {
+      say: "You are free. What you do with it is your business.",
+      answer: "Nobody has said that to me before. It is a strange thing to be given, one does not know where to hold it. I think I go home and see what is left. Perhaps we meet.",
+      ending: "In the morning the place by the nets is empty. The bowl has been washed and stands upside down to dry.",
+    },
+  ],
+};
 const RELEASES = "https://api.github.com/repos/janmarkuslanger/emberfall/releases";
 
 const find = (id) => document.getElementById(id);
@@ -67,7 +82,6 @@ async function offerNewest() {
     const newest = files.find((file) => file.name.endsWith(".dmg"));
     if (!newest) return;
     find("get").href = newest.browser_download_url;
-    find("soon").hidden = !newest.name.includes(BEFORE_THE_WAR);
   } catch (error) {
     console.error("The newest version cannot be found:", error);
   }
@@ -89,33 +103,6 @@ find("lands").append(
     return button;
   }),
 );
-
-// The pictures of the day lie on top of each other, so that turning the day fades between them.
-const skies = HOURS.map(([hour, , alt]) => {
-  const picture = new Image(1920, 960);
-  picture.loading = "lazy";
-  picture.alt = `The village of Hearthvale at ${hour}:30. ${alt}`;
-  picture.src = `media/day-${hour}.webp`;
-  return picture;
-});
-const time = find("time");
-function turnTo(index) {
-  const [hour, scenery] = HOURS[index];
-  skies.forEach((picture, other) => {
-    picture.classList.toggle("now", other === index);
-    picture.ariaHidden = String(other !== index);
-  });
-  find("clock").textContent = `${hour}:30`;
-  find("scenery").textContent = scenery;
-  time.setAttribute("aria-valuetext", `${hour}:30`);
-}
-find("sky").replaceChildren(...skies);
-find("sky").classList.add("turning");
-time.addEventListener("input", () => turnTo(time.valueAsNumber));
-// Browsers keep the position of a slider when the page is loaded again.
-turnTo(time.valueAsNumber);
-find("turn").hidden = false;
-find("hour").hidden = false;
 
 const stillness = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -151,6 +138,139 @@ function direct(video, button, name) {
 if (stillness) find("scene").autoplay = false;
 direct(find("scene"), find("pause"), "the scenes");
 direct(find("voyage"), find("anchor"), "the boat");
+
+/** Lets the sun go round by itself, until somebody takes hold of it. */
+function turnTheDay() {
+  const film = find("sky");
+  const time = find("time");
+  const button = find("sun");
+  let turning = !stillness;
+  let seen = false;
+  let fetched = false;
+
+  const show = () => {
+    const minutes = time.valueAsNumber;
+    const since = 6 + minutes / 60;
+    const [, scenery] = HOURS.findLast(([hour]) => hour <= since);
+    const clock = `${String(Math.floor(since) % 24).padStart(2, "0")}:${String(Math.floor(minutes % 60)).padStart(2, "0")}`;
+    find("clock").textContent = clock;
+    if (find("scenery").textContent !== scenery) find("scenery").textContent = scenery;
+    time.setAttribute("aria-valuetext", clock);
+    button.textContent = turning ? "Stop the sun" : "Let the sun go on";
+  };
+  const act = () => {
+    if (!turning || !seen) return film.pause();
+    film.play().catch((error) => {
+      if (error.name === "AbortError") return;
+      turning = false;
+      show();
+    });
+  };
+  const follow = () => {
+    if (!film.paused && film.duration) {
+      time.value = (film.currentTime / film.duration) * DAY;
+      show();
+    }
+    requestAnimationFrame(follow);
+  };
+  // Not every server can send a part of a file, and without that there is no going back in time.
+  const load = async () => {
+    fetched = true;
+    try {
+      const answer = await fetch("media/day.mp4");
+      if (!answer.ok) throw new Error(`The server answered ${answer.status}`);
+      film.src = URL.createObjectURL(await answer.blob());
+      film.addEventListener("loadeddata", jump, { once: true });
+      act();
+    } catch (error) {
+      console.error("The day cannot be shown:", error);
+      find("turn").hidden = true;
+      find("hour").hidden = true;
+    }
+  };
+  const jump = () => {
+    if (film.duration) film.currentTime = (time.valueAsNumber / DAY) * film.duration;
+  };
+
+  time.addEventListener("input", () => {
+    turning = false;
+    act();
+    jump();
+    show();
+  });
+  button.addEventListener("click", () => {
+    turning = !turning;
+    act();
+    show();
+  });
+  new IntersectionObserver(([entry]) => {
+    seen = entry.isIntersecting;
+    if (seen && !fetched) load();
+    act();
+  }, { rootMargin: "200px" }).observe(film);
+  // Browsers keep the position of a slider when the page is loaded again.
+  time.value = 0;
+  show();
+  find("turn").hidden = false;
+  find("hour").hidden = false;
+  requestAnimationFrame(follow);
+}
+turnTheDay();
+
+/** Goes through a conversation line by line, like the game. */
+function converse() {
+  const words = find("words");
+  const replies = find("replies");
+
+  const offer = (...choices) =>
+    replies.replaceChildren(
+      ...choices.map(([label, go]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "quiet";
+        button.textContent = label;
+        button.addEventListener("click", () => {
+          go();
+          // The button that had the focus is gone.
+          replies.querySelector("button").focus({ preventScroll: true });
+        });
+        return button;
+      }),
+    );
+  const say = (speaker, text) => {
+    const line = document.createElement("p");
+    line.className = speaker ? "said" : "told";
+    line.textContent = text;
+    words.replaceChildren(line);
+    for (const id of ["ushka", "you"]) {
+      find(id).classList.toggle("speaks", id === speaker);
+      // A mouth moves for about as long as it takes to say it.
+      find(id).style.setProperty("--syllables", Math.ceil(text.length / 9));
+    }
+  };
+  const go = (number) => {
+    const [speaker, text] = HEARING.lines[number];
+    say(speaker, text);
+    if (number + 1 < HEARING.lines.length) return offer(["Go on", () => go(number + 1)]);
+    offer(...HEARING.replies.map((reply) => [reply.say, () => answer(reply)]));
+  };
+  const answer = (reply) => {
+    say("ushka", reply.answer);
+    offer(["Go on", () => end(reply)]);
+  };
+  const end = (reply) => {
+    say(null, reply.ending);
+    offer(["Decide again", () => go(HEARING.lines.length - 1)]);
+  };
+  go(0);
+}
+converse();
+
+// The orcs only march while somebody is looking.
+const lookout = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) target.classList.toggle("near", isIntersecting);
+});
+document.querySelectorAll(".raid").forEach((raid) => lookout.observe(raid));
 
 /**
  * Music plays unless the visitor has turned it off, which is remembered. Browsers refuse sound
