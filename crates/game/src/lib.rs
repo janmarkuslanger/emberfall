@@ -37,7 +37,7 @@ use std::sync::Arc;
 use bevy::prelude::*;
 use emberfall_core::adventure::Adventure;
 use emberfall_core::noise::Rng;
-use emberfall_core::world::{AreaId, AreaMap};
+use emberfall_core::world::{AreaId, AreaMap, Woods};
 
 pub use combat::Strike;
 pub use controls::Control;
@@ -71,7 +71,19 @@ pub struct Session {
 
 /// The area the hero is in.
 #[derive(Resource, Deref)]
-pub struct Land(pub Arc<AreaMap>);
+pub struct Land {
+    #[deref]
+    map: Arc<AreaMap>,
+    /// Whether trees hold up those who walk there. The player decides.
+    woods: Woods,
+}
+
+impl Land {
+    /// Moves somebody on foot as far as they can get, sliding along whatever is in the way.
+    pub fn slide(&self, from: (f32, f32), by: (f32, f32), half: f32) -> (f32, f32) {
+        self.map.slide(from, by, half, self.woods)
+    }
+}
 
 /// The outdoors. Kept in memory while the hero is inside, so that the map can show it and
 /// stepping out takes no time.
@@ -140,6 +152,7 @@ fn load_world(
     mut commands: Commands,
     mut session: ResMut<Session>,
     country: Option<Res<Country>>,
+    settings: Res<settings::Settings>,
     mut scene: ResMut<NextState<Scene>>,
 ) {
     let seed = session.seed;
@@ -162,13 +175,16 @@ fn load_world(
     let is_safe = if session.aboard().is_some() {
         land.floats(x, y)
     } else {
-        land.fits(x, y, player::HALF_WIDTH)
+        land.fits_among_trees(x, y, player::HALF_WIDTH)
     };
     if !is_safe {
         session.seek_refuge();
         land = enter(session.area);
     }
     commands.insert_resource(Dice(Rng::new(seed ^ session.clock.to_bits() as u64)));
-    commands.insert_resource(Land(land));
+    commands.insert_resource(Land {
+        map: land,
+        woods: settings.woods(),
+    });
     scene.set(Scene::World);
 }

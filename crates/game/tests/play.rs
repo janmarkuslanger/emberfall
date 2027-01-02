@@ -28,7 +28,7 @@ use emberfall_core::skill::SkillId;
 use emberfall_core::theft::{Pocket, STRONGBOXES};
 use emberfall_core::world::distance;
 use emberfall_core::world::{
-    AreaId, AreaMap, BuildingId, CHUNK, Ground, Harbour, PropKind, nearest_village, refuge,
+    AreaId, AreaMap, BuildingId, CHUNK, Ground, Harbour, PropKind, TILE, nearest_village, refuge,
     settlement_area, settlement_centre, tile_centre,
 };
 
@@ -571,6 +571,170 @@ fn slay_a_wolf_without_aiming(name: &str, class: Class) {
     }
     assert!(targeted, "no wolf was targeted");
     assert!(game.session().hero.xp > xp + 10, "no wolf was slain");
+}
+
+/// A tile in the woods with a tree two steps to the east, and more on the same way, but nothing else.
+fn edge_of_the_woods(game: &mut Game) -> (i32, i32) {
+    let map = map_of(game.session().seed, AreaId::Outdoors);
+    let is_edge = |(x, y): (i32, i32)| {
+        let trees = (1..WAY_THROUGH).filter(|dx| map.is_wooded(x + dx, y));
+        (-2..=1).all(|dx| !map.is_solid(x + dx, y))
+            && map.is_wooded(x + 2, y)
+            && trees.count() > 3
+            && (0..WAY_THROUGH + 3).all(|dx| !map.is_solid(x + dx, y) || map.is_wooded(x + dx, y))
+            && map.roaming_foe((x, y), 0.0, Daytime::Day).is_some()
+    };
+    let (x, y) = PlaceId::Hearthvale.info().tile;
+    let tile = (-300..300)
+        .flat_map(|dy| (-300..300).map(move |dx| (x + dx, y + dy)))
+        .find(|tile| is_edge(*tile));
+    let tile = tile.expect("woods around Hearthvale");
+    let goal = Goal {
+        place: PlaceId::Hearthvale,
+        area: AreaId::Outdoors,
+        tile,
+    };
+    travel_to(game, goal);
+    tile
+}
+
+/// How many tiles of woods the hero is to cross.
+const WAY_THROUGH: i32 = 16;
+
+fn banish_foes(game: &mut Game) {
+    let world = game.app.world_mut();
+    let mut foes = world.query_filtered::<Entity, With<Foe>>();
+    for foe in foes.iter(world).collect::<Vec<_>>() {
+        world.despawn(foe);
+    }
+}
+
+/// Walks east for as long as the way through the woods takes without an obstacle.
+fn walk_east(game: &mut Game) -> f32 {
+    let before = game.hero_position().x;
+    let pace = game.session().hero.walk_speed() * 0.016;
+    game.key(KeyCode::KeyD, ButtonState::Pressed);
+    for _ in 0..(WAY_THROUGH as f32 * TILE / pace) as u32 {
+        game.wait(1);
+        banish_foes(game);
+    }
+    game.key(KeyCode::KeyD, ButtonState::Released);
+    (game.hero_position().x - before) / TILE
+}
+
+/// Opens the settings from the game and chooses the line about trees.
+fn toggle_woods(game: &mut Game) {
+    game.press(KeyCode::Escape);
+    (0..3).for_each(|_| game.press(KeyCode::ArrowDown));
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::Settings));
+    (0..2).for_each(|_| game.press(KeyCode::ArrowUp));
+    game.press(KeyCode::Enter);
+    game.press(KeyCode::Escape);
+    assert_eq!(game.page(), None);
+}
+
+#[test]
+fn woods_can_be_crossed_unless_the_player_wants_trees_to_stand_in_the_way() {
+    let mut game = Game::start("woods");
+    game.begin();
+    let start = tile_centre(edge_of_the_woods(&mut game));
+    let way = walk_east(&mut game);
+    assert!(way > WAY_THROUGH as f32 - 1.0, "only {way} tiles");
+
+    toggle_woods(&mut game);
+    game.teleport(start);
+    let way = walk_east(&mut game);
+    assert!(way < 2.0, "went {way} tiles through trees");
+
+    // The choice is kept, and applies to the next start as well.
+    let mut again = Game::start_with(game.saves.clone());
+    again.begin();
+    edge_of_the_woods(&mut again);
+    assert!(walk_east(&mut again) < 2.0);
+    toggle_woods(&mut again);
+    assert!(walk_east(&mut again) > 5.0);
+}
+
+#[test]
+fn whoever_saves_among_trees_wakes_up_there() {
+    let mut game = Game::start("amid-trees");
+    game.begin();
+    let (x, y) = edge_of_the_woods(&mut game);
+    let tree = tile_centre((x + 2, y));
+    game.teleport(tree);
+    for is_open in [true, false] {
+        if !is_open {
+            toggle_woods(&mut game);
+        }
+        let world = game.app.world_mut();
+        world.resource_mut::<NextState<Scene>>().set(Scene::Loading);
+        game.wait(5);
+        let at = game.hero_position().truncate();
+        assert!(at.distance(tree.into()) < 1.0, "{is_open}: {at}");
+    }
+    // Even with trees in the way, nobody is stuck in one.
+    game.key(KeyCode::KeyA, ButtonState::Pressed);
+    game.wait(60);
+    assert!(game.hero_position().x < tree.0 - TILE);
+}
+
+#[test]
+fn a_tree_is_no_cover_for_whoever_stands_right_in_it() {
+    for (name, hero_in_tree) in [("out-of-tree", true), ("into-tree", false)] {
+        let mut game = Game::start(name);
+        game.begin_as(Class::Archer);
+        let (x, y) = edge_of_the_woods(&mut game);
+        let (open, tree) = (tile_centre((x, y)), tile_centre((x + 2, y)));
+        let (hero, foe) = if hero_in_tree {
+            (tree, open)
+        } else {
+            (open, tree)
+        };
+        game.teleport(hero);
+        let at = Vec2::from(foe);
+        // One that neither bites nor runs away.
+        let wolf = Foe::new(FoeKind::Wolf, at, 1.0);
+        let world = game.app.world_mut();
+        let wolf = world
+            .spawn((wolf, Transform::from_translation(at.extend(0.0))))
+            .id();
+        let health = |game: &Game| game.app.world().get::<Foe>(wolf).map(|foe| foe.health);
+        let before = health(&game).unwrap();
+        // Looks that way.
+        game.press(if hero_in_tree {
+            KeyCode::KeyA
+        } else {
+            KeyCode::KeyD
+        });
+        game.mouse(ButtonState::Pressed);
+        game.wait(25);
+        game.mouse(ButtonState::Released);
+        assert!(health(&game).is_none_or(|left| left < before), "{name}");
+    }
+}
+
+#[test]
+fn trees_let_a_hero_behind_them_shine_through() {
+    let mut game = Game::start("shine-through");
+    game.begin();
+    let (x, y) = edge_of_the_woods(&mut game);
+    let (x, y) = tile_centre((x + 2, y));
+    let thinnest = |game: &mut Game| {
+        let world = game.app.world_mut();
+        let mut trees = world.query::<(&Sprite, &Transform)>();
+        let tree = trees
+            .iter(world)
+            .find(|(_, place)| place.translation.truncate() == Vec2::new(x, y - TILE / 2.0 + 1.0));
+        tree.expect("a tree").0.color.alpha()
+    };
+    assert_eq!(thinnest(&mut game), 1.0);
+    game.teleport((x, y));
+    game.wait(30);
+    assert!(thinnest(&mut game) < 0.5);
+    game.teleport((x - 3.0 * TILE, y));
+    game.wait(30);
+    assert_eq!(thinnest(&mut game), 1.0);
 }
 
 #[test]

@@ -356,9 +356,86 @@ fn bodies_stop_at_walls_slide_along_them_and_never_tunnel() {
         map.place(PropKind::Boulder, (cx + 2, cy + y));
     }
     let start = tile_centre((cx, cy));
-    let (x, y) = map.slide(start, (500.0, 10.0), 4.0);
-    assert!(x + 4.0 <= (cx + 2) as f32 * TILE, "went through the wall");
-    assert!(y > start.1, "did not slide along the wall");
+    for woods in [Woods::Dense, Woods::Open] {
+        let (x, y) = map.slide(start, (500.0, 10.0), 4.0, woods);
+        assert!(x + 4.0 <= (cx + 2) as f32 * TILE, "went through the wall");
+        assert!(y > start.1, "did not slide along the wall");
+    }
+}
+
+#[test]
+fn only_trees_make_way_and_only_in_open_woods() {
+    let mut map = outdoors(1);
+    let (x, y) = PlaceId::Hearthvale.info().tile;
+    let start = tile_centre((x, y));
+    let beyond = tile_centre((x + 4, y)).0;
+    let is_held_up = |map: &AreaMap, woods| {
+        let (x, _) = map.slide(start, (4.0 * TILE, 0.0), 4.0, woods);
+        x < beyond
+    };
+    let fence = |map: &mut AreaMap, kind| {
+        for dy in -1..=1 {
+            map.place(kind, (x + 2, y + dy));
+        }
+    };
+    let single = |kind: &PropKind| kind.footprint() == (1, 1) && kind.is_solid();
+    for kind in PropKind::ALL.into_iter().filter(single) {
+        // Whatever stood there before makes room.
+        for dy in -1..=1 {
+            let i = map.index(x + 2, y + dy).unwrap();
+            map.cells[i] = Cell::default();
+        }
+        fence(&mut map, kind);
+        assert!(is_held_up(&map, Woods::Dense), "{kind:?}");
+        assert_eq!(is_held_up(&map, Woods::Open), !kind.is_tree(), "{kind:?}");
+    }
+    // A tree in front of a wall does not open it.
+    fence(&mut map, PropKind::Wall);
+    fence(&mut map, PropKind::Pine);
+    assert!(is_held_up(&map, Woods::Open));
+}
+
+#[test]
+fn whoever_stands_among_trees_gets_out_of_dense_woods_but_not_back_in() {
+    let mut map = outdoors(1);
+    let (x, y) = PlaceId::Hearthvale.info().tile;
+    map.place(PropKind::Oak, (x, y));
+    let amid = tile_centre((x, y));
+    assert!(!map.fits(amid.0, amid.1, 4.0) && map.fits_among_trees(amid.0, amid.1, 4.0));
+    let mut at = amid;
+    for _ in 0..40 {
+        at = map.slide(at, (1.0, 0.0), 4.0, Woods::Dense);
+    }
+    assert!(map.fits(at.0, at.1, 4.0) && at.0 > amid.0 + 30.0);
+    for _ in 0..40 {
+        at = map.slide(at, (-1.0, 0.0), 4.0, Woods::Dense);
+    }
+    assert!(map.fits(at.0, at.1, 4.0), "went back into the tree");
+}
+
+#[test]
+fn a_forest_can_be_crossed_in_a_straight_line() {
+    for seed in [1, 2] {
+        let map = outdoors(seed);
+        // Stretches of woods without rock or water, with so many trees that nobody gets through.
+        const LENGTH: i32 = 60;
+        let is_passable = |x, y| !map.is_solid(x, y) || map.is_wooded(x, y);
+        let stretches: Vec<_> = (SEA..HEIGHT - SEA)
+            .step_by(7)
+            .flat_map(|y| (SEA..HEIGHT - SEA).step_by(64).map(move |x| (x, y)))
+            .filter(|(x, y)| !map.is_solid(*x, *y))
+            .filter(|(x, y)| (*x..=x + LENGTH).all(|x| is_passable(x, *y)))
+            .filter(|(x, y)| (*x..x + LENGTH).filter(|x| map.is_wooded(*x, *y)).count() > 8)
+            .collect();
+        assert!(stretches.len() > 50, "{}", stretches.len());
+        for (x, y) in stretches {
+            let (start, goal) = (tile_centre((x, y)), tile_centre((x + LENGTH, y)));
+            let by = (goal.0 - start.0, 0.0);
+            assert_eq!(map.slide(start, by, 4.0, Woods::Open).1, goal.1);
+            assert!((map.slide(start, by, 4.0, Woods::Open).0 - goal.0).abs() < 0.5);
+            assert!(map.slide(start, by, 4.0, Woods::Dense).0 < goal.0 - TILE);
+        }
+    }
 }
 
 #[test]

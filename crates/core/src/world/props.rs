@@ -258,6 +258,23 @@ impl PropKind {
         matches!(self, Self::Rug | Self::Doormat)
     }
 
+    /// Grows in the wild, or is what is left of something that did.
+    pub fn is_tree(self) -> bool {
+        matches!(
+            self,
+            Self::Pine
+                | Self::SnowyPine
+                | Self::Birch
+                | Self::Oak
+                | Self::AppleTree
+                | Self::AmberTree
+                | Self::Palm
+                | Self::DeadTree
+                | Self::CharredTree
+                | Self::Stump
+        )
+    }
+
     /// What people call a building.
     pub fn label(self) -> &'static str {
         match self {

@@ -9,7 +9,7 @@ use emberfall_core::world::CHUNK;
 
 use crate::actor::{Actor, shadow, standing_at};
 use crate::art::{Art, Look, Poses};
-use crate::combat::{Shot, ShotKind, Strike, hits_terrain, spawn_slash};
+use crate::combat::{Shot, ShotKind, Strike, hits_terrain, spawn_slash, tile_below};
 use crate::controls::{Control, Controls};
 use crate::foes::Foe;
 use crate::held::{Armed, SWING_SECONDS, Stance, arm};
@@ -270,12 +270,15 @@ fn aim(
     }
 }
 
-/// Whether a shot between two points would not hit terrain.
+/// Whether a shot between two points would not hit terrain. The trees that somebody stands among are
+/// no cover.
 pub fn sees(land: &Land, from: Vec2, to: Vec2) -> bool {
     let steps = (from.distance(to) / 6.0).ceil().max(1.0);
+    let ends = [from, to].map(tile_below);
     (0..steps as i32).all(|step| {
         let at = from.lerp(to, step as f32 / steps);
-        !hits_terrain(land, at)
+        let (x, y) = tile_below(at);
+        !hits_terrain(land, at) || land.is_wooded(x, y) && ends.contains(&(x, y))
     })
 }
 
@@ -486,3 +489,32 @@ fn show_weapon(session: Res<Session>, mut player: Single<(&Player, &mut Armed)>)
 
 /// Distance in world units beyond which nothing is ever on screen.
 pub const OUT_OF_SIGHT: f32 = CHUNK as f32 * emberfall_core::world::TILE * 1.2;
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use emberfall_core::world::{AreaId, AreaMap, Woods, tile_centre};
+
+    #[test]
+    fn trees_are_cover_for_whoever_stands_behind_them_but_not_in_them() {
+        let land = Land {
+            map: Arc::new(AreaMap::generate(1, AreaId::Outdoors)),
+            woods: Woods::Open,
+        };
+        let is_open = |x, y| !land.is_solid(x, y);
+        // A pine or the like, with nothing else around.
+        let (x, y) = (700..1200)
+            .flat_map(|y| (700..1200).map(move |x| (x, y)))
+            .find(|(x, y)| {
+                land.is_wooded(*x, *y)
+                    && land.blocks_shots(tile_centre((*x, *y)).0, tile_centre((*x, *y)).1)
+                    && [-3, -2, -1, 1, 2, 3].iter().all(|dx| is_open(x + dx, *y))
+            })
+            .unwrap();
+        let chest = |dx| Vec2::from(tile_centre((x + dx, y))) + Vec2::Y * CHEST_HEIGHT;
+        assert!(!sees(&land, chest(-3), chest(3)) && !sees(&land, chest(3), chest(-3)));
+        assert!(sees(&land, chest(-3), chest(0)) && sees(&land, chest(0), chest(3)));
+    }
+}

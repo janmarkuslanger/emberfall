@@ -2,7 +2,10 @@
 
 use bevy::prelude::*;
 use bevy::window::{MonitorSelection, PrimaryWindow, WindowMode};
+use emberfall_core::world::Woods;
 use serde::{Deserialize, Serialize};
+
+use crate::Land;
 
 /// How loud something is, from silence to `Volume::FULL`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,6 +62,17 @@ pub struct Settings {
     pub quest_list: bool,
     /// Whether the hero is also saved without being asked.
     pub autosave: bool,
+    /// Whether one can walk through trees instead of around them.
+    pub open_woods: bool,
+}
+
+impl Settings {
+    pub fn woods(&self) -> Woods {
+        match self.open_woods {
+            true => Woods::Open,
+            false => Woods::Dense,
+        }
+    }
 }
 
 impl Default for Settings {
@@ -70,13 +84,23 @@ impl Default for Settings {
             minimap: true,
             quest_list: true,
             autosave: true,
+            open_woods: true,
         }
     }
 }
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Settings>()
-        .add_systems(Update, size_window.run_if(resource_changed::<Settings>));
+    app.init_resource::<Settings>().add_systems(
+        Update,
+        (size_window, open_woods).run_if(resource_changed::<Settings>),
+    );
+}
+
+fn open_woods(settings: Res<Settings>, land: Option<ResMut<Land>>) {
+    if let Some(mut land) = land {
+        // It is still the same land, and nobody has just arrived there.
+        land.bypass_change_detection().woods = settings.woods();
+    }
 }
 
 fn size_window(settings: Res<Settings>, mut windows: Query<&mut Window, With<PrimaryWindow>>) {

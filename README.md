@@ -235,6 +235,11 @@ asleep, calls for the watch; if it works, their pockets are empty for good. Chil
 
 Trails that leave the roads show as gaps between the trees. They lead to places worth finding.
 
+Nobody has to keep to them: one can walk right through trees, and so can whoever follows or hunts the
+hero. Trees still stop arrows and spells, except for those who stand right in one. To have to walk
+around them, turn **Walk through trees** off in the settings. Walls, rock, boulders and water are in the
+way in any case.
+
 ## Controls
 
 | Default key      | Action                     |
@@ -265,8 +270,8 @@ of country, cities, villages, houses, caves, ruins and the land of the orcs have
 they notice you, and in a fight somebody shouts now and then. All sounds are made in code, like the music.
 
 **Settings** in the title or pause menu sets the volume of music and sounds and turns full screen, the
-small map, the quest list and autosave on and off. The choice is kept in `settings.json` beside the saves and
-applies to every hero.
+small map, the quest list, autosave and walking through trees on and off. The choice is kept in
+`settings.json` beside the saves and applies to every hero.
 
 Menus work with the mouse, with the arrow keys and Enter, or with the keys for walking and E, so the
 left hand can stay on WASD.

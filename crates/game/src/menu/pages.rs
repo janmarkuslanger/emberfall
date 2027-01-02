@@ -180,6 +180,7 @@ pub enum Action {
     ToggleMinimap,
     ToggleQuestList,
     ToggleAutosave,
+    ToggleWoods,
     ResetKeys,
 }
 
@@ -546,6 +547,10 @@ fn choices(settings: &Settings, back: Page) -> View {
         .row(
             format!("Autosave:  {}", on_or_off(settings.autosave)),
             Action::ToggleAutosave,
+        )
+        .row(
+            format!("Walk through trees:  {}", on_or_off(settings.open_woods)),
+            Action::ToggleWoods,
         )
         .row("Back", Action::Open(back))
 }

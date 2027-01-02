@@ -341,6 +341,10 @@ fn carry_out(
                 settings.autosave = !settings.autosave;
                 keep_settings(&saves, &settings, &mut menu);
             }
+            Action::ToggleWoods => {
+                settings.open_woods = !settings.open_woods;
+                keep_settings(&saves, &settings, &mut menu);
+            }
             Action::ResetKeys => {
                 *bindings = Bindings::default();
                 keep_keys(&saves, &bindings, &mut menu);

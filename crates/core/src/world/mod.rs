@@ -46,6 +46,18 @@ struct Cell {
     solid: bool,
     /// Stops arrows and spells. Water is solid but not opaque.
     opaque: bool,
+    /// Is only solid because a tree stands there.
+    wooded: bool,
+}
+
+/// Whether trees hold up those who walk.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Woods {
+    /// Everybody has to go around them.
+    Dense,
+    /// Everybody finds a way between the branches.
+    #[default]
+    Open,
 }
 
 /// What falls from the sky.
@@ -100,6 +112,13 @@ fn glide(from: (f32, f32), by: (f32, f32), is_allowed: impl Fn(f32, f32) -> bool
         }
     }
     (x, y)
+}
+
+/// The tiles that a square body of half-width `half` stands on.
+fn under(x: f32, y: f32, half: f32) -> impl Iterator<Item = (i32, i32)> {
+    let (left, bottom) = tile_at(x - half, y - half);
+    let (right, top) = tile_at(x + half, y + half);
+    (bottom..=top).flat_map(move |y| (left..=right).map(move |x| (x, y)))
 }
 
 fn footprint(kind: PropKind, tile: (i32, i32)) -> impl Iterator<Item = (i32, i32)> {
@@ -183,6 +202,11 @@ impl AreaMap {
         self.index(x, y).is_none_or(|i| self.cells[i].solid)
     }
 
+    /// Whether a tree, and nothing else, is in the way on a tile.
+    pub fn is_wooded(&self, x: i32, y: i32) -> bool {
+        self.index(x, y).is_some_and(|i| self.cells[i].wooded)
+    }
+
     pub fn blocks_shots(&self, x: f32, y: f32) -> bool {
         let (x, y) = tile_at(x, y);
         self.index(x, y).is_none_or(|i| self.cells[i].opaque)
@@ -227,8 +251,13 @@ impl AreaMap {
     }
 
     /// Moves a square body of half-width `half` as far as the terrain allows, sliding along walls.
-    pub fn slide(&self, from: (f32, f32), by: (f32, f32), half: f32) -> (f32, f32) {
-        glide(from, by, |x, y| self.fits(x, y, half))
+    /// Whoever already stands among trees can leave them, even if the woods are dense.
+    pub fn slide(&self, from: (f32, f32), by: (f32, f32), half: f32, woods: Woods) -> (f32, f32) {
+        let minds_trees = woods == Woods::Dense && self.fits(from.0, from.1, half);
+        glide(from, by, |x, y| match minds_trees {
+            true => self.fits(x, y, half),
+            false => self.fits_among_trees(x, y, half),
+        })
     }
 
     /// Moves a boat as far as there is water.
@@ -269,11 +298,14 @@ impl AreaMap {
         })
     }
 
-    /// Whether a square body can stand at a position.
+    /// Whether a square body can stand at a position without touching anything.
     pub fn fits(&self, x: f32, y: f32, half: f32) -> bool {
-        let (left, bottom) = tile_at(x - half, y - half);
-        let (right, top) = tile_at(x + half, y + half);
-        (bottom..=top).all(|ty| (left..=right).all(|tx| !self.is_solid(tx, ty)))
+        under(x, y, half).all(|(x, y)| !self.is_solid(x, y))
+    }
+
+    /// Whether a square body can stand at a position if it does not mind trees.
+    pub fn fits_among_trees(&self, x: f32, y: f32, half: f32) -> bool {
+        under(x, y, half).all(|(x, y)| !self.is_solid(x, y) || self.is_wooded(x, y))
     }
 
     /// The common foe that roams the given tile, if any. `roll` is uniform in `0.0..1.0`. People
@@ -347,6 +379,7 @@ impl AreaMap {
             .map(|ground| Cell {
                 solid: ground.is_solid(),
                 opaque: ground.is_opaque(),
+                wooded: false,
             })
             .collect();
     }
@@ -360,13 +393,14 @@ impl AreaMap {
         if !kind.is_solid() {
             return;
         }
-        let cell = Cell {
-            solid: true,
-            opaque: kind.is_opaque(),
-        };
         for (x, y) in footprint(kind, tile) {
             if let Some(i) = self.index(x, y) {
-                self.cells[i] = cell;
+                self.cells[i] = Cell {
+                    solid: true,
+                    opaque: kind.is_opaque(),
+                    // A tree in front of a wall does not open it.
+                    wooded: kind.is_tree() && (!self.cells[i].solid || self.cells[i].wooded),
+                };
             }
         }
     }

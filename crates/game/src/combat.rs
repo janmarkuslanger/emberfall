@@ -6,7 +6,7 @@ use emberfall_core::places::PlaceId;
 use emberfall_core::quest::{Deed, Outcome};
 use emberfall_core::weapon::{Element, WeaponKind};
 
-use emberfall_core::world::AreaMap;
+use emberfall_core::world::{AreaMap, tile_at};
 
 use crate::art::{Art, element_colour};
 use crate::foes::Foe;
@@ -69,6 +69,8 @@ pub struct Shot {
     range: f32,
     damage: f32,
     hostile: bool,
+    /// Whether it has left the trees that it was shot from.
+    is_clear: bool,
     /// Foes a piercing shot has already passed through.
     struck: Vec<Entity>,
 }
@@ -80,6 +82,11 @@ const FLIGHT_HEIGHT: f32 = 9.0;
 /// a cliff on the screen has their chest drawn over the rock, but is not inside it.
 pub fn hits_terrain(land: &AreaMap, at: Vec2) -> bool {
     land.blocks_shots(at.x, at.y - FLIGHT_HEIGHT)
+}
+
+/// The tile that something in the air is above.
+pub fn tile_below(at: Vec2) -> (i32, i32) {
+    tile_at(at.x, at.y - FLIGHT_HEIGHT)
 }
 
 impl ShotKind {
@@ -148,6 +155,7 @@ impl Shot {
                 range,
                 damage,
                 hostile,
+                is_clear: false,
                 struck: Vec::new(),
             },
         ));
@@ -291,7 +299,19 @@ fn fly(
         shot.range -= step.length();
         let at = transform.translation.truncate();
         let direction = shot.velocity.normalize_or_zero();
-        let mut spent = shot.range <= 0.0 || hits_terrain(&land, at);
+        // Whoever stands among trees can shoot out of them, and can be hit there.
+        let tile = tile_below(at);
+        let is_wooded = land.is_wooded(tile.0, tile.1);
+        shot.is_clear |= !is_wooded;
+        let is_there = |body: Vec2| tile_below(body) == tile;
+        let passes_tree = is_wooded
+            && (!shot.is_clear
+                || if shot.hostile {
+                    is_there(heart)
+                } else {
+                    foes.iter().any(|(_, foe, at)| is_there(foe.centre(at)))
+                });
+        let mut spent = shot.range <= 0.0 || hits_terrain(&land, at) && !passes_tree;
 
         if shot.hostile {
             if at.distance(heart) < 9.0 {

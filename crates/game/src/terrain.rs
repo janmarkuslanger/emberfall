@@ -6,12 +6,15 @@ use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use emberfall_core::daytime::{Bedding, is_between, sunlight};
 use emberfall_core::noise::hash_unit;
-use emberfall_core::world::{CHUNK, Ground, HEARTH, HEIGHT, Prop, PropKind, TILE, WIDTH, tile_at};
+use emberfall_core::world::{
+    CHUNK, Ground, HEARTH, HEIGHT, Prop, PropKind, TILE, WIDTH, Woods, tile_at,
+};
 
 use crate::actor::standing_at;
 use crate::art::{Art, Canvas, Finish, Rgb, shade};
 use crate::folk::Interactable;
 use crate::light::{LIGHTS_OUT, Light};
+use crate::player::Player;
 use crate::routines::is_free_bed;
 use crate::{Country, Land, Play, Scene, Session};
 
@@ -36,7 +39,9 @@ pub fn plugin(app: &mut App) {
         .add_systems(OnEnter(Scene::World), (unroll, stream_chunks).chain())
         .add_systems(
             Update,
-            (stream_chunks, tend_lights).chain().in_set(Play::Present),
+            (stream_chunks, tend_lights, thin_out)
+                .chain()
+                .in_set(Play::Present),
         );
 }
 
@@ -139,6 +144,9 @@ fn spawn_chunk(
                         early: hash_unit(1, prop.tile.0, prop.tile.1) * 0.8,
                     });
                 }
+                if prop.kind.is_tree() {
+                    entity.insert(Tree);
+                }
                 if let Some(light) = prop_light(prop.kind) {
                     entity.insert(light);
                 }
@@ -201,6 +209,43 @@ fn tend_lights(session: Res<Session>, mut windows: Query<(&Windows, &mut Sprite)
         };
         if sprite.image != *image {
             sprite.image = image.clone();
+        }
+    }
+}
+
+/// Something that the hero can disappear behind while walking through the woods.
+#[derive(Component)]
+struct Tree;
+
+/// How much is left to see of a tree that hides the hero, and how much of it goes or comes back per
+/// second.
+const THIN: f32 = 0.42;
+const THINNING: f32 = 3.5;
+/// Half the width of the hero.
+const FIGURE: f32 = 6.0;
+
+/// Trees let the hero shine through if one can walk among them.
+fn thin_out(
+    time: Res<Time>,
+    land: Res<Land>,
+    images: Res<Assets<Image>>,
+    player: Single<&Transform, With<Player>>,
+    mut trees: Query<(&mut Sprite, &Transform), (With<Tree>, Without<Player>)>,
+) {
+    let hero = player.translation.truncate();
+    for (mut sprite, place) in &mut trees {
+        let (away, now) = (hero - place.translation.truncate(), sprite.color.alpha());
+        let size = images
+            .get(&sprite.image)
+            .map_or(Vec2::ZERO, Image::size_f32);
+        let hides = land.woods == Woods::Open
+            && away.x.abs() < size.x / 2.0 + FIGURE
+            && (0.0..size.y).contains(&away.y);
+        let goal = if hides { THIN } else { 1.0 };
+        if now != goal {
+            let step = THINNING * time.delta_secs();
+            let alpha = now + (goal - now).clamp(-step, step);
+            sprite.color.set_alpha(alpha);
         }
     }
 }
