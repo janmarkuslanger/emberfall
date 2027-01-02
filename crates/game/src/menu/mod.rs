@@ -231,10 +231,10 @@ fn shortcuts(
             continue;
         }
         let is_map = |page: &Page| matches!(page, Page::Map(_) | Page::Waylights);
-        if menu
-            .page()
-            .is_some_and(|open| *open == page || is_map(open) && is_map(&page))
-        {
+        let is_log = |page: &Page| matches!(page, Page::Journal | Page::FinishedQuests);
+        if menu.page().is_some_and(|open| {
+            *open == page || is_map(open) && is_map(&page) || is_log(open) && is_log(&page)
+        }) {
             menu.close();
         } else if matches!(
             menu.page(),
@@ -245,7 +245,9 @@ fn shortcuts(
                     | Page::Skills
                     | Page::Skill(_)
                     | Page::Journal
+                    | Page::FinishedQuests
                     | Page::Entry(_)
+                    | Page::History(_)
                     | Page::Guilds
                     | Page::Guild(_)
                     | Page::Item(_)
@@ -415,7 +417,7 @@ fn carry_out(
                         }
                         menu.close();
                     }
-                    Action::Track(quest) => session.tracked = Some(*quest),
+                    Action::Follow(quest) => session.tracked = *quest,
                     Action::Take(id, number) => {
                         if let Some(spoil) = session.loot(*id, *number) {
                             toasts.found(spoil);

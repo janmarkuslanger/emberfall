@@ -98,6 +98,7 @@ pub fn from_json(text: &str) -> Result<Adventure, SaveError> {
     if header.version < 9 {
         body.adventure.recall_cities();
     }
+    body.adventure.journal.recall();
     body.adventure.catch_up();
     Ok(body.adventure)
 }

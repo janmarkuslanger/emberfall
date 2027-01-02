@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+use super::memory::{self, Episode, Memory};
 use super::{Companion, Ending, Find, Goal, Meeting, Outcome, QuestId, Stage, Task, To};
 use crate::foe::FoeKind;
 use crate::items::ItemId;
@@ -46,6 +47,15 @@ struct Trail {
     /// What has happened on the road.
     #[serde(default)]
     met: BTreeSet<usize>,
+    /// What was said, in that order. Saves from before it was written down lack this.
+    #[serde(default)]
+    memories: Option<Vec<Memory>>,
+}
+
+impl Trail {
+    fn remember(&mut self, memory: Memory) {
+        self.memories.get_or_insert_default().push(memory);
+    }
 }
 
 impl Default for Trail {
@@ -55,6 +65,7 @@ impl Default for Trail {
             done: BTreeSet::new(),
             ending: 0,
             met: BTreeSet::new(),
+            memories: Some(vec![]),
         }
     }
 }
@@ -231,7 +242,50 @@ impl Journal {
 
     /// Remembers that something on the road has happened.
     pub fn meet(&mut self, quest: QuestId, number: usize) {
-        self.trails.entry(quest).or_default().met.insert(number);
+        let trail = self.trails.entry(quest).or_default();
+        let encounter = quest.info().road.get(number);
+        if trail.met.insert(number)
+            && encounter.is_some_and(|e| matches!(e.meeting, Meeting::Runner(..)))
+        {
+            trail.remember(Memory::Runner(number));
+        }
+    }
+
+    /// Everything that was said and found out because of a quest, the oldest first.
+    pub fn episodes(&self, quest: QuestId) -> Vec<Episode> {
+        let trail = self.trails.get(&quest);
+        let memories = trail.and_then(|trail| trail.memories.as_ref());
+        let info = quest.info();
+        let told = memories.into_iter().flatten();
+        told.filter_map(|memory| memory.tell(&info)).collect()
+    }
+
+    /// Fills in what was said before it was written down, as far as the way of each quest tells.
+    pub(crate) fn recall(&mut self) {
+        // The oldest files have no trail for quests that are still at their beginning.
+        let active: Vec<_> = self.active().collect();
+        for quest in active {
+            self.trails.entry(quest).or_insert_with(|| Trail {
+                memories: None,
+                ..Trail::default()
+            });
+        }
+        let endings: Vec<_> = self
+            .trails
+            .keys()
+            .map(|q| (*q, self.ending_of(*q)))
+            .collect();
+        for (quest, ending) in endings {
+            let Some(trail) = self.trails.get_mut(&quest) else {
+                continue;
+            };
+            if trail.memories.is_none() {
+                let met: Vec<_> = trail.met.iter().copied().collect();
+                let done = trail.done.iter().copied();
+                let told = memory::recall(&quest.info(), &trail.stages, done, ending, &met);
+                trail.memories = Some(told);
+            }
+        }
     }
 
     /// The tasks of the current stage with their numbers and whether each is done.
@@ -312,7 +366,9 @@ impl Journal {
         let available = self.is_available(quest, level);
         if available {
             self.quests.insert(quest, QuestState::Active { count: 0 });
-            self.trails.insert(quest, Trail::default());
+            let mut trail = Trail::default();
+            trail.remember(Memory::Beginning);
+            self.trails.insert(quest, trail);
             let find = quest.info().find;
             self.items.extend(find.and_then(|find| find.item));
         }
@@ -373,7 +429,16 @@ impl Journal {
         if let Task::Hand(_, _, item) = task {
             self.items.remove(item);
         }
-        self.trails.entry(quest).or_default().done.insert(number);
+        let stage = self.stage(quest).unwrap_or(0);
+        let trail = self.trails.entry(quest).or_default();
+        trail.done.insert(number);
+        if memory::is_memorable(task) {
+            trail.remember(Memory::Task {
+                stage,
+                task: number,
+                reply,
+            });
+        }
         if to == To::Next {
             return self.advance();
         }

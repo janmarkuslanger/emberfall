@@ -4,9 +4,11 @@
 //! Decisions can lead to different stages and endings.
 
 mod journal;
+mod memory;
 mod tales;
 
 pub use journal::{Deed, Event, Journal, QuestState};
+pub use memory::{Episode, Line, Scene};
 
 use crate::catalogue::catalogue;
 use crate::foe::FoeKind;

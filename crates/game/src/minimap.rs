@@ -16,10 +16,7 @@ use crate::{Play, Session};
 const EDGE: f32 = 168.0;
 const REACH: f32 = 112.0;
 
-const GOAL: Color = Color::srgb(0.95, 0.82, 0.5);
-/// What a goal turns into while it blinks, and how often in a second.
-const FLASH: Color = Color::srgb(1.0, 0.97, 0.82);
-const BLINKING: f32 = 1.1;
+const GOAL: Color = Color::srgb(1.0, 0.84, 0.36);
 const TOWN: Color = Color::srgb(0.85, 0.85, 0.88);
 const PLACE: Color = Color::srgb(0.66, 0.66, 0.7);
 const HERO: Color = Color::srgb(0.9, 0.2, 0.2);
@@ -38,9 +35,6 @@ struct Fog(Option<Survey>);
 #[derive(Component, Default)]
 struct Pins(Vec<Pin>);
 
-#[derive(Component)]
-struct GoalPin;
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Pin {
     /// Pixels from the south-western corner.
@@ -52,7 +46,7 @@ struct Pin {
 pub fn plugin(app: &mut App) {
     app.add_systems(
         Update,
-        (show, lift_fog, scroll, set_pins, blink)
+        (show, lift_fog, scroll, set_pins)
             .chain()
             .in_set(Play::Present),
     );
@@ -135,7 +129,9 @@ fn set_pins(mut commands: Commands, session: Res<Session>, layer: Single<(Entity
         .despawn_related::<Children>()
         .with_children(|layer| {
             for pin in &wanted {
-                let mut shown = layer.spawn((
+                // Goals are easy to find at a glance: round and larger than everything else.
+                let radius = if pin.colour == GOAL { pin.size } else { 0.0 };
+                layer.spawn((
                     Node {
                         position_type: PositionType::Absolute,
                         left: px(pin.at.x - pin.size / 2.0),
@@ -143,25 +139,15 @@ fn set_pins(mut commands: Commands, session: Res<Session>, layer: Single<(Entity
                         width: px(pin.size),
                         height: px(pin.size),
                         border: UiRect::all(px(1)),
+                        border_radius: BorderRadius::all(px(radius / 2.0)),
                         ..default()
                     },
                     BackgroundColor(pin.colour),
                     BorderColor::from(Color::BLACK),
                 ));
-                if pin.colour == GOAL {
-                    shown.insert(GoalPin);
-                }
             }
         });
     shown.0 = wanted;
-}
-
-/// Makes goals easy to find at a glance.
-fn blink(time: Res<Time>, mut goals: Query<&mut BackgroundColor, With<GoalPin>>) {
-    let light = 0.5 + 0.5 * (time.elapsed_secs() * std::f32::consts::TAU * BLINKING).sin();
-    for mut colour in &mut goals {
-        colour.0 = GOAL.mix(&FLASH, light).with_alpha(0.35 + 0.65 * light);
-    }
 }
 
 /// Places the hero knows nearby, goals in whatever distance, and the hero in the middle.
@@ -186,7 +172,7 @@ fn pins(adventure: &Adventure) -> Vec<Pin> {
     }
     for way in ways(adventure) {
         // A goal out of reach waits at the edge, in its direction.
-        let size = 10.0;
+        let size = 13.0;
         let at = within((way / TILE / REACH + 0.5) * EDGE, size).round();
         let goal = Pin {
             at,

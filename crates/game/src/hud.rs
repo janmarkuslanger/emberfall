@@ -445,7 +445,7 @@ fn nearest(adventure: &Adventure, goals: Vec<Goal>) -> Option<Route> {
 }
 
 /// Where what the hero follows can be done, or else where the main story goes on.
-fn goals(adventure: &Adventure) -> Vec<Goal> {
+pub fn goals(adventure: &Adventure) -> Vec<Goal> {
     match adventure.tracked {
         Some(quest) => adventure.journal.goals(quest),
         None => next_chapter(adventure)

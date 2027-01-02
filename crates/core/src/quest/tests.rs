@@ -750,3 +750,120 @@ fn nobody_from_the_far_countries_is_in_two_places_at_once() {
         check(journal, quest);
     }
 }
+
+/// The same journal as a file from before conversations were written down has it.
+fn forgotten(journal: &Journal) -> Journal {
+    let mut file = serde_json::to_value(journal).unwrap();
+    for trail in file["trails"].as_object_mut().unwrap().values_mut() {
+        assert!(trail.as_object_mut().unwrap().remove("memories").is_some());
+    }
+    serde_json::from_value(file).unwrap()
+}
+
+#[test]
+fn what_was_said_and_answered_can_be_read_again_in_order() {
+    let (quest, mut journal) = (QuestId::BloodOnTheCobbles, Journal::default());
+    journal.skip(QuestId::TheNightItFlewOver);
+    for earlier in required(quest) {
+        journal.skip(earlier);
+    }
+    assert!(journal.accept(quest, EXPERT));
+    let info = quest.info();
+    let mut expected = vec![(Scene::With(info.giver), info.accept)];
+    while let Some((number, task)) = journal.open_tasks(quest).next() {
+        let scene = match task.conversation() {
+            Some((person, _)) => Some(Scene::With(person)),
+            None => task.search().map(|search| Scene::At(search.what)),
+        };
+        let reply = task.replies().get(1);
+        let last = match task.conversation().and_then(|(_, says)| says.last()) {
+            _ if reply.is_some() => reply.unwrap().answer,
+            Some(Say::Them(text) | Say::You(text)) => text,
+            None => task.search().map_or("", |search| search.text),
+        };
+        expected.extend(scene.map(|scene| (scene, last)));
+        perform(&mut journal, quest, number, 1);
+    }
+    let told: Vec<_> = journal.episodes(quest);
+    let ends: Vec<_> = told
+        .iter()
+        .map(|episode| match episode.lines.last().unwrap() {
+            Line::Said(Say::Them(text) | Say::You(text)) => (episode.scene, *text),
+            Line::Seen(text) | Line::Decided(text) => (episode.scene, *text),
+            Line::Forgotten => panic!("{episode:?}"),
+        })
+        .collect();
+    assert_eq!(ends, expected);
+    // The hero's own answer stands right before what was said to it.
+    let decision = told.iter().find(|episode| {
+        let mine = |line: &Line| matches!(line, Line::Said(Say::You(_)));
+        episode.lines.iter().rev().nth(1).is_some_and(mine) && episode.lines.len() > 2
+    });
+    assert!(decision.is_some());
+}
+
+/// How much an old journal recalls of a quest, and how much there was. Nothing is made up.
+fn recalled(journal: &Journal, quest: QuestId) -> (usize, usize) {
+    let mut old = forgotten(journal);
+    assert!(old.episodes(quest).is_empty());
+    old.recall();
+    let (told, truth) = (old.episodes(quest), journal.episodes(quest));
+    for episode in &told {
+        let mut says = episode.lines.clone();
+        says.retain(|line| *line != Line::Forgotten);
+        let is_true = truth
+            .iter()
+            .any(|real| real.scene == episode.scene && real.lines.starts_with(&says));
+        assert!(is_true, "{quest:?}: {episode:?}");
+    }
+    (told.len(), truth.len())
+}
+
+#[test]
+fn old_journals_recall_what_must_have_been_said_and_invent_nothing() {
+    let (mut told, mut truth) = (0, 0);
+    for quest in QuestId::ALL {
+        let mut fresh = Journal::default();
+        for earlier in required(quest) {
+            fresh.quests.insert(earlier, QuestState::Done);
+        }
+        assert!(fresh.accept(quest, EXPERT));
+        // Always the same sort of answer is enough to come by every kind of turn.
+        for choice in 0..3 {
+            let mut journal = fresh.clone();
+            loop {
+                let (some, all) = recalled(&journal, quest);
+                (told, truth) = (told + some, truth + all);
+                let Some((number, task)) = journal.open_tasks(quest).next() else {
+                    break;
+                };
+                let last = task.replies().len().saturating_sub(1);
+                perform(&mut journal, quest, number, choice.min(last));
+            }
+        }
+    }
+    assert!(told * 10 > truth * 9, "{told} of {truth}");
+}
+
+#[test]
+fn somebody_who_ran_after_the_hero_is_remembered_and_an_ambush_is_not() {
+    for quest in QuestId::ALL {
+        for (number, encounter) in quest.info().road.iter().enumerate() {
+            let mut journal = Journal::default();
+            for earlier in required(quest) {
+                journal.skip(earlier);
+            }
+            assert!(journal.accept(quest, EXPERT));
+            let before = journal.episodes(quest).len();
+            (0..2).for_each(|_| journal.meet(quest, number));
+            let added = &journal.episodes(quest)[before..];
+            match encounter.meeting {
+                Meeting::Runner(person, _) => {
+                    assert_eq!(added.len(), 1);
+                    assert_eq!(added[0].scene, Scene::With(person));
+                }
+                Meeting::Attack(..) => assert!(added.is_empty()),
+            }
+        }
+    }
+}
