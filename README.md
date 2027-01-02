@@ -79,8 +79,10 @@ afterwards.
 - Every new hero comes back from the dead. How that happened is told once, in half a minute, before the
   game begins; it cannot be skipped.
 - The main story begins in Hearthvale, just after orcs have attacked it with a dragon ahead of them. It
-  leads to the dragon, to the camps on the coast and over the sea to the warlord, at level 28. Its first quest teaches the game and shows the keys on the way. The
-  quest log and the display in the top right corner say with whom the story goes on.
+  leads to the dragon, to the camps on the coast, to the dead, who do not stay in their graves without
+  the dragon, and over the sea to the warlord, at level 30. He would like the dead to row for him, and
+  nobody gets to fight him before that is settled. The first quest teaches the game and shows the keys on
+  the way. The quest log and the display in the top right corner say with whom the story goes on.
 - **!** above somebody means a new quest, **?** that a quest needs them. Some people call out to you as
   you pass. Some only trust a hero of a certain level.
 - Eight quests lead to the islands and under them. Some stay on one island; others begin on the mainland,
@@ -88,8 +90,8 @@ afterwards.
 - In the far countries, more than twenty quests begin without anybody asking: with a letter on a body, a dead
   rider by the wayside, a skull with fresh paint. Look at what gives off a faint light, and search
   the fallen. Some strangers in the cities have heard of such things.
-- Long quests wait for heroes from level 12 on. Six of them tell what the wyrm had
-  been guarding before the orcs put a collar on it.
+- Long quests wait for heroes from level 12 on. Six of them belong to the main story and tell what the
+  wyrm had been guarding before the orcs put a collar on it.
   Their foes are far stronger than what roams the land.
 - Not everybody who is kind to you is a friend. Some turn on you, and there are hints for those who look
   closely.
@@ -266,7 +268,8 @@ and applies to every hero.
 Whatever you would talk to, open or pick with E has a bright outline.
 
 Bows, magic and mages aim at the nearest foe in sight, marked by a ring on the ground. Every kind
-of country, cities, villages, houses, caves, ruins and the land of the orcs have music of their own. Foes call out when
+of country, cities, villages, houses, caves, ruins and the land of the orcs have music of their own, and under the
+open sky it gives way to a more threatening one when it gets dark. Foes call out when
 they notice you, and in a fight somebody shouts now and then. All sounds are made in code, like the music.
 
 **Settings** in the title or pause menu sets the volume of music and sounds and turns full screen, the
