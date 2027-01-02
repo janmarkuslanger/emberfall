@@ -78,7 +78,7 @@ pub const MANA_POTION_PRICE: u32 = 15;
 pub fn small_talk(area: AreaId, pick: usize, daytime: Daytime) -> &'static str {
     const NIGHT: [&str; 6] = [
         "Everybody decent is asleep. I do not know what that makes the two of us.",
-        "Doors open again at six. Until then there is the inn, and there is the cold.",
+        "Knock all you like. Until it is light there is the inn, and there is the cold.",
         "I do not sleep. I have tried it. It was full of people.",
         "Something howled by the gate just now. I have decided that it was a dog.",
         "If you are looking for somebody, come back when it is light. They will not thank you now.",
@@ -86,6 +86,16 @@ pub fn small_talk(area: AreaId, pick: usize, daytime: Daytime) -> &'static str {
     ];
     if daytime == Daytime::Night && !matches!(area, AreaId::Interior(_)) {
         return NIGHT[pick / 7 % NIGHT.len()];
+    }
+    const EVENING: [&str; 5] = [
+        "I am on my way home. So should you be, if you have one.",
+        "Once it is dark, nobody here opens a door. Not even to me, and I live here.",
+        "The traders are packing up. They do not like to count coins by candle.",
+        "Ask at the inn if you need a bed. They never close. I think they have lost the key.",
+        "Whatever you want from people, want it before they go to bed.",
+    ];
+    if daytime == Daytime::Evening && pick % 3 == 1 {
+        return EVENING[pick / 3 % EVENING.len()];
     }
     const CITY: [&str; 6] = [
         "Stay inside the walls after dark. That is all the wisdom I have.",

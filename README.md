@@ -26,21 +26,10 @@ A small map in the corner shows what is close by and which way your goal lies; N
 
 ## Day and night
 
-A day lasts half an hour. The clock in the top right corner shows the time.
-
-- **People sleep.** Between eight and eleven in the evening they go home and to bed, and most of them
-  are up again by seven. Nobody who is asleep gives or ends a quest: the quest display says until when.
-  Lamplighters and astronomers sleep by day instead. Innkeepers and the guards at the gates are
-  always up.
-- **Doors are locked** from 22:00 to 6:00. Inns, temples, barracks and barns stay open, and so does a
-  house in which somebody is still up. Whoever has learned to pick locks gets in anyway, and a sleeper
-  notices less when somebody reaches into their pocket.
-- **Traders** sell from 8:00 to 20:00, innkeepers at any hour.
-- **Nights are dangerous.** Bandits roam by day. By night there are more wolves and more of the dead,
-  they are stronger, and they are worth more.
-- **Sleep** until morning, noon, evening or night: at an inn for some gold, in a bed that belongs to
-  nobody, in the hay or by a campfire. The better the bed, the faster your wounds heal. Nobody sleeps
-  with a foe close by.
+A day lasts half an hour, and the clock in the top right corner shows the time. People have a life of
+their own: they work, go home and sleep, and so do most of the things that want to kill you. Nobody
+tells you who is up when. Look at the windows, listen to the people in the street and remember where
+you have knocked in vain. If you have to wait for the morning, there are inns, hay and campfires.
 
 ## Quests
 
@@ -146,7 +135,7 @@ take a point each on the skill page:
 | Iron Skin   | Ironmoor              | 3     | Less damage taken                         |
 | Quick Step  | Ironmoor              | 2     | Dash again sooner                         |
 | Discipline  | Highspire             | 2     | Attributes grow faster                    |
-| Lockpicking | Hearthvale            | 1     | Opens strongboxes, and doors by night     |
+| Lockpicking | Hearthvale            | 1     | Opens strongboxes and locked doors        |
 | Sneaking    | Trapper's Cabin       | 3     | Foes notice you later                     |
 | Ambush      | Warden's Lodge        | 3     | More damage to foes that suspect nothing  |
 | Persuasion  | Kestrel Ford          | 3     | Quests pay more gold                      |

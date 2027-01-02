@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::adventure::Adventure;
 use crate::hero::Hero;
 use crate::people::PersonId;
-use crate::world::{AreaId, BuildingId, PropKind};
+use crate::world::{BuildingId, PropKind};
 
 /// Length of a full day in seconds of play.
 pub const DAY_LENGTH: f32 = 30.0 * 60.0;
@@ -14,7 +14,7 @@ pub const HOUR: f32 = DAY_LENGTH / 24.0;
 /// When people lock their doors, and when they open them again.
 const LOCKED: (u32, u32) = (22, 6);
 /// When things are for sale. Inns do not care.
-pub const TRADE: (u32, u32) = (8, 20);
+const TRADE: (u32, u32) = (8, 20);
 const BED_PRICE: u32 = 6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -175,21 +175,6 @@ impl Adventure {
         let wait = (hour as f32 - self.hour()).rem_euclid(24.0);
         if wait > 0.0 { wait } else { 24.0 }
     }
-
-    /// Why something cannot be done yet, if somebody is asleep or a door is locked.
-    pub fn obstacle(&self, area: AreaId, person: Option<PersonId>) -> Option<String> {
-        if let Some((_, until)) = person.and_then(PersonId::sleep)
-            && person.is_some_and(|person| self.is_asleep(person))
-        {
-            return Some(format!("asleep until {until}:00"));
-        }
-        match area {
-            AreaId::Interior(building) if self.area != area && self.is_locked(building) => {
-                Some(format!("locked until {}:00", LOCKED.1))
-            }
-            _ => None,
-        }
-    }
 }
 
 /// An hour as a clock shows it, to the nearest ten minutes that have passed.
@@ -274,11 +259,6 @@ mod tests {
         let inn = BuildingId::find(PlaceId::Aldermark, PropKind::Tavern).unwrap();
         assert!(!at(12.0).is_locked(home));
         assert!(at(23.0).is_locked(home) && !at(23.0).is_locked(inn));
-        let mut adventure = at(23.0);
-        assert!(adventure.obstacle(AreaId::Interior(home), None).is_some());
-        // Whoever is inside already has no door in the way.
-        adventure.area = AreaId::Interior(home);
-        assert_eq!(adventure.obstacle(AreaId::Interior(home), None), None);
     }
 
     #[test]

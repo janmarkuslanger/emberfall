@@ -151,7 +151,7 @@ catalogue! {
         Lockpicking => Skill {
             name: "Lockpicking",
             ranks: &[
-                "You can open strongboxes, and locked doors by night",
+                "You can open strongboxes and locked doors",
             ],
             price: 90,
             teachers: &[Wunibald],

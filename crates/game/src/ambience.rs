@@ -89,7 +89,7 @@ fn pass_time(time: Res<Time>, mut session: ResMut<Session>, mut toasts: ResMut<T
         Daytime::Morning => toasts.push("The sun rises"),
         Daytime::Day => {}
         Daytime::Evening => toasts.push("The sun goes down"),
-        Daytime::Night => toasts.push("Night falls. Doors are locked, and other things wake up"),
+        Daytime::Night => toasts.push("Night falls"),
     }
 }
 

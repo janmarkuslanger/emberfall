@@ -556,6 +556,7 @@ pub fn world_page(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use emberfall_core::daytime::HOUR;
     use emberfall_core::foe::FoeKind;
     use emberfall_core::quest::Deed;
 
@@ -583,6 +584,31 @@ mod tests {
             &Bindings::default(),
             &Settings::default(),
         )
+    }
+
+    #[test]
+    fn traders_put_their_wares_away_in_the_evening_and_say_so() {
+        let mut adventure = adventure();
+        let wares = Action::Open(Page::Shop(PersonId::Bram));
+        for (hour, is_open) in [(12.0, true), (21.0, false)] {
+            adventure.clock = hour * HOUR;
+            let view = dialogue::talk(PersonId::Bram, &adventure);
+            assert_eq!(offers(&view, &wares), is_open, "at {hour}");
+            assert_eq!(view.speeches.len(), if is_open { 1 } else { 2 });
+        }
+    }
+
+    #[test]
+    fn nothing_written_gives_away_who_is_asleep() {
+        let mut adventure = adventure();
+        adventure.skip_prologue();
+        adventure.accept(QuestId::WolvesAtTheGate);
+        let mut pages_at = |hour: f32| {
+            adventure.clock = hour * HOUR;
+            let entry = quest_log::entry(QuestId::WolvesAtTheGate, &adventure);
+            (quest_log::list(&adventure), entry)
+        };
+        assert_eq!(pages_at(12.0), pages_at(2.0));
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! Conversations. Whatever is said aloud is a speech; the rows are what the hero can answer.
 
 use emberfall_core::adventure::Adventure;
-use emberfall_core::daytime::{Bedding, TRADE};
+use emberfall_core::daytime::Bedding;
 use emberfall_core::items::ItemId;
 use emberfall_core::people::PersonId;
 use emberfall_core::quest::{Clue, Meeting, QuestId, Say, Task};
@@ -81,7 +81,17 @@ fn and_then(view: View, moment: Moment, adventure: &Adventure) -> View {
 
 pub fn talk(person: PersonId, adventure: &Adventure) -> View {
     let (info, journal, level) = (person.info(), &adventure.journal, adventure.hero.level);
-    let view = View::new("", "").person_says(person, info.greeting);
+    let is_open = adventure.is_trading(person);
+    let sells = !adventure.wares_of(person).is_empty();
+    let mut view = View::new("", "").person_says(person, info.greeting);
+    if sells && !is_open {
+        let excuse = if adventure.hour() < 12.0 {
+            "If it is about the wares, let me wake up first. Nothing is unpacked yet."
+        } else {
+            "If it is about the wares, those are packed away. I do not sell what I cannot see."
+        };
+        view = view.person_says(person, excuse);
+    }
     let mut view = answers(view, adventure);
     for (quest, task) in journal.matters_for(person) {
         let stage = journal.stage(quest).unwrap_or(0);
@@ -126,17 +136,11 @@ pub fn talk(person: PersonId, adventure: &Adventure) -> View {
             Action::Open(Page::Rest(Bedding::Inn)),
         );
     }
-    let is_open = adventure.is_trading(person);
-    if !adventure.wares_of(person).is_empty() {
-        view = if is_open {
-            view.row(
-                "\"Show me your wares.\"  [Trade]",
-                Action::Open(Page::Shop(person)),
-            )
-        } else {
-            let (from, to) = TRADE;
-            view.note(format!("{} trades from {from}:00 to {to}:00.", info.name))
-        };
+    if is_open && sells {
+        view = view.row(
+            "\"Show me your wares.\"  [Trade]",
+            Action::Open(Page::Shop(person)),
+        );
     }
     // Whoever sells weapons knows how to make them better.
     if is_open && !person.info().wares.is_empty() {

@@ -1,14 +1,19 @@
 //! Going to bed, and standing beside those who have.
 
 use emberfall_core::adventure::Adventure;
-use emberfall_core::daytime::{Bedding, clock_face};
+use emberfall_core::daytime::Bedding;
 use emberfall_core::people::PersonId;
 
 use super::pages::{Action, View};
 use super::skills;
 
 /// When the hero can ask to be woken.
-const WAKING: [(&str, u32); 4] = [("morning", 6), ("noon", 12), ("evening", 18), ("night", 22)];
+const WAKING: [(&str, u32); 4] = [
+    ("Until first light", 6),
+    ("Until noon", 12),
+    ("Until evening", 18),
+    ("Until it is dark", 22),
+];
 
 pub fn rest(bedding: Bedding, adventure: &Adventure) -> View {
     let hero = &adventure.hero;
@@ -19,9 +24,7 @@ pub fn rest(bedding: Bedding, adventure: &Adventure) -> View {
         Bedding::Hay => "It is warm, it pricks, and something in it is smaller than you.",
         Bedding::Fire => "The ground is hard, and you will wake with one side cold.",
     };
-    let hour = clock_face(adventure.hour());
-    let body = format!("{place}\nIt is {hour}. A long sleep heals better than a short one.");
-    let mut view = View::new("Rest", body);
+    let mut view = View::new("Rest", place);
     if price > 0 {
         view = view.highlight(format!("{price} gold, and you have {}", hero.gold));
     }
@@ -31,13 +34,10 @@ pub fn rest(bedding: Bedding, adventure: &Adventure) -> View {
         wait(a.1).total_cmp(&wait(b.1))
     });
     for (name, hour) in waking {
-        let hours = adventure.hours_until(hour).ceil();
-        let plural = if hours == 1.0 { "" } else { "s" };
-        let text = format!("Until {name}, {hour}:00   ({hours:.0} hour{plural})");
         view = if price <= hero.gold {
-            view.row(text, Action::Rest(bedding, hour))
+            view.row(name, Action::Rest(bedding, hour))
         } else {
-            view.note(text)
+            view.note(name)
         };
     }
     view.row("Stay awake", Action::Close)
@@ -45,10 +45,14 @@ pub fn rest(bedding: Bedding, adventure: &Adventure) -> View {
 
 /// Nobody who is asleep answers, and not everybody who stands beside them is honest.
 pub fn asleep(person: PersonId, adventure: &Adventure) -> View {
-    let info = person.info();
-    let until = person.sleep().map_or(0, |(_, until)| until);
-    let body = format!("{} is asleep.\nThey will be up at {until}:00.", info.name);
-    let view = View::new(info.name, body);
+    let name = person.info().name;
+    let body = match person as usize % 4 {
+        0 => format!("{name} is asleep, with one hand under the blanket and one on top of it."),
+        1 => format!("{name} mumbles something. It is not meant for you."),
+        2 => format!("{name} breathes slowly. Whatever it is about, it can wait."),
+        _ => format!("{name} has pulled up the blanket and does not stir."),
+    };
+    let view = View::new(name, body);
     skills::pocket(view, person, adventure).row("Let them sleep", Action::Close)
 }
 

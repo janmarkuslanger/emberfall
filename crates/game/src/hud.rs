@@ -13,7 +13,7 @@ use emberfall_core::world::{AreaId, TILE, tile_centre, way_in};
 
 use crate::controls::{Control, Controls};
 use crate::folk::Prompt;
-use crate::menu::{describe_task, next_chapter, obstacle};
+use crate::menu::{describe_task, next_chapter};
 use crate::minimap::minimap;
 use crate::remains::describe;
 use crate::{Play, Scene, Session};
@@ -348,10 +348,7 @@ fn quest_marker(session: &Session, quest: QuestId) -> String {
     let journal = &session.journal;
     let mut lines = vec![quest.info().title.to_string()];
     let tasks = journal.open_tasks(quest).take(MAX_TASKS);
-    lines.extend(tasks.map(|(_, task)| {
-        let text = describe_task(task, journal.count(quest));
-        text + &obstacle(session, task)
-    }));
+    lines.extend(tasks.map(|(_, task)| describe_task(task, journal.count(quest))));
     let nearest = journal
         .goals(quest)
         .into_iter()

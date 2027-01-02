@@ -228,7 +228,7 @@ fn interact(
         }
         Interactable::Sleeper(person) => {
             let person = person.info();
-            format!("Look at {}, {}, asleep", person.name, person.role)
+            format!("Look at {}, {}", person.name, person.role)
         }
         Interactable::Rest(Bedding::Fire) => "Rest by the fire".into(),
         Interactable::Rest(Bedding::Hay) => "Sleep in the hay".into(),
@@ -242,14 +242,8 @@ fn interact(
                 format!("Enter {}", to.name())
             }
             (AreaId::Interior(_), _) => "Leave".into(),
-            (_, to) if is_locked => {
-                let way = if can_pick {
-                    "Pick the lock of"
-                } else {
-                    "Knock at"
-                };
-                format!("{way} the {}", to.name())
-            }
+            // Others find out when they try.
+            (_, to) if is_locked && can_pick => format!("Pick the lock of the {}", to.name()),
             (from, AreaId::Outdoors) => format!("Leave {}", from.name()),
             (_, to) => format!("Enter the {}", to.name()),
         },
@@ -287,13 +281,13 @@ fn interact(
         Interactable::Person(person) => menu.open(Page::Talk(person)),
         Interactable::Sleeper(person) => menu.open(Page::Asleep(person)),
         Interactable::Door(_) if is_locked && !can_pick => {
-            toasts.push("Nobody opens. People unlock their doors at six");
+            toasts.push("The door is locked. You knock, and nothing stirs");
         }
         Interactable::Door(portal) => journey.begin(portal),
         Interactable::Rest(bedding) => {
             let is_near = |at: &Transform| at.translation.truncate().distance(hero) < TOO_CLOSE;
             if foes.iter().any(|(foe, at)| foe.alert || is_near(at)) {
-                toasts.push("You cannot sleep with something like that around");
+                toasts.push("Something is moving out there. You stay awake");
             } else {
                 menu.open(Page::Rest(bedding));
             }
