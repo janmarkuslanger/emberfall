@@ -7,6 +7,7 @@ use crate::daytime::DAY_LENGTH;
 use crate::foe::FoeKind;
 use crate::hero::{Attribute, BLESSING_POINTS, Hero};
 use crate::law::Record;
+use crate::nook::Nooks;
 use crate::people::{HEALTH_POTION_PRICE, MANA_POTION_PRICE, PersonId, small_talk};
 use crate::places::PlaceId;
 use crate::quest::{Deed, Event, Journal, QuestId, Source};
@@ -54,6 +55,8 @@ pub struct Adventure {
     /// What the hero has done and was seen doing.
     #[serde(default)]
     pub(crate) record: Record,
+    #[serde(default)]
+    pub(crate) nooks: Nooks,
 }
 
 /// What the hero takes from a chest or a fallen foe.
@@ -114,6 +117,7 @@ impl Adventure {
             fleet: Fleet::default(),
             entered: BTreeSet::new(),
             record: Record::default(),
+            nooks: Nooks::default(),
         }
     }
 

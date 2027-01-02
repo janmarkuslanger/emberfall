@@ -166,10 +166,7 @@ fn assign_berths() -> HashMap<PersonId, Berth> {
         let from = person.threshold();
         let mut homes: Vec<_> = BuildingId::all_in(person.info().home)
             .into_iter()
-            .filter(|(building, kind, _)| {
-                matches!(kind, PropKind::House | PropKind::TownHouse)
-                    || person.building() == Some(*building)
-            })
+            .filter(|(building, kind, _)| kind.is_home() || person.building() == Some(*building))
             .map(|(building, ..)| building)
             .collect();
         homes.sort_by(|a, b| {

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::guild::GuildId;
 
-use super::{PropKind, cave, city, interior, layout, outdoors};
+use super::{PropKind, cave, city, city_plans, interior, layout, outdoors};
 use crate::places::{PlaceId, PlaceKind};
 
 /// One connected map. Only doors and gates lead from one to another.
@@ -86,7 +86,7 @@ impl BuildingId {
     pub fn all_in(place: PlaceId) -> Vec<(Self, PropKind, (i32, i32))> {
         let info = place.info();
         let (centre, layout) = match info.kind {
-            PlaceKind::City => (city::CENTRE, city::plan(place).buildings),
+            PlaceKind::City => (city::CENTRE, city_plans::plan(place).buildings),
             kind => (info.tile, layout::furniture(kind)),
         };
         layout
@@ -100,7 +100,7 @@ impl BuildingId {
             .collect()
     }
 
-    /// The first building of a kind in a place.
+    /// The first building of a kind in a place. Houses of every shape count as houses.
     pub fn find(place: PlaceId, kind: PropKind) -> Option<Self> {
         Self::nth(place, kind, 0)
     }
@@ -109,7 +109,7 @@ impl BuildingId {
     pub fn nth(place: PlaceId, kind: PropKind, number: usize) -> Option<Self> {
         Self::all_in(place)
             .into_iter()
-            .filter(|(_, other, _)| *other == kind)
+            .filter(|(_, other, _)| other.family() == kind)
             .nth(number)
             .map(|(id, ..)| id)
     }
