@@ -9,7 +9,7 @@ use emberfall_core::noise::hash_unit;
 use emberfall_core::world::{CHUNK, Ground, HEARTH, HEIGHT, Prop, PropKind, TILE, WIDTH, tile_at};
 
 use crate::actor::standing_at;
-use crate::art::{Art, Canvas, Finish, Rgb, shade};
+use crate::art::{Art, Canvas, Facades, Picture, Rgb, shade};
 use crate::folk::Interactable;
 use crate::light::{LIGHTS_OUT, Light};
 use crate::routines::is_free_bed;
@@ -33,6 +33,7 @@ pub struct Chart(pub Handle<Image>);
 pub fn plugin(app: &mut App) {
     app.init_resource::<LoadedChunks>()
         .init_resource::<Picked>()
+        .init_resource::<Facades>()
         .add_systems(OnEnter(Scene::World), (unroll, stream_chunks).chain())
         .add_systems(
             Update,
@@ -71,6 +72,7 @@ fn stream_chunks(
     land: Res<Land>,
     art: Res<Art>,
     picked: Res<Picked>,
+    mut facades: ResMut<Facades>,
     mut images: ResMut<Assets<Image>>,
     mut loaded: ResMut<LoadedChunks>,
 ) {
@@ -87,8 +89,18 @@ fn stream_chunks(
     for cy in centre.1 - VIEW..=centre.1 + VIEW {
         for cx in centre.0 - VIEW..=centre.0 + VIEW {
             loaded.0.entry((cx, cy)).or_insert_with(|| {
-                let ground = images.add(paint_chunk(&land, (cx, cy)).into_image());
-                spawn_chunk(&mut commands, &land, &art, &picked, (cx, cy), ground)
+                let chunk = (cx, cy);
+                let ground = images.add(paint_chunk(&land, chunk).into_image());
+                let mut local = |prop: &Prop| facades.of(&land, prop, &mut images);
+                spawn_chunk(
+                    &mut commands,
+                    &land,
+                    &art,
+                    &mut local,
+                    &picked,
+                    chunk,
+                    ground,
+                )
             });
         }
     }
@@ -98,6 +110,7 @@ fn spawn_chunk(
     commands: &mut Commands,
     land: &Land,
     art: &Art,
+    local: &mut dyn FnMut(&Prop) -> Option<Picture>,
     picked: &Picked,
     chunk: (i32, i32),
     ground: Handle<Image>,
@@ -120,12 +133,13 @@ fn spawn_chunk(
                     continue;
                 }
                 let is_bare = prop.kind == PropKind::AppleTree && picked.0.contains(&prop.tile);
-                let image = if is_bare {
-                    art.picked_tree.clone()
-                } else {
-                    prop_image(land, art, prop)
+                let common = || art.props[&prop.kind].clone();
+                let (image, unlit) = match local(prop) {
+                    Some(picture) => (picture.lit, picture.unlit),
+                    None if is_bare => (art.picked_tree.clone(), None),
+                    None if prop.kind == PropKind::Lamp => (common(), Some(art.unlit_lamp.clone())),
+                    None => (common(), None),
                 };
-                let unlit = art.unlit.get(&image.id()).cloned();
                 let mut entity = parent.spawn((
                     Sprite::from_image(image.clone()),
                     Anchor::BOTTOM_CENTER,
@@ -135,7 +149,7 @@ fn spawn_chunk(
                     entity.insert(Windows {
                         lit: image,
                         unlit,
-                        sleeps: is_home(prop.kind),
+                        sleeps: sleeps_by_night(prop.kind),
                         early: hash_unit(1, prop.tile.0, prop.tile.1) * 0.8,
                     });
                 }
@@ -148,26 +162,15 @@ fn spawn_chunk(
                 if prop.kind == PropKind::AppleTree && !is_bare {
                     entity.insert(Interactable::AppleTree(prop.tile));
                 }
+                if let Some(number) = land.nook_at(prop) {
+                    entity.insert(Interactable::Nook(number));
+                }
                 if let Some(bedding) = bedding(land, prop) {
                     entity.insert(Interactable::Rest(bedding));
                 }
             }
         })
         .id()
-}
-
-fn prop_image(land: &Land, art: &Art, prop: &Prop) -> Handle<Image> {
-    let finish = land.region(prop.tile).and_then(Finish::of);
-    if let Some(guild) = land.guild_at(prop)
-        && let Some(hall) = art.halls.get(&(guild, finish))
-    {
-        return hall.clone();
-    }
-    let local = land
-        .region(prop.tile)
-        .and_then(Finish::of)
-        .and_then(|finish| art.local_props.get(&(finish, prop.kind)));
-    local.unwrap_or(&art.props[&prop.kind]).clone()
 }
 
 /// Lights behind the windows of a building, or in a lamp.
@@ -182,11 +185,8 @@ struct Windows {
 }
 
 /// Where people live or work who sleep by night.
-fn is_home(kind: PropKind) -> bool {
-    matches!(
-        kind,
-        PropKind::House | PropKind::TownHouse | PropKind::Shop | PropKind::Smithy
-    )
+fn sleeps_by_night(kind: PropKind) -> bool {
+    kind.is_home() || matches!(kind, PropKind::Shop | PropKind::Smithy)
 }
 
 /// Lights are lit at dusk, one after the other.
@@ -232,8 +232,10 @@ fn prop_light(kind: PropKind) -> Option<Light> {
         PropKind::Campfire => Light::flickering(100.0, WARM),
         PropKind::Lamp => Light::steady(92.0, [255, 206, 130]),
         PropKind::Barn | PropKind::Warehouse => return None,
-        home if is_home(home) => Light::window(58.0, WARM),
+        home if sleeps_by_night(home) => Light::window(58.0, WARM),
         building if building.is_building() => Light::steady(58.0, WARM),
+        PropKind::Brazier => Light::flickering(84.0, WARM),
+        PropKind::Nook => Light::steady(26.0, [255, 206, 130]),
         PropKind::Hearth => Light::flickering(120.0, WARM),
         PropKind::Forge => Light::flickering(100.0, [255, 130, 60]),
         PropKind::Candles => Light::flickering(64.0, [255, 206, 130]),

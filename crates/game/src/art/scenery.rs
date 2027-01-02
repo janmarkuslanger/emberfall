@@ -1,9 +1,10 @@
 use emberfall_core::noise::hash_unit;
+use emberfall_core::trade::Trade;
 use emberfall_core::weapon::{Element, Tier, WeaponId, WeaponKind};
 use emberfall_core::world::PropKind;
 
 use super::canvas::{Canvas, Rgb, shade};
-use super::{buildings, furniture};
+use super::{buildings, furniture, streets};
 
 pub const SNOW: Rgb = [232, 240, 248];
 const TRUNK: Rgb = [84, 60, 44];
@@ -23,7 +24,7 @@ pub fn prop(kind: PropKind) -> Canvas {
         PropKind::Fountain => fountain(),
         PropKind::Statue => statue(),
         PropKind::Boulder => boulder(),
-        PropKind::Stall => stall(),
+        PropKind::Stall => streets::stall(Trade::Pedlar),
         PropKind::Well => well(),
         PropKind::Lamp => lamp(),
         PropKind::Wall => wall(),
@@ -44,8 +45,11 @@ pub fn prop(kind: PropKind) -> Canvas {
         PropKind::WarBanner => war_banner(),
         PropKind::Palisade => palisade(),
         PropKind::Hull => hull(),
+        PropKind::MooredBoat => boat(true),
         PropKind::Gate => buildings::gate(),
-        _ => buildings::building(kind, None).unwrap_or_else(|| furniture::furniture(kind)),
+        _ => buildings::building(kind, None, 0)
+            .or_else(|| streets::street(kind, None))
+            .unwrap_or_else(|| furniture::furniture(kind)),
     }
 }
 
@@ -271,33 +275,6 @@ fn boulder() -> Canvas {
     c.ellipse((9.0, 8.0), (7.0, 5.0), STONE);
     c.ellipse((7.5, 6.0), (3.5, 2.0), shade(STONE, 1.25));
     c.line((11, 8), (14, 12), shade(STONE, 0.6));
-    c.outline()
-}
-
-fn stall() -> Canvas {
-    let mut c = Canvas::new(38, 30);
-    c.rect(3, 10, 2, 19, WOOD);
-    c.rect(33, 10, 2, 19, WOOD);
-    c.rect(2, 19, 34, 8, shade(WOOD, 1.15));
-    c.rect(2, 19, 34, 1, shade(WOOD, 1.5));
-    for (x, colour) in [
-        (6, [176, 60, 50]),
-        (11, [206, 170, 80]),
-        (16, [90, 130, 80]),
-        (21, [110, 130, 170]),
-        (26, [176, 110, 60]),
-    ] {
-        c.rect(x, 16, 4, 3, colour);
-    }
-    for stripe in 0..6 {
-        let cloth = if stripe % 2 == 0 {
-            [150, 48, 46]
-        } else {
-            [206, 196, 172]
-        };
-        c.rect(1 + stripe * 6, 3, 6, 8, cloth);
-        c.rect(1 + stripe * 6, 11, 5, 1, shade(cloth, 0.8));
-    }
     c.outline()
 }
 

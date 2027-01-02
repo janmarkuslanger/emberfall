@@ -5,16 +5,19 @@ use bevy::sprite::Anchor;
 use emberfall_core::daytime::Bedding;
 use emberfall_core::hero::BLESSING_POINTS;
 use emberfall_core::law::Crime;
+use emberfall_core::nook::nooks;
 use emberfall_core::people::PersonId;
 use emberfall_core::places::{PlaceId, PlaceKind};
 use emberfall_core::quest::{Deed, QuestId, Task};
 use emberfall_core::skill::SkillId;
 use emberfall_core::theft::STRONGBOXES;
+use emberfall_core::trade::Trade;
 use emberfall_core::world::peril;
 use emberfall_core::world::{AreaId, Portal, chest, distance, tile_at, tile_centre};
 
 use crate::actor::{Actor, shadow, standing_at};
 use crate::art::Art;
+use crate::bustle::Pet;
 use crate::controls::{Control, Controls};
 use crate::foes::Foe;
 use crate::hud::Toasts;
@@ -63,7 +66,13 @@ pub enum Interactable {
     Remains(u32),
     /// Someone without a name, and a number that decides what they say.
     Resident(usize),
+    /// Someone who sells things at a stall, and a number that decides what they say.
+    Seller(Trade, usize),
     Horse,
+    /// A cat or a dog that has nothing against being stroked.
+    Pet(Pet),
+    /// A hidden corner of a city, by its number.
+    Nook(usize),
     /// Somewhere to lie down.
     Rest(Bedding),
     /// Somebody who was knocked out.
@@ -95,6 +104,11 @@ impl Stroller {
             walk: Vec2::ZERO,
             left: 0.0,
         }
+    }
+
+    /// Makes another spot the one they wander around.
+    pub fn settle(&mut self, home: Vec2) {
+        *self = Self::around(home);
     }
 }
 
@@ -245,7 +259,10 @@ fn interact(
         .min_by(|a, b| {
             let rank = |thing: &Interactable| match thing {
                 Interactable::Rest(_) => 3,
-                Interactable::Resident(_) | Interactable::Guard(_) | Interactable::Horse => 2,
+                Interactable::Resident(_)
+                | Interactable::Guard(_)
+                | Interactable::Horse
+                | Interactable::Pet(_) => 2,
                 Interactable::Surrender(_) => 1,
                 Interactable::Remains(id) => {
                     session.body(*id).is_some_and(|body| body.is_searched) as u8
@@ -317,6 +334,11 @@ fn interact(
         }
         Interactable::Surrender(_) => "Lower your weapon".into(),
         Interactable::Cell => "Look at the lock".into(),
+        Interactable::Seller(trade, _) => {
+            format!("Talk to the {}", trade.title().to_lowercase())
+        }
+        Interactable::Nook(_) => "Look into the niche".into(),
+        Interactable::Pet(pet) => format!("Stroke the {}", pet.name()),
         Interactable::FrostBloom(_) => "Pick frost bloom".into(),
         Interactable::AppleTree(_) => "Pick apples".into(),
         Interactable::Horse if session.hero.apples > 0 => "Give the horse an apple".into(),
@@ -378,6 +400,34 @@ fn interact(
         Interactable::Resident(pick) => {
             toasts.push(format!("Stranger: \"{}\"", session.hearsay(pick)));
         }
+        Interactable::Seller(trade, pick) => {
+            // Something else every hour.
+            let cries = trade.cries();
+            let cry = cries[(pick + session.hour() as usize) % cries.len()];
+            toasts.push(format!("{}: \"{cry}\"", trade.title()));
+        }
+        Interactable::Nook(number) => {
+            let Some(city) = session.area.place() else {
+                return;
+            };
+            let nooks = nooks(city);
+            if let Some(nook) = nooks.get(number) {
+                toasts.push(nook.sight);
+            }
+            if let Some(gift) = session.empty_nook(city, number) {
+                toasts.found(gift);
+                toasts.push(format!(
+                    "Hidden corners of {}: {} of {}",
+                    city.info().name,
+                    session.nooks_found(city),
+                    nooks.len()
+                ));
+            }
+        }
+        Interactable::Pet(pet) => {
+            commands.entity(entity).with_child(heart(&art, 20.0));
+            toasts.push(pet.thanks());
+        }
         Interactable::Chest(place) => {
             show(&art.open_chest);
             commands.entity(entity).remove::<Interactable>();
@@ -418,11 +468,7 @@ fn interact(
             toasts.push(format!("Picked {APPLES_ON_A_TREE} apples"));
         }
         Interactable::Horse if session.hero.give_apple() => {
-            commands.entity(entity).with_child((
-                Heart(HEART_LASTS),
-                Sprite::from_image(art.heart.clone()),
-                Transform::from_xyz(0.0, 38.0, 1.0),
-            ));
+            commands.entity(entity).with_child(heart(&art, 38.0));
             toasts.push("The horse eats the apple from your hand and blows warm air at you.");
         }
         Interactable::Horse => {
@@ -437,6 +483,15 @@ fn interact(
             toasts.progress(&progress, session.hero.level);
         }
     }
+}
+
+/// Begins that far above the ground.
+fn heart(art: &Art, height: f32) -> impl Bundle {
+    (
+        Heart(HEART_LASTS),
+        Sprite::from_image(art.heart.clone()),
+        Transform::from_xyz(0.0, height, 1.0),
+    )
 }
 
 fn raise_hearts(
@@ -454,7 +509,7 @@ fn raise_hearts(
     }
 }
 
-fn stroll(
+pub fn stroll(
     time: Res<Time>,
     land: Res<Land>,
     player: Single<&Transform, With<Player>>,

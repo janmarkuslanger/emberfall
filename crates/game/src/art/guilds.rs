@@ -3,7 +3,7 @@
 use emberfall_core::guild::GuildId;
 use emberfall_core::world::PropKind;
 
-use super::buildings::{Finish, building};
+use super::buildings::{Finish, banner, building};
 use super::canvas::{Canvas, Rgb, shade};
 
 const GOLD: Rgb = [232, 188, 84];
@@ -93,17 +93,31 @@ fn coil() -> Canvas {
     c
 }
 
-/// A guild hall with the sign of whoever meets in it on both sides of the door.
+/// A guild hall in the colours of whoever meets in it.
 pub fn hall(guild: GuildId, finish: Option<Finish>) -> Option<Canvas> {
-    let mut c = building(PropKind::GuildHall, finish)?;
-    let sign = match guild {
-        GuildId::Thieves => coil(),
-        _ => emblem(guild),
-    };
-    let (middle, floor) = (c.width / 2, c.height);
-    for x in [middle - 33, middle + 19] {
-        c.paste(&sign, (0, 0, 16, 16), (x, floor - 36));
+    let mut c = building(PropKind::GuildHall, finish, 0)?;
+    let (width, height, middle) = (c.width, c.height, c.width / 2);
+    let sign = emblem(guild);
+    let cloth = cloth(guild);
+    // The thieves do not want to be found. They make ropes, if anybody asks.
+    if guild == GuildId::Thieves {
+        let coil = coil();
+        for x in [middle - 33, middle + 19] {
+            c.paste(&coil, (0, 0, 16, 16), (x, height - 36));
+        }
+        return Some(c);
     }
+    for x in [7, middle - 36, middle + 20, width - 23] {
+        banner(&mut c, (x, height - 41, 16, 36), cloth);
+        c.paste(&sign, (2, 2, 12, 13), (x + 2, height - 34));
+    }
+    // A flag that can be seen over the roofs, and a shield on the gable.
+    c.rect(middle, 1, 1, 14, [92, 72, 50]);
+    c.rect(middle + 1, 1, 14, 8, cloth);
+    c.rect(middle + 1, 4, 14, 2, shade(cloth, 1.6));
+    c.ellipse((middle as f32, 32.0), (13.0, 13.0), shade(GOLD, 0.75));
+    c.ellipse((middle as f32, 32.0), (11.5, 11.5), cloth);
+    c.paste(&sign, (2, 2, 12, 13), (middle - 6, 26));
     Some(c)
 }
 

@@ -144,7 +144,10 @@ fn bear_witness(
         let at = place.translation().truncate();
         matches!(
             thing,
-            Interactable::Person(_) | Interactable::Resident(_) | Interactable::Guard(_)
+            Interactable::Person(_)
+                | Interactable::Resident(_)
+                | Interactable::Seller(..)
+                | Interactable::Guard(_)
         ) && at.distance(hero) < attention
             && sees(&land, at, hero)
     });
@@ -211,7 +214,7 @@ fn sit(land: Res<Land>, session: Res<Session>, mut menu: ResMut<Menu>) {
 }
 
 /// Whether somebody can walk from one point straight to another.
-fn is_clear(land: &Land, from: Vec2, to: Vec2) -> bool {
+pub fn is_clear(land: &Land, from: Vec2, to: Vec2) -> bool {
     let steps = (from.distance(to) / 4.0).ceil().max(1.0);
     (1..=steps as i32).all(|step| {
         let at = from.lerp(to, step as f32 / steps);
