@@ -5,6 +5,7 @@ use emberfall_core::belt::Usable;
 use emberfall_core::daytime::Bedding;
 use emberfall_core::guild::GuildId;
 use emberfall_core::hero::{Attributes, Class, Gender, Hero, Race};
+use emberfall_core::horse::Breed;
 use emberfall_core::items::{Icon, ItemId};
 use emberfall_core::people::PersonId;
 use emberfall_core::places::PlaceId;
@@ -13,7 +14,7 @@ use emberfall_core::remains::Trophy;
 use emberfall_core::skill::SkillId;
 use emberfall_core::weapon::WeaponId;
 
-use super::{dialogue, guilds, law, pack, quest_log, rest, skills};
+use super::{dialogue, guilds, law, pack, quest_log, rest, skills, stables};
 use crate::controls::{Bindings, Control};
 use crate::settings::Settings;
 use crate::storage::Slot;
@@ -90,6 +91,8 @@ pub enum Page {
     Shop(PersonId),
     /// Improving weapons with someone who knows about them.
     Forge(PersonId),
+    /// Buying a horse, and the tile where it is going to wait.
+    Stables((i32, i32)),
     /// A message that has to be acknowledged, and the page to show after that.
     Notice(String, Option<Box<Page>>),
     /// Sound, window and keys.
@@ -158,6 +161,9 @@ pub enum Action {
     SellTrophies(Trophy),
     Improve(WeaponId),
     OrderCoat,
+    /// Pays for a horse, or for having one's own brought, to a tile.
+    BuyHorse(Breed, (i32, i32)),
+    FetchHorse((i32, i32)),
     Equip(WeaponId),
     /// Puts a weapon into one of the two slots for them.
     Arm(usize, WeaponId),
@@ -684,6 +690,7 @@ pub fn world_page(
         Page::Item(item) => dialogue::item(*item),
         Page::Shop(person) => pack::shop(*person, adventure),
         Page::Forge(person) => pack::forge(*person, adventure),
+        Page::Stables(post) => stables::page(*post, adventure),
         Page::Notice(text, next) => notice(text, next.as_deref()),
         Page::Settings => choices(settings, Page::Pause),
         Page::Keys => keys(bindings),
@@ -883,6 +890,7 @@ mod tests {
             Page::Guilds,
             Page::Map(Scale::World),
             Page::Waylights,
+            Page::Stables((70, 50)),
             Page::Settings,
             Page::Keys,
             Page::PressKey(Control::Dash),

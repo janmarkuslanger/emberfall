@@ -11,6 +11,7 @@ mod parts;
 mod quest_log;
 mod rest;
 mod skills;
+mod stables;
 mod view;
 
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -22,6 +23,7 @@ use emberfall_core::adventure::Adventure;
 use emberfall_core::hero::{Class, Gender, Hero, Race};
 use emberfall_core::law::Crime;
 use emberfall_core::places::PlaceId;
+use emberfall_core::world::tile_centre;
 
 pub use guilds::promotion;
 pub use law::wanted;
@@ -379,6 +381,19 @@ fn carry_out(
                         if session.rest(*bedding, *until) {
                             menu.close();
                             scene.set(Scene::Loading);
+                        }
+                    }
+                    Action::BuyHorse(breed, post) => {
+                        if session.buy_horse(*breed, tile_centre(*post)) {
+                            let name = breed.name().to_lowercase();
+                            toasts.push(format!("The {name} is yours. It waits at the post"));
+                            menu.close();
+                        }
+                    }
+                    Action::FetchHorse(post) => {
+                        if session.fetch_horse(tile_centre(*post)) {
+                            toasts.push("A boy rides off, and is back before you have sat down");
+                            menu.close();
                         }
                     }
                     Action::Accept(quest) => {

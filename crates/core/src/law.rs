@@ -314,6 +314,7 @@ impl Adventure {
         else {
             return;
         };
+        self.dismount();
         self.beach();
         self.record.cell = Some(city);
         self.area = AreaId::Interior(gaol);

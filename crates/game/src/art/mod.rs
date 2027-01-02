@@ -12,6 +12,7 @@ mod people;
 mod portraits;
 mod scenery;
 mod skills;
+mod steeds;
 mod streets;
 
 use std::collections::HashMap;
@@ -34,6 +35,7 @@ pub use facades::{Facades, Picture};
 pub use people::Look;
 pub use portraits::{Expression, HEIGHT as PORTRAIT_HEIGHT, WIDTH as PORTRAIT_WIDTH, portrait};
 pub use scenery::{BOW_GRIP, DRAWN_BOW_GRIP, element_colour};
+pub use steeds::{APRON, SADDLE, View};
 
 /// Poses of a walking figure: standing and two strides, seen from the front and then the back.
 #[derive(Clone)]
@@ -59,6 +61,28 @@ impl Poses {
     fn in_profile(draw: impl Fn(usize) -> Canvas, images: &mut Assets<Image>) -> Self {
         let steps: [_; 3] = std::array::from_fn(|step| images.add(draw(step).into_figure()));
         Self(std::array::from_fn(|i| steps[i % 3].clone()))
+    }
+}
+
+/// A saddled horse from all sides.
+pub struct Tack {
+    /// From the side, from the front and from behind, each standing and in two steps.
+    poses: [[Handle<Image>; 3]; 3],
+    pub flank: Handle<Image>,
+}
+
+impl Tack {
+    fn of(number: usize, images: &mut Assets<Image>) -> Self {
+        let mut add = |canvas: Canvas| images.add(canvas.into_figure());
+        Self {
+            poses: [View::Side, View::Front, View::Back]
+                .map(|view| [0, 1, 2].map(|step| add(steeds::steed(number, view, step)))),
+            flank: add(steeds::flank(number)),
+        }
+    }
+
+    pub fn pose(&self, view: View, step: usize) -> Handle<Image> {
+        self.poses[view as usize][step].clone()
     }
 }
 
@@ -122,6 +146,8 @@ pub struct Art {
     pub residents: [Poses; 8],
     /// Those who stand behind a stall, in the colours of their trade.
     pub sellers: HashMap<Trade, Poses>,
+    /// Those who sell horses.
+    pub groom: Poses,
     /// Hang over the heads of those who sell weapons and of those who sell potions.
     pub weapon_sign: Handle<Image>,
     pub potion_sign: Handle<Image>,
@@ -161,6 +187,8 @@ pub struct Art {
     pub picked_tree: Handle<Image>,
     /// A chestnut, a grey and a black one.
     pub horses: [Poses; 3],
+    /// The same with a saddle, in the order of their breeds.
+    pub steeds: [Tack; 3],
     pub heart: Handle<Image>,
     pub boat: Handle<Image>,
     /// Its near side alone, to be drawn in front of whoever sits in it.
@@ -198,6 +226,7 @@ impl FromWorld for Art {
             let look = Look::of_seller(trade as usize, streets::colour_of(trade));
             (trade, Poses::of(&look, images))
         });
+        let groom = Poses::of(&Look::of_seller(5, [52, 88, 66]), images);
         let common = PropKind::ALL.into_iter().filter(|kind| !kind.is_building());
         let props = common
             .map(|kind| (kind, images.add(scenery::prop(kind).into_figure())))
@@ -212,6 +241,7 @@ impl FromWorld for Art {
             WeaponId::ALL.map(|weapon| (weapon, images.add(scenery::weapon(weapon).into_image())));
         let horses =
             creatures::HORSES.map(|coat| Poses::in_profile(|i| creatures::horse(coat, i), images));
+        let steeds = std::array::from_fn(|number| Tack::of(number, images));
         let cats = animals::CATS.map(|fur| Poses::in_profile(|i| animals::cat(fur, i), images));
         let dogs = animals::DOGS.map(|fur| Poses::in_profile(|i| animals::dog(fur, i), images));
         let hens = animals::HENS.map(|hue| Poses::in_profile(|i| animals::hen(hue, i), images));
@@ -235,6 +265,7 @@ impl FromWorld for Art {
             drawn_bows,
             residents,
             sellers: sellers.into(),
+            groom,
             weapon_sign: add(items::weapon_sign()),
             potion_sign: add(items::potion_sign()),
             loads: animals::loads().map(&mut add),
@@ -271,6 +302,7 @@ impl FromWorld for Art {
             boat: add(scenery::boat(true)),
             boat_side: add(scenery::boat(false)),
             horses,
+            steeds,
             health_potion: add(items::potion([196, 44, 52])),
             mana_potion: add(items::potion([58, 96, 214])),
         }
