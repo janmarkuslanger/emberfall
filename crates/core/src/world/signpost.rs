@@ -167,8 +167,10 @@ impl Crew<'_> {
     /// Where two ways cross far from any place, a signpost points along both.
     fn at_crossings(&mut self, all: &[Way]) {
         let seed = self.map.seed;
-        let mut trodden: HashMap<(i32, i32), (usize, f32)> = HashMap::new();
-        let mut crossings: Vec<((i32, i32), [(usize, f32); 2])> = vec![];
+        /// The number of a way, and how much of it lies behind.
+        type Spot = (usize, f32);
+        let mut trodden: HashMap<(i32, i32), Spot> = HashMap::new();
+        let mut crossings: Vec<((i32, i32), [Spot; 2])> = vec![];
         for (number, (salt, from, to, _)) in all.iter().enumerate() {
             let length = distance(from.info().tile, to.info().tile);
             for step in 0..=(length * 2.0) as i32 {
