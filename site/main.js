@@ -2,14 +2,14 @@
 
 /** Each land has a picture in media/, named after its file. */
 const LANDS = [
-  { file: "heartlands", name: "The Heartlands", tale: "The orchards are full and the horses are fed. But three sheep are gone this week, and last night the wolves came for the dog.", alt: "A farm in the morning with a red barn, apple trees, horses and a farmer" },
-  { file: "amberwood", name: "The Amberwood", tale: "When an elf dies, a leaf falls from the old tree in Silverbough. Somebody keeps count. For twenty-three days, not one leaf has fallen.", alt: "White houses with green roofs among golden trees at noon" },
+  { file: "heartlands", name: "The Heartlands", tale: "The orchards are full and the horses are fed. But sheep have gone missing this week, and last night the wolves came for the dog.", alt: "A farm in the morning with a red barn, apple trees, horses and a farmer" },
+  { file: "amberwood", name: "The Amberwood", tale: "When an elf dies, a leaf falls from the old tree in Silverbough. Somebody keeps count. Lately, not one leaf has fallen.", alt: "White houses with green roofs among golden trees at noon" },
   { file: "gloomwood", name: "Gloomwood", tale: "Eirik's snares come back full of silk. At the new moon he hears people singing in there, and in the villages the beggars are going missing.", alt: "A hunter at night among dark firs and glowing mushrooms, with spiders closing in" },
-  { file: "sunscar", name: "The Sunscar", tale: "Carters find their way from stone to stone. Eleven of them did so this year, and the stones led them into a raiders' camp.", alt: "An oasis with palms in the midday desert" },
+  { file: "sunscar", name: "The Sunscar", tale: "Carters find their way from stone to stone. Some did so this year, and the stones led them into a raiders' camp.", alt: "An oasis with palms in the midday desert" },
   { file: "shattered-peaks", name: "The Shattered Peaks", tale: "If you hear the bell from Cloudrest, do not run. Stand still and listen for where the mountain is going.", alt: "Snowed-in houses with lit windows between cliffs in the evening" },
   { file: "ashlands", name: "The Ashlands", tale: "It snows ash here. Varro warned Aldermark about the fire in the Cinder Maw and was banished for it. The fire is still burning.", alt: "Two huts and a campfire between burnt trees and pools of lava at sunset" },
-  { file: "drowned-coast", name: "The Drowned Coast", tale: "At low tide a bell rings out by the old abbey. The only one in Greywater who hears it has been deaf for twenty years.", alt: "A reed village in the marsh at dawn, with pale mushrooms at its edge" },
-  { file: "frozen-north", name: "The Frozen North", tale: "Six dogs came home to Frosthold with an empty sledge. Somebody had cut the reins, and then tied up the ends so that no dog would get caught.", alt: "A swordswoman faces a troll and a wolf in the snow" },
+  { file: "drowned-coast", name: "The Drowned Coast", tale: "At low tide a bell rings out by the old abbey. The only one in Greywater who hears it has been deaf for years.", alt: "A reed village in the marsh at dawn, with pale mushrooms at its edge" },
+  { file: "frozen-north", name: "The Frozen North", tale: "The dogs came home to Frosthold with an empty sledge. Somebody had cut the reins, and then tied up the ends so that no dog would get caught.", alt: "A swordswoman faces a troll and a wolf in the snow" },
 ];
 
 /** What happens in Hearthvale from an hour on. The film of its day begins at six. */
@@ -19,7 +19,7 @@ const HOURS = [
   [13, "The apples by the water are ripe. Nobody is counting them."],
   [17, "If you want to be somewhere by dark, go now."],
   [20, "Jonas has been sent to bed. Soon nobody will open any more."],
-  [23, "One lamp. Everything else is asleep, or wants you to think so."],
+  [23, "Only the lamp is awake. Everything else is asleep, or wants you to think so."],
   [29, "The windows light up again. You have made it through."],
 ];
 const DAY = 24 * 60;
@@ -28,7 +28,7 @@ const DAY = 24 * 60;
 const HEARING = {
   lines: [
     ["ushka", "You have sand on your boots. So you went to look. Good. And?"],
-    ["you", "Three ships. They are marching."],
+    ["you", "They are marching."],
     ["ushka", "I knew most of them. The one with the red shield stole my bread when he was five. I have just told you where he sleeps. Do not thank me for it. Tell me what happens with me now."],
   ],
   replies: [
