@@ -1,6 +1,7 @@
 //! Menus: a page is open or the world runs, never both.
 
 mod dialogue;
+mod faces;
 mod map;
 mod pack;
 mod pages;
@@ -86,6 +87,7 @@ pub fn plugin(app: &mut App) {
                 view::draw,
                 view::highlight,
                 view::follow,
+                faces::move_faces,
             )
                 .chain()
                 .after(bevy::input::InputSystems),
@@ -196,6 +198,7 @@ fn shortcuts(
     for (control, action) in [
         (Control::Save, Action::Save),
         (Control::Minimap, Action::ToggleMinimap),
+        (Control::Quests, Action::ToggleQuestList),
     ] {
         if controls.just_pressed(control) && menu.0.is_none() {
             chosen.write(Chosen(action));
@@ -285,7 +288,10 @@ fn carry_out(
                 let adventure = Adventure::new(seed, hero);
                 // Saved at once, so the slot is taken from the first moment on.
                 match saves.write(*slot, &adventure) {
-                    Ok(()) => enter(&mut commands, &mut scene, *slot, adventure),
+                    Ok(()) => {
+                        let next = Scene::Awakening;
+                        enter(&mut commands, &mut scene, next, *slot, adventure);
+                    }
                     Err(problem) => notify(&mut menu, &problem),
                 }
             }
@@ -311,6 +317,10 @@ fn carry_out(
             }
             Action::ToggleMinimap => {
                 settings.minimap = !settings.minimap;
+                keep_settings(&saves, &settings, &mut menu);
+            }
+            Action::ToggleQuestList => {
+                settings.quest_list = !settings.quest_list;
                 keep_settings(&saves, &settings, &mut menu);
             }
             Action::ResetKeys => {
@@ -461,16 +471,22 @@ fn load(
     slot: Slot,
 ) {
     match saves.read(slot) {
-        Ok(Some(adventure)) => enter(commands, scene, slot, adventure),
+        Ok(Some(adventure)) => enter(commands, scene, Scene::Loading, slot, adventure),
         Ok(None) => notify(menu, "There is no save for this hero."),
         Err(problem) => notify(menu, &problem),
     }
 }
 
-fn enter(commands: &mut Commands, scene: &mut NextState<Scene>, slot: Slot, adventure: Adventure) {
+fn enter(
+    commands: &mut Commands,
+    scene: &mut NextState<Scene>,
+    next: Scene,
+    slot: Slot,
+    adventure: Adventure,
+) {
     commands.insert_resource(Session { adventure, slot });
     commands.insert_resource(Picked::default());
-    scene.set(Scene::Loading);
+    scene.set(next);
 }
 
 /// Shows a message on top of the current page and returns to it afterwards.

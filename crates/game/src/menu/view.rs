@@ -7,11 +7,11 @@ use bevy::prelude::*;
 use bevy::ui::{ComputedNode, ScrollPosition, UiGlobalTransform};
 use emberfall_core::hero::MAX_NAME_LENGTH;
 
+use super::faces::{TALK_WIDTH, faces, quest_plate, said_aloud};
 use super::map::map_picture;
 use super::pages::{Page, Picture, SLOTS_IN_A_ROW, View, front_page, world_page};
 use super::parts::{
-    Caption, Choice, GOLD, PALE, grid, hero_picture, line, paper, speech_bubble, text,
-    thing_picture,
+    Caption, Choice, GOLD, PALE, grid, hero_picture, line, paper, text, thing_picture,
 };
 use super::{Chosen, CreatedHero, Menu};
 use crate::art::{Art, Look};
@@ -135,6 +135,7 @@ pub(super) fn draw(
 
     let in_world = session.is_some();
     let view = &shown.view;
+    let is_talk = !view.speeches.is_empty();
     commands
         .spawn((
             MenuRoot,
@@ -142,47 +143,68 @@ pub(super) fn draw(
                 position_type: PositionType::Absolute,
                 width: percent(100),
                 height: percent(100),
-                justify_content: JustifyContent::Center,
+                flex_direction: FlexDirection::Column,
+                // Whoever talks leaves the world in view.
+                justify_content: if is_talk {
+                    JustifyContent::FlexEnd
+                } else {
+                    JustifyContent::Center
+                },
                 align_items: AlignItems::Center,
+                padding: UiRect::bottom(px(if is_talk { 14 } else { 0 })),
                 ..default()
             },
             BackgroundColor(Color::srgba(
                 0.02,
                 0.02,
                 0.04,
-                if in_world { 0.5 } else { 0.0 },
+                match (in_world, is_talk) {
+                    (true, false) => 0.5,
+                    (true, true) => 0.3,
+                    (false, _) => 0.0,
+                },
             )),
             GlobalZIndex(10),
         ))
         .with_children(|root| {
+            if let Some(session) = session.as_ref().filter(|_| is_talk) {
+                faces(root, view, &session.hero, &mut images);
+            }
             root.spawn((
                 Node {
-                    width: px(720),
-                    max_height: percent(96),
+                    width: px(if is_talk { TALK_WIDTH } else { 720.0 }),
+                    max_width: percent(98),
+                    max_height: percent(if is_talk { 64 } else { 96 }),
                     flex_direction: FlexDirection::Column,
                     align_items: AlignItems::Center,
-                    padding: UiRect::axes(px(34), px(22)),
+                    padding: UiRect::axes(px(34), px(if is_talk { 14 } else { 22 })),
                     row_gap: px(2),
                     border: UiRect::axes(px(0), px(1)),
                     ..default()
                 },
-                BackgroundColor(Color::srgba(0.045, 0.05, 0.075, 0.93)),
+                // A conversation covers the displays at the bottom, which must not shine through.
+                BackgroundColor(Color::srgba(
+                    0.045,
+                    0.05,
+                    0.075,
+                    if is_talk { 1.0 } else { 0.93 },
+                )),
                 BorderColor::from(Color::srgb(0.45, 0.4, 0.28)),
             ))
             .with_children(|panel| {
-                let big = *page == Page::Title;
-                panel.spawn((
-                    text(
-                        &view.title,
-                        if big { 52.0 } else { 27.0 },
-                        GOLD,
-                        Justify::Center,
-                    ),
-                    Node {
-                        margin: UiRect::bottom(px(6)),
-                        ..default()
-                    },
-                ));
+                if is_talk {
+                    for (i, speech) in view.speeches.iter().enumerate() {
+                        let is_same = i > 0 && view.speeches[i - 1].speaker == speech.speaker;
+                        said_aloud(panel, speech, !is_same);
+                    }
+                    let about = [view.title.as_str(), view.body.as_str()];
+                    let about: Vec<_> = about.into_iter().filter(|text| !text.is_empty()).collect();
+                    if !about.is_empty() {
+                        quest_plate(panel, &about.join("  -  "));
+                    }
+                } else {
+                    heading(panel, view, *page == Page::Title);
+                }
                 match (view.picture, &session, &chart) {
                     (Some(Picture::Hero(gender, race, class)), ..) => {
                         hero_picture(panel, &Look::hero(gender, race, class), &mut images);
@@ -197,7 +219,7 @@ pub(super) fn draw(
                     }
                     _ => {}
                 }
-                if !view.body.is_empty() {
+                if !view.body.is_empty() && !is_talk {
                     panel.spawn((
                         text(&view.body, 15.0, PALE, Justify::Center),
                         Node {
@@ -207,13 +229,9 @@ pub(super) fn draw(
                         },
                     ));
                 }
-                for speech in &view.speeches {
-                    speech_bubble(panel, speech, &art, &mut images);
-                }
                 if !view.paper.is_empty() {
                     paper(panel, &view.paper);
                 }
-                let is_prose = view.is_prose || !view.speeches.is_empty();
                 panel
                     .spawn((
                         Rows,
@@ -232,11 +250,26 @@ pub(super) fn draw(
                             grid(rows, &view.rows[..slots], &art);
                         }
                         for (i, row) in view.rows.iter().enumerate().skip(slots) {
-                            line(rows, i, row, is_prose);
+                            line(rows, i, row, view.is_prose || is_talk);
                         }
                     });
             });
         });
+}
+
+fn heading(panel: &mut ChildSpawnerCommands, view: &View, is_big: bool) {
+    panel.spawn((
+        text(
+            &view.title,
+            if is_big { 52.0 } else { 27.0 },
+            GOLD,
+            Justify::Center,
+        ),
+        Node {
+            margin: UiRect::bottom(px(6)),
+            ..default()
+        },
+    ));
 }
 
 pub(super) fn highlight(

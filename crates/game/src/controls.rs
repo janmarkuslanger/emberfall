@@ -25,10 +25,11 @@ pub enum Control {
     Skills,
     Minimap,
     Rope,
+    Quests,
 }
 
 impl Control {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Up,
         Self::Down,
         Self::Left,
@@ -45,6 +46,7 @@ impl Control {
         Self::Skills,
         Self::Minimap,
         Self::Rope,
+        Self::Quests,
     ];
 
     pub fn label(self) -> &'static str {
@@ -65,6 +67,7 @@ impl Control {
             Self::Skills => "Skills",
             Self::Minimap => "Small map on or off",
             Self::Rope => "Throw the rope",
+            Self::Quests => "Quest list on or off",
         }
     }
 
@@ -88,12 +91,18 @@ impl Control {
             Self::Skills => KeyCode::KeyK,
             Self::Minimap => KeyCode::KeyN,
             Self::Rope => KeyCode::KeyF,
+            Self::Quests => KeyCode::KeyT,
         }
     }
 }
 
 /// Controls that files from older versions do not know.
-const NEWER: [Control; 3] = [Control::Skills, Control::Minimap, Control::Rope];
+const NEWER: [Control; 4] = [
+    Control::Skills,
+    Control::Minimap,
+    Control::Rope,
+    Control::Quests,
+];
 
 /// More keys than there are other controls, so that one of them is always free.
 const SPARE_KEYS: [KeyCode; 17] = [

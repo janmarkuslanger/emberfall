@@ -70,6 +70,35 @@ impl Loop {
         });
     }
 
+    /// Voices that sing without words, somewhere far off.
+    pub fn choir(&mut self, start: f32, seconds: f32, note: i32, volume: f32) {
+        let base = pitch(note);
+        // What makes a tone sound sung: the mouth lets only some of its overtones through.
+        let overtones: Vec<f32> = (1..=14)
+            .map(|n| {
+                let height = base * n as f32;
+                let near = |middle: f32, width: f32| (-((height - middle) / width).powi(2)).exp();
+                near(430.0, 170.0) + 0.55 * near(820.0, 150.0) + 0.12 * near(2600.0, 420.0)
+            })
+            .collect();
+        let total = seconds + 2.0;
+        for (singer, detune) in [0.994, 1.0, 1.007].into_iter().enumerate() {
+            let mut phase = singer as f32 * 2.1;
+            self.add(start, total, |t| {
+                let rate = 4.3 + singer as f32 * 0.5;
+                let vibrato = 1.0 + 0.006 * (TAU * rate * t + singer as f32).sin();
+                phase += TAU * base * detune * vibrato / RATE;
+                let envelope = (t / 2.0).min(1.0) * ((total - t) / 2.0).clamp(0.0, 1.0);
+                let sung: f32 = overtones
+                    .iter()
+                    .zip(1..)
+                    .map(|(share, n)| share * (phase * n as f32).sin())
+                    .sum();
+                volume * envelope * sung * 0.5
+            });
+        }
+    }
+
     /// A plucked string (Karplus-Strong).
     pub fn pluck(&mut self, start: f32, note: i32, volume: f32, seconds: f32) {
         let period = (RATE / pitch(note)) as usize;

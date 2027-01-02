@@ -30,7 +30,7 @@
     <a href="#world">Lands</a>
     <a href="#day">Day and night</a>
     <a href="#people">People</a>
-    <a href="#sea">The sea</a>
+    <a href="#travel">Travel</a>
     <a href="#skills">Skills</a>
     <a href="#download">Download</a>
   </nav>
@@ -49,7 +49,7 @@
 <section class="world" id="world" aria-labelledby="world-title">
   <div class="intro">
     <h2 id="world-title">Beyond the last lamp</h2>
-    <p>Hearthvale has street lamps. A few steps down the road there are none, and you walk by the light of your own. The snow lies to the north and the Gloomwood to the west, and your map fills in only where you have been. You can walk all the way to World's End without a single loading screen. Then comes the sea, and even that is not the end of it.</p>
+    <p>Hearthvale has street lamps. A few steps down the road there are none, and you walk by the light of your own. The snow lies to the north and the Gloomwood to the west, and your map is empty until you have been there. Keep walking and you come to World's End. People have gone further.</p>
   </div>
   <figure class="stage">
     <img id="view" src="media/heartlands.webp" width="1920" height="960" alt="A farm in the morning with a red barn, apple trees, horses and a farmer">
@@ -61,7 +61,7 @@
   <div class="lands" id="lands" role="group" aria-label="Choose a land"></div>
   <div class="far">
     <img src="media/far-1.png" width="24" height="12" alt=""><img src="media/far-2.png" width="24" height="12" alt=""><img src="media/far-3.png" width="24" height="12" alt=""><img src="media/far-4.png" width="24" height="12" alt=""><img src="media/far-5.png" width="24" height="12" alt="">
-    <p>Five more lands are out there. You will have to walk into them yourself.</p>
+    <p>And then there are these.</p>
   </div>
 </section>
 
@@ -80,7 +80,7 @@
 <section class="people" id="people" aria-labelledby="people-title">
   <div class="intro">
     <h2 id="people-title">Somebody is calling after you</h2>
-    <p>It may be about a blind pony, or about the dead man at the gate. You will knock on doors and read letters that were not meant for you, and sooner or later somebody will ask you who did it. There are 198 quests out there, and a few of the people in them would rather you got it wrong.</p>
+    <p>It may be about a blind pony, or about the dead man at the gate. You will knock on doors and read letters that were not meant for you, and sooner or later somebody will ask you who did it. Some people would rather you got it wrong.</p>
   </div>
   <ul class="voices">
     <li><img src="media/gerda.png" alt="" width="116" height="116"><blockquote>If you want to burn me, please wait until the bread is done.</blockquote><p><b>Gerda</b>, old woman, Millbrook</p></li>
@@ -91,25 +91,32 @@
     <li><img src="media/dankmar.png" alt="" width="116" height="116"><blockquote>Stop right there! Do not step on him. That is the fourth one this month.</blockquote><p><b>Dankmar</b>, sergeant of the gate, Ironmoor</p></li>
   </ul>
   <figure class="talk">
-    <img src="media/talk.webp" width="1600" height="900" loading="lazy" alt="A conversation in the game. Dankmar says: A robber. They are all robbers. Somebody kills them at night and puts them down in front of my gate. Washed, with their hands folded, and a coin on each eye. The hero answers: It sounds as if somebody were doing your work.">
+    <img src="media/talk.webp" width="960" height="540" loading="lazy" alt="A conversation in the game. Dankmar and the hero face each other, large and close. Dankmar says: A robber. They are all robbers. Somebody kills them at night and puts them down in front of my gate. Washed, with their hands folded, and a coin on each eye.">
     <figcaption>At the gate of Ironmoor. This is how “The Neat Dead” begins.</figcaption>
   </figure>
 </section>
 
-<section class="sea" id="sea" aria-labelledby="sea-title">
-  <video id="voyage" poster="media/sea.webp" muted loop playsinline preload="none" aria-label="A small boat at sea. Night falls, and an island comes out of the dark.">
-    <source src="media/sea.mp4" type="video/mp4">
-  </video>
+<section class="travel" id="travel" aria-labelledby="travel-title">
   <div class="intro">
-    <h2 id="sea-title">There is a boat at the pier</h2>
-    <p>Get in, row where you like and step out wherever there is land. Four islands lie out there that no road leads to. The people at the piers will lend you a boat. They will not come with you.</p>
+    <h2 id="travel-title">The road is only one way to get there</h2>
+    <p>You can leave it wherever you like. By day you see what you are walking into, and by night you have a lantern and your ears. Where the land stops, there is a boat at the pier.</p>
   </div>
-  <div class="hints">
-    <div><blockquote>There was a light south-west of here once. Now there is only the rock, and something on it.</blockquote><p><b>Jory</b>, boatman, Gull's Landing</p></div>
-    <div><blockquote>They buried their kings out there, north-west, where nobody can rob them without a boat. I have a boat. I am not stupid. You can have it.</blockquote><p><b>Hakon</b>, whaler, Icebreak Landing</p></div>
-    <div><blockquote>An island lies to the south-east, and the sailors say that they feel better after they have slept there.</blockquote><p><b>Samira</b>, boat builder, Dhow Harbour</p></div>
-  </div>
-  <p class="rest"><button class="quiet" id="anchor" type="button" hidden>Pause the boat</button></p>
+  <figure class="crossing">
+    <video id="voyage" poster="media/sea.webp" muted loop playsinline preload="none" aria-label="A small boat at sea. Night falls, and an island comes out of the dark.">
+      <source src="media/sea.mp4" type="video/mp4">
+    </video>
+    <figcaption>
+      <h3>Over the water</h3>
+      <blockquote>They buried their kings out there, north-west, where nobody can rob them without a boat. I have a boat. I am not stupid. You can have it.</blockquote>
+      <p><b>Hakon</b>, whaler, Icebreak Landing</p>
+    </figcaption>
+    <button class="quiet" id="anchor" type="button" hidden>Pause the boat</button>
+  </figure>
+  <ul class="ways">
+    <li><img src="media/way-road.webp" width="960" height="640" loading="lazy" alt="A samurai walks up a paved street between palms, with people on both sides"><h3>Along the road</h3><p>You will meet people. One of them has been behind you for a while.</p></li>
+    <li><img src="media/way-wild.webp" width="960" height="640" loading="lazy" alt="A swordsman alone in the snow between firs, with no path in sight"><h3>Between the trees</h3><p>Some of the gaps are there for a reason.</p></li>
+    <li><img src="media/way-cave.webp" width="960" height="640" loading="lazy" alt="An archer in a dark cave. His lantern lights the floor, and pale mushrooms glow at the walls"><h3>Into the rock</h3><p>The deeper, the worse. You will go deeper.</p></li>
+  </ul>
 </section>
 
 <section class="heroes" id="heroes" aria-labelledby="heroes-title">
@@ -126,7 +133,7 @@
   <div class="skills" id="skills">
     <div class="intro">
       <h3>Somebody out there knows how</h3>
-      <p>There are 24 skills, and no menu hands them out. Somebody in a city knows how to do it, or in a village, or in a hut a long way from any road, and they all have their own way of explaining it. Find them, and they will teach you.</p>
+      <p>No menu hands out skills. Somebody in a city knows how to do it, or in a village, or in a hut a long way from any road, and they all have their own way of explaining it.</p>
     </div>
     <figure class="tame">
       <img src="media/bear.webp" width="1920" height="960" loading="lazy" alt="Night in the snow. An archer stands by a campfire between two huts, with a tamed bear at her side.">
@@ -141,7 +148,7 @@
     <li><img src="media/skill-focus.png" alt="" width="16" height="16" loading="lazy"><h4>Focus</h4><blockquote>You shout at the fire. Why? It is right there.</blockquote></li>
     </ul>
     <div class="unknown">
-      <p>And 17 more that you will have to find.</p>
+      <p>Somebody knows these, too.</p>
       <div><img src="media/skill-wayfaring.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-alchemy.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-bloodthirst.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-pathfinding.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-parrying.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-scavenging.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-quick-step.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-meditation.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-ambush.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-persuasion.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-iron-skin.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-leadership.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-keen-eye.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-toughness.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-discipline.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-piercing-arrows.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-flurry.png" alt="" width="16" height="16" loading="lazy"></div>
     </div>
   </div>
@@ -159,7 +166,7 @@
 </main>
 
 <footer>
-  <p>The pictures and the voices on this page are from the game. The music you will have to hear there.</p>
+  <p>The pictures and the voices on this page are from the game. The music is only in there.</p>
   <p><a href="https://github.com/janmarkuslanger/emberfall">Source on GitHub</a> <a href="https://github.com/janmarkuslanger/emberfall/issues">Report a problem</a></p>
 </footer>
 <script src="main.js"></script>

@@ -5,6 +5,8 @@ use super::synth::Loop;
 /// What the music is like. Every kind of country and shelter has a piece of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Mood {
+    /// Only for the story that every run begins with.
+    Awakening,
     Wilds,
     Woods,
     Fen,
@@ -21,7 +23,9 @@ pub enum Mood {
 }
 
 impl Mood {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
+        // Composed first, because it is the first to be needed.
+        Self::Awakening,
         Self::Wilds,
         Self::Woods,
         Self::Fen,
@@ -41,6 +45,7 @@ impl Mood {
 /// Renders a piece to samples between -1 and 1.
 pub fn compose(mood: Mood) -> Vec<f32> {
     match mood {
+        Mood::Awakening => awakening(),
         Mood::Wilds => wilds(),
         Mood::Woods => woods(),
         Mood::Fen => fen(),
@@ -55,6 +60,73 @@ pub fn compose(mood: Mood) -> Vec<f32> {
         Mood::Hearth => hearth(),
         Mood::Battle => battle(),
     }
+}
+
+/// Something old that turns over in its sleep: voices without words above a drone, a tritone that
+/// is never resolved, a bell far away. The times follow the story that is told to it: the wyrm
+/// passes at 5.5 seconds, the hero wakes at 12.5, and sees a light at 24.
+fn awakening() -> Vec<f32> {
+    let mut piece = Loop::new(36.0);
+    for start in [0.0, 12.0, 24.0] {
+        piece.pad(start, 12.0, 26, 0.42);
+        piece.pad(start, 12.0, 33, 0.16);
+    }
+    // D, E flat above it, the tritone, and a chord that only sounds like hope.
+    for (at, seconds, notes) in [
+        (0.0, 5.5, [50, 57, 62]),
+        (5.5, 7.0, [51, 56, 63]),
+        (12.5, 6.0, [50, 56, 65]),
+        (18.5, 5.5, [49, 56, 64]),
+        (24.0, 9.5, [50, 57, 66]),
+    ] {
+        for note in notes {
+            piece.choir(at, seconds, note, 0.13);
+        }
+    }
+    // Its wings.
+    for beat in 0..5 {
+        let at = 6.0 + beat as f32 * 1.33;
+        piece.drum(at, 0.55 - (beat as f32 - 2.0).abs() * 0.12);
+        piece.bow(at, 1.2, 26, 0.10);
+    }
+    // A heart that begins again, hesitantly.
+    for (at, volume) in [
+        (13.2, 0.25),
+        (15.2, 0.32),
+        (16.8, 0.38),
+        (18.2, 0.42),
+        (19.5, 0.42),
+        (20.8, 0.42),
+        (22.1, 0.40),
+        (23.4, 0.36),
+        (24.7, 0.30),
+        (26.0, 0.22),
+    ] {
+        piece.drum(at, volume);
+        piece.drum(at + 0.26, volume * 0.6);
+    }
+    for (at, note) in [
+        (1.2, 62),
+        (4.0, 63),
+        (12.5, 50),
+        (17.0, 68),
+        (20.4, 63),
+        (24.0, 62),
+        (27.2, 69),
+        (30.0, 66),
+    ] {
+        piece.bell(at, note, 0.15);
+    }
+    for (at, seconds, note) in [
+        (18.9, 2.4, 68),
+        (21.3, 2.6, 67),
+        (24.6, 4.0, 69),
+        (28.8, 3.6, 66),
+    ] {
+        piece.flute(at, seconds, note, 0.05);
+    }
+    piece.wind(2.2, 3);
+    piece.finish(1.2, 0.13)
 }
 
 /// D minor, slow and empty: a low drone, drifting chords, wind and a few lonely notes.
