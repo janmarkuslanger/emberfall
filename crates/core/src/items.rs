@@ -10,6 +10,7 @@ mod highspire;
 mod ironmoor;
 mod islands;
 mod late;
+mod orcs;
 mod qaresh;
 mod saltmere;
 mod traitors;
@@ -381,5 +382,14 @@ catalogue! {
         LineOfTheCounter => guilds::LINE_OF_THE_COUNTER,
         RivalMap => guilds::RIVAL_MAP,
         LastCairnNote => guilds::LAST_CAIRN_NOTE,
+        // The war with the orcs.
+        WyrmCollar => orcs::WYRM_COLLAR,
+        BarkOrders => orcs::BARK_ORDERS,
+        TreeTally => orcs::TREE_TALLY,
+        PitKey => orcs::PIT_KEY,
+        HomewardHorn => orcs::HOMEWARD_HORN,
+        LastAcorn => orcs::LAST_ACORN,
+        FieldPost => orcs::FIELD_POST,
+        OracleSlate => orcs::ORACLE_SLATE,
     }
 }

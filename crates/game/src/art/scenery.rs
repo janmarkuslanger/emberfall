@@ -39,6 +39,11 @@ pub fn prop(kind: PropKind) -> Canvas {
         PropKind::CaveMouth => cave_mouth(),
         PropKind::Stalagmite => stalagmite(),
         PropKind::FrostBloom => frost_bloom(),
+        PropKind::Stump => stump(),
+        PropKind::OrcHut => orc_hut(),
+        PropKind::WarBanner => war_banner(),
+        PropKind::Palisade => palisade(),
+        PropKind::Hull => hull(),
         PropKind::Gate => buildings::gate(),
         _ => buildings::building(kind, None).unwrap_or_else(|| furniture::furniture(kind)),
     }
@@ -438,6 +443,120 @@ fn tent() -> Canvas {
     c.triangle((17.0, 2.0), (17.0, 27.0), (33.0, 27.0), shade(hide, 0.8));
     c.triangle((17.0, 9.0), (11.0, 27.0), (22.0, 27.0), [40, 30, 28]);
     c.line((17, 0), (17, 4), WOOD);
+    c.outline()
+}
+
+/// Cut off at the height of a knee, by somebody in a hurry.
+fn stump() -> Canvas {
+    let (bark, wood): (Rgb, Rgb) = ([78, 60, 46], [156, 124, 84]);
+    let mut c = Canvas::new(16, 14);
+    c.rect(3, 5, 10, 7, bark);
+    c.rect(3, 5, 3, 7, shade(bark, 1.25));
+    c.triangle((1.0, 13.0), (4.0, 8.0), (6.0, 13.0), bark);
+    c.triangle((10.0, 13.0), (12.0, 8.0), (15.0, 13.0), shade(bark, 0.8));
+    c.ellipse((8.0, 5.0), (5.5, 2.8), wood);
+    c.ellipse((8.0, 5.0), (3.0, 1.4), shade(wood, 0.8));
+    c.triangle((10.0, 4.0), (13.0, 4.5), (12.5, 0.5), shade(wood, 0.9));
+    c.outline()
+}
+
+const HIDE: Rgb = [134, 100, 72];
+const BONE: Rgb = [206, 196, 168];
+const BLOODCLOTH: Rgb = [142, 34, 32];
+
+/// Hides over the ribs of something large.
+fn orc_hut() -> Canvas {
+    let mut c = Canvas::new(50, 40);
+    c.ellipse((25.0, 36.0), (23.5, 31.0), HIDE);
+    for x in 25..50 {
+        for y in 0..40 {
+            let (dx, dy) = ((x as f32 - 24.5) / 23.5, (y as f32 - 35.5) / 31.0);
+            if dx.hypot(dy) <= 1.0 {
+                c.set(x, y, shade(HIDE, 0.78));
+            }
+        }
+    }
+    // Patches, and the seams between them.
+    for (from, to) in [
+        ((8, 24), (19, 11)),
+        ((40, 26), (33, 10)),
+        ((12, 37), (9, 26)),
+    ] {
+        c.line(from, to, shade(HIDE, 0.55));
+    }
+    c.ellipse((25.0, 38.0), (7.0, 14.0), [30, 22, 24]);
+    for (from, to) in [((6, 36), (14, 8)), ((44, 36), (36, 8)), ((14, 8), (20, 3))] {
+        c.line(from, to, BONE);
+        c.line((from.0 + 1, from.1), (to.0 + 1, to.1), shade(BONE, 0.8));
+    }
+    c.line((36, 8), (30, 3), BONE);
+    // A skull over the door keeps visitors polite.
+    c.ellipse((25.0, 21.0), (4.0, 3.2), BONE);
+    c.rect(23, 23, 4, 2, BONE);
+    c.set(23, 21, [30, 22, 24]);
+    c.set(26, 21, [30, 22, 24]);
+    c.outline()
+}
+
+fn war_banner() -> Canvas {
+    let mut c = Canvas::new(18, 40);
+    c.rect(3, 2, 2, 37, WOOD);
+    c.rect(1, 4, 15, 1, shade(WOOD, 1.3));
+    c.rect(5, 5, 11, 17, BLOODCLOTH);
+    c.rect(13, 5, 3, 17, shade(BLOODCLOTH, 0.75));
+    for (x, length) in [(5, 4), (8, 2), (11, 5), (14, 3)] {
+        c.rect(x, 22, 2, length, shade(BLOODCLOTH, 0.85));
+    }
+    // An oar in two pieces.
+    c.line((7, 19), (9, 14), BONE);
+    c.line((11, 12), (13, 7), BONE);
+    c.rect(12, 6, 2, 3, BONE);
+    c.ellipse((4.0, 2.0), (2.0, 2.0), BONE);
+    c.outline()
+}
+
+/// One tile wide, so that several of them make a wall.
+fn palisade() -> Canvas {
+    let mut c = Canvas::new(16, 34);
+    for (i, x) in [0, 5, 11].into_iter().enumerate() {
+        let (top, tone) = ([3, 0, 4][i], [1.0, 1.15, 0.85][i]);
+        let bark = shade([92, 70, 50], tone);
+        c.rect(x, top + 5, 5, 29 - top, bark);
+        c.rect(x + 4, top + 5, 1, 29 - top, shade(bark, 0.6));
+        c.triangle(
+            (x as f32, top as f32 + 6.0),
+            (x as f32 + 5.0, top as f32 + 6.0),
+            (x as f32 + 2.5, top as f32 - 0.5),
+            [176, 146, 104],
+        );
+    }
+    c.rect(0, 16, 16, 2, [120, 100, 76]);
+    c.rect(0, 26, 16, 2, [104, 86, 66]);
+    c
+}
+
+/// Ribs on a keel, with the first planks nailed to them.
+fn hull() -> Canvas {
+    let planks: Rgb = [132, 92, 58];
+    let mut c = Canvas::new(84, 42);
+    for x in [10, 74] {
+        c.rect(x, 30, 3, 11, shade(WOOD, 0.8));
+    }
+    for (i, x) in (12..76).step_by(8).enumerate() {
+        let top = 8 + (i as i32 * 2 - 7).abs();
+        c.rect(x, top, 2, 32 - top, shade(planks, 1.25));
+    }
+    for y in 20..34 {
+        let depth = (y - 20) as f32;
+        let (left, right) = (4.0 + depth * 0.9, 80.0 - depth * 1.1);
+        let tone = if y % 4 == 0 { 0.66 } else { 1.0 };
+        // The last planks are still missing.
+        let end = if y < 26 { 58.0 } else { right };
+        c.rect(left as i32, y, (end - left) as i32, 1, shade(planks, tone));
+    }
+    c.rect(12, 34, 58, 2, shade(planks, 0.6));
+    c.triangle((72.0, 30.0), (82.0, 3.0), (76.0, 30.0), shade(planks, 0.8));
+    c.triangle((12.0, 30.0), (2.0, 8.0), (8.0, 30.0), shade(planks, 0.8));
     c.outline()
 }
 

@@ -18,7 +18,7 @@ pub use climate::{HEARTH, Region, is_open_sea};
 pub use interior::{beds, cell_door, entry, floor_space};
 pub use outdoors::wayside;
 pub use props::{Ground, Prop, PropKind};
-pub use sea::{HARBOURS, HULL, Harbour, ISLANDS, Island};
+pub use sea::{HARBOURS, HULL, Harbour, ISLANDS, Island, Shore};
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -28,8 +28,10 @@ use crate::guild::GuildId;
 use crate::people::PersonId;
 use crate::places::{PlaceId, PlaceKind};
 
-/// Width and height of the outdoors in tiles.
-pub const SIZE: i32 = 3584;
+/// Width and height of the outdoors in tiles. The old country lies in the western square of it,
+/// and the land of the orcs in what is left in the east.
+pub const WIDTH: i32 = 5376;
+pub const HEIGHT: i32 = 3584;
 /// Tiles between the edge of the map and where the land used to begin. New countries can be raised
 /// out of this sea without moving anything.
 pub const SEA: i32 = 512;
@@ -213,8 +215,13 @@ impl AreaMap {
 
     pub fn weather(&self, tile: (i32, i32)) -> Weather {
         match self.region(tile) {
-            Some(Region::FrozenNorth | Region::PaleWaste | Region::ShatteredPeaks) => Weather::Snow,
-            Some(Region::Ashlands) => Weather::Ash,
+            Some(
+                Region::FrozenNorth
+                | Region::PaleWaste
+                | Region::ShatteredPeaks
+                | Region::HowlingRidge,
+            ) => Weather::Snow,
+            Some(Region::Ashlands | Region::Forgelands) => Weather::Ash,
             _ => Weather::Clear,
         }
     }
@@ -289,6 +296,15 @@ impl AreaMap {
         };
         use FoeKind::*;
         let ground = self.ground(tile.0, tile.1);
+        // Overseas, it is the orcs who own the day, and they do not sleep much either.
+        if Shore::of(tile) == Shore::Orcland {
+            return match ground {
+                Ground::Rock | Ground::Bridge | Ground::Flagstone => None,
+                Ground::Scree => Some(pick(Wolf, Orc, OrcBerserker)),
+                _ if daytime == Daytime::Night => Some(pick(Orc, Wolf, OrcBerserker)),
+                _ => Some(pick(Orc, OrcArcher, OrcShaman)),
+            };
+        }
         if daytime == Daytime::Night {
             return Some(match ground {
                 Ground::Forest | Ground::Grass | Ground::Road => pick(Wolf, Wolf, Wight),

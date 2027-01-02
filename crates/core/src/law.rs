@@ -13,7 +13,9 @@ use crate::noise::Rng;
 use crate::people::PersonId;
 use crate::places::{PlaceId, PlaceKind};
 use crate::skill::SkillId;
-use crate::world::{AreaId, BuildingId, PropKind, cell_door, distance, tile_at, tile_centre};
+use crate::world::{
+    AreaId, BuildingId, PropKind, Shore, cell_door, distance, tile_at, tile_centre,
+};
 
 /// Seconds until somebody who was knocked out is back on their feet.
 pub const KNOCKED_OUT: f32 = 120.0;
@@ -140,10 +142,11 @@ impl Record {
 }
 
 impl PlaceId {
-    /// The city whose watch hears of what happens in a place. Nobody keeps the law in the wilds.
+    /// The city whose watch hears of what happens in a place. Nobody keeps the law in the wilds, or
+    /// where the orcs rule.
     pub fn court(self) -> Option<Self> {
         let place = self.info();
-        if !place.kind.is_settled() {
+        if !place.kind.is_settled() || Shore::of(place.tile) == Shore::Orcland {
             return None;
         }
         let cities = Self::ALL.into_iter();
@@ -376,6 +379,7 @@ mod tests {
         }
         assert_eq!(PlaceId::Hearthvale.court(), Some(PlaceId::Aldermark));
         assert_eq!(PlaceId::WolfDen.court(), None);
+        assert_eq!(PlaceId::Lastanchor.court(), None, "across the sea");
         let mut adventure = adventure();
         assert_eq!(adventure.commit(Crime::Assault, PlaceId::WolfDen), None);
         assert_eq!(adventure.bounties().count(), 0);

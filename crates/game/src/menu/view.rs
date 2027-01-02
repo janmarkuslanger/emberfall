@@ -8,7 +8,7 @@ use bevy::ui::{ComputedNode, ScrollPosition, UiGlobalTransform};
 use emberfall_core::hero::MAX_NAME_LENGTH;
 
 use super::faces::{TALK_WIDTH, faces, quest_plate, said_aloud};
-use super::map::map_picture;
+use super::map::{MAP_SIZE, map_picture};
 use super::pages::{Page, Picture, SLOTS_IN_A_ROW, View, front_page, world_page};
 use super::parts::{
     Caption, Choice, GOLD, PALE, grid, hero_picture, line, paper, text, thing_picture,
@@ -19,6 +19,9 @@ use crate::controls::{Bindings, Control};
 use crate::settings::Settings;
 use crate::terrain::Chart;
 use crate::{Saves, Session};
+
+/// Between the edge of a page and what is on it.
+const MARGIN: f32 = 34.0;
 
 #[derive(Component)]
 pub(super) struct MenuRoot;
@@ -174,12 +177,16 @@ pub(super) fn draw(
             }
             root.spawn((
                 Node {
-                    width: px(if is_talk { TALK_WIDTH } else { 720.0 }),
+                    width: px(match view.picture {
+                        _ if is_talk => TALK_WIDTH,
+                        Some(Picture::Map(_)) => MAP_SIZE.x + 2.0 * MARGIN,
+                        _ => 720.0,
+                    }),
                     max_width: percent(98),
                     max_height: percent(if is_talk { 64 } else { 96 }),
                     flex_direction: FlexDirection::Column,
                     align_items: AlignItems::Center,
-                    padding: UiRect::axes(px(34), px(if is_talk { 14 } else { 22 })),
+                    padding: UiRect::axes(px(MARGIN), px(if is_talk { 14 } else { 22 })),
                     row_gap: px(2),
                     border: UiRect::axes(px(0), px(1)),
                     ..default()

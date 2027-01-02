@@ -117,6 +117,45 @@ impl Adventure {
         }
     }
 
+    /// Whether the orcs are still sending boats over. The hero meets them on the mainland until
+    /// nobody over there gives orders any more.
+    pub fn is_at_war(&self) -> bool {
+        self.journal.is_done(QuestId::TheNightItFlewOver)
+            && !self.journal.is_done(QuestId::TheOarbreaker)
+    }
+
+    /// How many times stronger than usual raiders are. Whoever has made a name for themselves is not
+    /// sent the youngest.
+    pub fn raid_peril(&self) -> f32 {
+        1.0 + 0.05 * (self.hero.level - 1) as f32
+    }
+
+    /// Who comes up the beach when a raid finds the hero. `roll` is between 0 and 1.
+    pub fn raiders(&self, roll: f32) -> &'static [FoeKind] {
+        use FoeKind::{Orc, OrcArcher, OrcBerserker, OrcShaman};
+        const BANDS: [[&[FoeKind]; 2]; 5] = [
+            [&[Orc], &[OrcArcher]],
+            [&[Orc, Orc], &[Orc, OrcArcher]],
+            [&[Orc, Orc, OrcArcher], &[Orc, Orc, OrcShaman]],
+            [
+                &[Orc, Orc, OrcBerserker, OrcArcher],
+                &[Orc, OrcBerserker, OrcArcher, OrcShaman],
+            ],
+            [
+                &[Orc, OrcBerserker, OrcBerserker, OrcArcher, OrcShaman],
+                &[Orc, Orc, Orc, OrcBerserker, OrcBerserker],
+            ],
+        ];
+        let band = match self.hero.level {
+            ..4 => 0,
+            4..8 => 1,
+            8..13 => 2,
+            13..19 => 3,
+            _ => 4,
+        };
+        BANDS[band][usize::from(roll >= 0.5)]
+    }
+
     /// Goes on as if the first quest, which introduces the game, were done.
     pub fn skip_prologue(&mut self) {
         self.journal.skip(QuestId::TheNightItFlewOver);
@@ -345,6 +384,34 @@ mod tests {
 
     fn adventure(class: Class) -> Adventure {
         Adventure::new(1, Hero::new("Test".into(), Gender::Male, Race::Elf, class))
+    }
+
+    #[test]
+    fn raids_begin_with_the_first_night_and_end_with_the_warlord() {
+        let mut adventure = adventure(Class::Archer);
+        assert!(!adventure.is_at_war());
+        adventure.skip_prologue();
+        assert!(adventure.is_at_war());
+        adventure.journal.skip(QuestId::TheBlackWyrm);
+        assert!(adventure.is_at_war());
+        adventure.journal.skip(QuestId::TheOarbreaker);
+        assert!(!adventure.is_at_war());
+    }
+
+    #[test]
+    fn raids_grow_with_the_hero() {
+        let mut adventure = adventure(Class::Archer);
+        for roll in [0.0, 0.99] {
+            let mut before = 0.0;
+            for level in [1, 4, 8, 13, 19, 40] {
+                adventure.hero.level = level;
+                let raiders = adventure.raiders(roll);
+                assert!(raiders.iter().all(|foe| !foe.is_unique()));
+                let strength: f32 = raiders.iter().map(|foe| foe.stats().health).sum();
+                assert!(strength >= before, "level {level}");
+                before = strength;
+            }
+        }
     }
 
     #[test]

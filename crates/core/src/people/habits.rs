@@ -28,7 +28,9 @@ impl PersonId {
         let person = self.info();
         // Whoever waits for the hero, hides or is held somewhere does not get much sleep.
         let is_restless = matches!(person.presence, Presence::During(..) | Presence::At(..));
-        if is_restless || self.guards_a_gate() || self.keeps_an_inn() {
+        // Nor does the sea, and somebody has to count its sails.
+        let counts_sails = self == Aslaug;
+        if is_restless || self.guards_a_gate() || counts_sails || self.keeps_an_inn() {
             return None;
         }
         // Lamps, stars, the traffic of the desert and other people's locks belong to the night.

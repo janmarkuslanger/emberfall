@@ -1,5 +1,6 @@
-//! How every run begins: the hero lies in a grave by the north road, and something flies over it.
-//! Nothing has to be done here, and nothing can be: it plays once for every new hero.
+//! How every run begins: the hero wakes in a grave by the north road and walks towards a fire. What
+//! burns there has nothing to do with the grave. Nothing has to be done here, and nothing can be:
+//! it plays once for every new hero.
 
 use std::f32::consts::{PI, TAU};
 
@@ -17,20 +18,17 @@ const STORY: [(f32, &str); 5] = [
         "You died on the north road. Somebody buried you there, in the snow.",
     ),
     (
-        7.0,
-        "Then something flew over your grave.\nIt was so large that the stars went out.",
+        6.5,
+        "Tonight you opened your eyes.\nNobody had called, and nobody was there.",
+    ),
+    (5.0, "You do not know why.\nIt will have to wait."),
+    (
+        6.5,
+        "There is a fire behind the hills.\nSomething flies away from it, to the north.",
     ),
     (
-        6.0,
-        "Where its shadow fell, the snow melted.\nAnd you opened your eyes.",
-    ),
-    (
-        5.5,
-        "You do not know why it woke you.\nOr what else it has woken.",
-    ),
-    (
-        6.0,
-        "There is a light ahead.\nAsk the people there what they have seen.",
+        6.5,
+        "A bell is ringing, and people are shouting.\nGo and see what has happened.",
     ),
 ];
 /// Seconds for a line to appear and to go again.
@@ -44,6 +42,9 @@ const GRAVE: i32 = 150;
 const GROUND: i32 = 141;
 const HERO: (f32, f32) = (36.0, 50.0);
 const WYRM: (i32, i32) = (176, 84);
+/// Where the village burns, behind the hills, and how large the wyrm seems from here.
+const FIRE: (f32, f32) = (280.0, 108.0);
+const FAR: f32 = 0.5;
 const GLOW: i32 = 96;
 const FLAKES: usize = 56;
 
@@ -57,12 +58,14 @@ struct Line;
 #[derive(Component)]
 enum Part {
     Wyrm([Handle<Image>; 2]),
-    /// The shadow over everything while the wyrm passes.
+    /// The dark before the first line and after the last one.
     Shadow,
     Hero(Poses),
-    Thaw,
+    Earth,
     Glow,
     Village,
+    /// The light of the fire over the village.
+    Fire,
     Flake(usize),
 }
 
@@ -127,7 +130,8 @@ fn raise_the_curtain(
     let wyrm = [false, true].map(|up| images.add(wyrm(up).into_image()));
     let mut add = |canvas: Canvas| ImageNode::new(images.add(canvas.into_image()));
     let (sky, hill, village) = (add(sky()), add(hill()), add(village()));
-    let (snow, thaw, glow) = (add(grave(false)), add(grave(true)), add(glow()));
+    let (snow, earth) = (add(grave(false)), add(grave(true)));
+    let (glow, fire) = (add(glow()), add(glow()));
     commands
         .spawn((
             DespawnOnExit(Scene::Awakening),
@@ -152,9 +156,17 @@ fn raise_the_curtain(
             })
             .with_children(|picture| {
                 picture.spawn((sky, whole()));
+                picture.spawn((
+                    fire.with_color(HIDDEN),
+                    Part::Fire,
+                    place(FIRE.0 - 90.0, FIRE.1 - 60.0, 180.0, 120.0),
+                ));
                 let shape = place(-400.0, 8.0, WYRM.0 as f32, WYRM.1 as f32);
                 picture.spawn((
-                    ImageNode::new(wyrm[0].clone()),
+                    ImageNode {
+                        flip_x: true,
+                        ..ImageNode::new(wyrm[0].clone())
+                    },
                     Part::Wyrm(wyrm.clone()),
                     shape,
                 ));
@@ -166,7 +178,7 @@ fn raise_the_curtain(
                     place(0.0, 400.0, HERO.0, HERO.1),
                 ));
                 picture.spawn((snow, whole()));
-                picture.spawn((thaw.with_color(HIDDEN), Part::Thaw, whole()));
+                picture.spawn((earth.with_color(HIDDEN), Part::Earth, whole()));
                 picture.spawn((
                     glow.with_color(HIDDEN),
                     Part::Glow,
@@ -234,25 +246,30 @@ fn tell(
     for (part, mut node, image, background) in &mut parts {
         match part {
             Part::Wyrm(frames) => {
-                let flight = progress(now, start_of(1) + 0.3, 6.4);
-                let x = -(WYRM.0 as f32) + flight * (WIDTH + WYRM.0) as f32;
-                *node = place(x, 10.0 + 5.0 * (now * 2.4).sin(), 176.0, 84.0);
+                // Far away, from the fire to the mountains. It does not come near the grave.
+                let flight = progress(now, start_of(3) + 0.6, 7.5);
+                let size = FAR * (1.0 - 0.45 * flight);
+                let (width, height) = (WYRM.0 as f32 * size, WYRM.1 as f32 * size);
+                let x = FIRE.0 - width / 2.0 - flight * 150.0;
+                let y = FIRE.1 - 30.0 - flight * 52.0 + 2.0 * (now * 2.4).sin();
+                *node = place(x, y, width, height);
                 if let Some(mut image) = image {
+                    let clarity =
+                        progress(now, start_of(3) + 0.6, 0.8) - progress(flight, 0.9, 0.1);
+                    image.color = Color::WHITE.with_alpha(clarity);
                     let beat = usize::from((now * 1.5).fract() < 0.5);
                     image.image = frames[beat].clone();
                 }
             }
             Part::Shadow => {
-                let passing = (progress(now, start_of(1), 7.0) * PI).sin() * 0.6;
-                // It is dark before the first line and after the last one.
                 let begin = 1.0 - progress(now, 0.0, 2.0);
                 let over = progress(now, end() - 1.4, 1.2);
                 if let Some(mut shade) = background {
-                    shade.0 = Color::srgba(0.0, 0.0, 0.01, passing.max(begin).max(over));
+                    shade.0 = Color::srgba(0.0, 0.0, 0.01, begin.max(over));
                 }
             }
             Part::Hero(poses) => {
-                let risen = progress(now, start_of(2) + 1.6, 3.4);
+                let risen = progress(now, start_of(1) + 2.4, 3.4);
                 let way = progress(now, start_of(4), 7.5);
                 let is_rising = risen > 0.0 && risen < 1.0;
                 let tremble = if is_rising { (now * 31.0).sin() } else { 0.0 };
@@ -264,15 +281,23 @@ fn tell(
                     image.image = poses.pose(false, if way > 0.0 { step } else { 0 });
                 }
             }
-            Part::Thaw => tint(image, Color::WHITE, progress(now, start_of(2), 3.0)),
-            Part::Village => tint(image, Color::WHITE, progress(now, start_of(4), 2.0)),
+            // The earth that somebody has pushed up from below.
+            Part::Earth => tint(image, Color::WHITE, progress(now, start_of(1) + 1.0, 2.4)),
+            Part::Village => tint(image, Color::WHITE, progress(now, start_of(3), 2.0)),
+            Part::Fire => {
+                let flicker = 1.0 + 0.1 * (now * 7.0).sin() * (now * 4.1).cos();
+                tint(
+                    image,
+                    Color::WHITE,
+                    progress(now, start_of(3), 2.5) * 0.9 * flicker,
+                );
+            }
             Part::Glow => {
-                // First the warmth on the grave, then the lantern in the hero's hand.
-                let warmth = progress(now, start_of(2) - 0.5, 2.5)
-                    * (1.0 - 0.75 * progress(now, start_of(3), 3.0));
+                // The lantern that somebody left on the grave, and later in the hero's hand.
+                let warmth = progress(now, 1.0, 2.5);
                 let way = progress(now, start_of(4), 7.5);
                 let flicker = 1.0 + 0.08 * (now * 9.0).sin() * (now * 5.3).cos();
-                let light = (warmth * 0.8).max(progress(now, start_of(4), 1.0) * 0.55) * flicker;
+                let light = warmth * 0.5 * flicker;
                 let edge = GLOW as f32;
                 let x = GRAVE as f32 + way * 124.0;
                 let y = GROUND as f32 - 20.0;
@@ -303,7 +328,7 @@ fn mix(from: Rgb, to: Rgb, share: f32) -> Rgb {
     })
 }
 
-/// Stars, and the mountains that the wyrm comes from.
+/// Stars, and the mountains that the wyrm flies back to.
 fn sky() -> Canvas {
     let mut c = Canvas::new(WIDTH, HEIGHT);
     for y in 0..HEIGHT {
@@ -427,9 +452,9 @@ fn village() -> Canvas {
 }
 
 /// The mound, and all the ground in front of it. Whoever is not yet awake lies behind this.
-fn grave(is_thawed: bool) -> Canvas {
+fn grave(is_open: bool) -> Canvas {
     let mut c = Canvas::new(WIDTH, HEIGHT);
-    if !is_thawed {
+    if !is_open {
         for y in GROUND..HEIGHT {
             for x in 0..WIDTH {
                 c.set(x, y, snow_at(x, y));
@@ -446,11 +471,11 @@ fn grave(is_thawed: bool) -> Canvas {
         for x in GRAVE - 40..GRAVE + 40 {
             let out = ((x as f32 - middle) / 34.0).hypot((y - GROUND) as f32 / 11.0);
             let ragged = out + 0.16 * (hash_unit(0x6A, x / 2, y / 2) - 0.5);
-            if is_thawed && ragged < 1.0 {
+            if is_open && ragged < 1.0 {
                 let earth = mix([92, 66, 48], [46, 34, 30], (y - GROUND + 12) as f32 / 26.0);
                 let grain = 0.85 + 0.3 * hash_unit(0x6B, x, y);
                 c.set(x, y, shade(earth, grain));
-            } else if !is_thawed && out < 1.0 && y < GROUND + 4 {
+            } else if !is_open && out < 1.0 && y < GROUND + 4 {
                 let light = mix(
                     [176, 188, 214],
                     [88, 98, 128],
@@ -471,7 +496,7 @@ fn grave(is_thawed: bool) -> Canvas {
         let centre = (middle + dx as f32, (GROUND + dy) as f32);
         let radii = (size as f32, size as f32 * 0.7);
         c.ellipse(centre, radii, [66, 70, 84]);
-        let top = if is_thawed {
+        let top = if is_open {
             [96, 98, 110]
         } else {
             [186, 196, 220]
@@ -498,7 +523,7 @@ fn glow() -> Canvas {
     c
 }
 
-/// Only its outline, and the fire in it. It flies to the right.
+/// Only its outline, and the fire in it. It is drawn flying to the right.
 fn wyrm(wings_up: bool) -> Canvas {
     const BLACK: Rgb = [4, 4, 9];
     const EMBER: Rgb = [255, 120, 40];

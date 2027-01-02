@@ -3,8 +3,8 @@
 use bevy::prelude::*;
 use emberfall_core::adventure::Adventure;
 use emberfall_core::places::{PlaceId, PlaceKind};
-use emberfall_core::survey::{SQUARES, Survey};
-use emberfall_core::world::{AreaId, SIZE, TILE};
+use emberfall_core::survey::{SQUARE, Survey};
+use emberfall_core::world::{AreaId, TILE};
 
 use crate::hud::ways;
 use crate::menu::{cut, fog};
@@ -116,11 +116,11 @@ fn scroll(
     mut cover: Single<&mut ImageNode, With<Fog>>,
 ) {
     let corner = Vec2::from(session.outdoors_position()) / TILE - REACH / 2.0;
-    let part = cut(corner, REACH, SIZE as f32);
+    let part = cut(corner, Vec2::splat(REACH), 1);
     if ground.rect != Some(part) || ground.image != chart.0 {
         ground.image = chart.0.clone();
         ground.rect = Some(part);
-        cover.rect = Some(cut(corner, REACH, SQUARES as f32));
+        cover.rect = Some(cut(corner, Vec2::splat(REACH), SQUARE));
     }
 }
 

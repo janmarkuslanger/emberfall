@@ -8,6 +8,7 @@ pub mod frosthold;
 pub mod guilds;
 pub mod islands;
 pub mod late;
+pub mod orcs;
 pub mod saltmere;
 pub mod traitors;
 pub mod waylight;

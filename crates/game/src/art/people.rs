@@ -15,6 +15,8 @@ pub(super) enum Headgear {
     Helm,
     Kabuto,
     Crown,
+    /// Dark iron with two horns.
+    Horns,
 }
 
 #[derive(Clone, Copy)]
@@ -24,6 +26,8 @@ pub struct Look {
     pub(super) eyes: Rgb,
     pub(super) gender: Gender,
     pub(super) elf: bool,
+    /// Green skin, broad ears and tusks.
+    pub(super) orc: bool,
     pub(super) beard: bool,
     pub(super) robe: bool,
     pub(super) cloth: Rgb,
@@ -37,6 +41,8 @@ const LEATHER: Rgb = [92, 64, 44];
 const GOLD: Rgb = [222, 180, 84];
 const STEEL: Rgb = [150, 160, 176];
 const GREY: Rgb = [196, 194, 196];
+const HORN: Rgb = [206, 196, 168];
+const IRON: Rgb = [74, 72, 80];
 
 impl Look {
     fn person(gender: Gender, race: Race) -> Self {
@@ -56,12 +62,26 @@ impl Look {
             eyes: if elf { [60, 150, 110] } else { [50, 60, 90] },
             gender,
             elf,
+            orc: false,
             beard: !elf && gender == Gender::Male,
             robe: false,
             cloth: [110, 92, 70],
             trim: LEATHER,
             headgear: Headgear::None,
             fur: None,
+        }
+    }
+
+    fn orc(gender: Gender, cloth: Rgb, trim: Rgb) -> Self {
+        Self {
+            skin: [106, 134, 74],
+            hair: [34, 32, 36],
+            eyes: [214, 74, 40],
+            orc: true,
+            beard: false,
+            cloth,
+            trim,
+            ..Self::person(gender, Race::Human)
         }
     }
 
@@ -94,6 +114,15 @@ impl Look {
         let info = person.info();
         let base = Self::person(info.gender, info.race);
         let (cloth, trim, robe, headgear) = match person {
+            PersonId::Ushka => {
+                return Self {
+                    hair: GREY,
+                    eyes: [226, 180, 70],
+                    robe: true,
+                    fur: Some([122, 104, 84]),
+                    ..Self::orc(info.gender, [92, 78, 66], [150, 52, 40])
+                };
+            }
             PersonId::Maren => ([120, 54, 54], GOLD, true, Headgear::None),
             PersonId::Ysolde => ([190, 200, 196], [80, 140, 120], true, Headgear::None),
             PersonId::Tomas => ([86, 96, 128], LEATHER, false, Headgear::None),
@@ -281,6 +310,34 @@ impl Look {
                 headgear: Headgear::Kabuto,
                 ..undead
             },
+            FoeKind::Orc => Self {
+                headgear: Headgear::Horns,
+                ..Self::orc(Gender::Male, [112, 44, 36], [64, 48, 40])
+            },
+            FoeKind::OrcArcher => Self {
+                skin: [124, 142, 84],
+                ..Self::orc(Gender::Male, [86, 74, 52], [120, 46, 36])
+            },
+            FoeKind::OrcShaman => Self {
+                skin: [92, 118, 88],
+                eyes: [255, 176, 60],
+                robe: true,
+                headgear: Headgear::Hood,
+                ..Self::orc(Gender::Male, [70, 46, 62], HORN)
+            },
+            FoeKind::OrcBerserker => Self {
+                skin: [88, 116, 60],
+                hair: [150, 44, 32],
+                fur: Some([70, 54, 44]),
+                ..Self::orc(Gender::Male, [88, 116, 60], [60, 44, 38])
+            },
+            FoeKind::Warlord => Self {
+                skin: [78, 102, 62],
+                eyes: [255, 196, 60],
+                headgear: Headgear::Horns,
+                fur: Some([48, 42, 46]),
+                ..Self::orc(Gender::Male, [126, 30, 30], GOLD)
+            },
             FoeKind::Wolf
             | FoeKind::FrostTroll
             | FoeKind::Dragon
@@ -415,6 +472,17 @@ pub fn humanoid(look: &Look, back: bool, step: usize) -> Canvas {
             c.set(far, y + 2, look.skin);
         }
     }
+    if look.orc {
+        for (near, far) in [(4, 3), (13, 14)] {
+            c.set(near, y + 3, look.skin);
+            c.set(near, y + 4, look.skin);
+            c.set(far, y + 3, look.skin);
+        }
+        if !back {
+            c.set(7, y + 6, HORN);
+            c.set(10, y + 6, HORN);
+        }
+    }
     draw_headgear(&mut c, look, back, y);
     c.outline()
 }
@@ -454,6 +522,18 @@ fn draw_headgear(c: &mut Canvas, look: &Look, back: bool, y: i32) {
             } else {
                 c.line((8, y), (5, y - 2), GOLD);
                 c.line((9, y), (12, y - 2), GOLD);
+            }
+        }
+        Headgear::Horns => {
+            c.rect(5, y - 1, 8, 3, IRON);
+            c.rect(6, y - 1, 3, 1, shade(IRON, 1.4));
+            if back {
+                c.rect(5, y, 8, 4, IRON);
+            }
+            for (near, far) in [(4, 3), (13, 14)] {
+                c.set(near, y, HORN);
+                c.set(far, y - 1, HORN);
+                c.set(far, y - 2, HORN);
             }
         }
         Headgear::Crown => {

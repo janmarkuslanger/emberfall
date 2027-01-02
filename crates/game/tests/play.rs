@@ -305,15 +305,15 @@ fn the_first_quest_finds_the_hero_and_ends_with_the_way_to_the_next() {
     examine(&mut game, search.spot);
     assert_eq!(game.session().journal.stage(quest), Some(2));
 
-    // The wolves come by themselves.
+    // One of the orcs has stayed behind and comes by himself.
     game.wait(5);
     let world = game.app.world_mut();
     let mut foes = world.query::<&Foe>();
-    let wolves = foes
+    let orcs = foes
         .iter(world)
-        .filter(|foe| foe.kind == FoeKind::Wolf)
+        .filter(|foe| foe.kind == FoeKind::Orc)
         .count();
-    assert!(wolves >= 2, "{wolves} wolves");
+    assert_eq!(orcs, 1);
     travel_to(&mut game, task.goal().unwrap());
     assert_eq!(game.session().journal.stage(quest), Some(3));
 
@@ -1708,6 +1708,65 @@ fn attackers_on_the_road_come_for_the_hero() {
         .map(|foe| foe.kind)
         .collect();
     assert!(kinds.contains(&FoeKind::Bandit) && kinds.contains(&FoeKind::BanditArcher));
+}
+
+/// Walks up and down on the spot until orcs come, or until they should have.
+fn is_raided(game: &mut Game) -> bool {
+    let orcs = [
+        FoeKind::Orc,
+        FoeKind::OrcArcher,
+        FoeKind::OrcShaman,
+        FoeKind::OrcBerserker,
+    ];
+    let start = game.hero_position();
+    for step in 0..1700 {
+        let world = game.app.world_mut();
+        let mut foes = world.query::<(Entity, &Foe)>();
+        let all: Vec<_> = foes.iter(world).map(|(foe, is)| (foe, is.kind)).collect();
+        if all.iter().any(|(_, kind)| orcs.contains(kind)) {
+            return true;
+        }
+        // Nothing else that lives here gets in the way.
+        for (foe, _) in all {
+            world.despawn(foe);
+        }
+        let mut players = world.query_filtered::<&mut Transform, With<Player>>();
+        let mut at = players.single_mut(world).unwrap();
+        at.translation = start + Vec3::Y * 1.8 * emberfall_core::world::TILE * (step % 2) as f32;
+        game.wait(1);
+    }
+    false
+}
+
+#[test]
+fn orcs_keep_coming_over_the_sea_until_their_warlord_is_dead() {
+    let mut game = Game::start("raid");
+    game.begin();
+    assert!(game.session().is_at_war());
+    let goal = Goal {
+        area: AreaId::Outdoors,
+        tile: open_country(&mut game),
+        place: PlaceId::Ironmoor,
+    };
+    travel_to(&mut game, goal);
+    assert!(is_raided(&mut game), "nobody comes");
+    let mut session = game.app.world_mut().resource_mut::<Session>();
+    session.hero.level = 99;
+    while let Some(chapter) = session.journal.next_chapter() {
+        assert!(session.accept(chapter));
+        while !session.journal.is_done(chapter) {
+            skip_task(&mut session, chapter, 0);
+        }
+    }
+    assert!(session.journal.is_done(QuestId::TheOarbreaker));
+    session.hero.health = 1.0e6;
+    let world = game.app.world_mut();
+    let mut foes = world.query_filtered::<Entity, With<Foe>>();
+    let foes: Vec<_> = foes.iter(world).collect();
+    for foe in foes {
+        world.despawn(foe);
+    }
+    assert!(!is_raided(&mut game), "the war should be over");
 }
 
 #[test]

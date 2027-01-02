@@ -181,6 +181,9 @@ fn mood_at(land: &AreaMap, tile: (i32, i32)) -> Mood {
         Some(Region::Sunscar | Region::Windplains) => Mood::Desert,
         Some(Region::DrownedCoast) => Mood::Coast,
         Some(Region::Ashlands) => Mood::Ash,
+        Some(Region::RedShore | Region::Stumplands | Region::Forgelands | Region::HowlingRidge) => {
+            Mood::War
+        }
     }
 }
 
@@ -215,6 +218,8 @@ mod tests {
         let tiles = country
             .clone()
             .flat_map(|x| country.clone().map(move |y| (x, y)));
+        let overseas = [PlaceId::Stumpfield, PlaceId::NineHammers].map(|camp| camp.info().tile);
+        let tiles = tiles.chain(overseas);
         let heard: std::collections::HashSet<_> =
             tiles.map(|tile| mood_at(&outdoors, tile)).collect();
         for mood in Mood::ALL {

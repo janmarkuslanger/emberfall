@@ -1,4 +1,4 @@
-//! The first quests: the story of the wyrm and the troubles around it.
+//! The first quests: the night the orcs came, the wyrm that flies with them, and other troubles.
 
 use super::prelude::*;
 
@@ -16,58 +16,58 @@ pub const THE_NIGHT_IT_FLEW_OVER: Quest = Quest {
     level: 1,
     offer: &[
         Them(
-            "You there, with the lantern! There is earth in your hair. If you came down the north road last night, you must have seen it, too.",
+            "You there, with the earth in your hair! Did you see the dragon? You must have seen it. We have just been attacked, by orcs, a whole boatload of them, and that thing was flying ahead of them.",
         ),
         You(
-            "Something flew over my grave. It was so large that the stars went out. Then I woke up.",
+            "I have seen no dragon. I woke up in a grave by the north road, just now. I do not know why.",
         ),
         Them(
-            "Over your grave. Well, then one of us is mad, and I saw it as well. It passed over our roofs without a sound. Now there is smoke behind the south field, and nobody here dares to look. Tomas had the watch. Will you ask him what he saw?",
+            "In a grave. Then you are the only one who slept tonight. We will have to talk about that, but not while my roof is burning. They have gone, and nobody here dares to look where. Tomas had the watch. Will you ask him what he saw?",
         ),
     ],
     accept: "I will ask him.",
     stages: &[
         stage(
-            "Something huge flew over Hearthvale in the night. Tomas had the watch. He is standing in the south-east of the village.",
+            "Orcs have attacked Hearthvale in the night, and a dragon flew ahead of them. Tomas had the watch. He is standing in the south-east of the village.",
             &[Talk(
                 Tomas,
                 &[
                     Them(
-                        "I rang the bell. I have rung it for fires and for wolves, for forty years. I rang until the rope broke. It did not even turn its head.",
+                        "I rang the bell. I have rung it for fires and for wolves, for forty years. I rang until the rope broke. Orcs! My grandfather told me about them, and I thought that he drank.",
                     ),
-                    You("Where did it go?"),
+                    You("And the dragon?"),
                     Them(
-                        "Down, behind the south field. It took six sheep, all at once, the way you pick up crumbs. Then north, to the mountains. Go and look, if you must. But take your weapon. The smell of burnt sheep brings visitors.",
+                        "It came first. It set fire to the south field, so that they could see where they were going. Like a lantern. Then somebody blew a horn, and it turned round in the air and flew north, like a dog that is whistled for. Go and look, if you must. But take your weapon. I have counted them on the way in, and there was one less on the way out.",
                     ),
                 ],
             )],
         ),
         stage(
-            "It came down behind the south field. Look at the place where the smoke is rising.",
+            "The dragon set fire to the south field, to light the way for the orcs. Look at the place where the smoke is rising.",
             &[find(
                 "Examine the scorched field",
                 Clue::Ashes,
                 SCORCHED_FIELD,
-                "Under the ashes, the earth has melted to glass. In the middle lies a scale, black, as large as your hand. It is still warm. Then you notice that the birds have gone quiet. Something is growling behind you.",
+                "Under the ashes, the earth has melted to glass. In the middle lies a scale, black, as large as your hand. It is still warm, and its edge has been rubbed smooth, as if by iron. Then you notice that the birds have gone quiet. Somebody is breathing behind you.",
                 BlackScale,
             )],
         ),
         stage(
-            "The smell of burnt sheep has drawn wolves to the field. Fight them off.",
-            &[Fight("Fight off the wolves", SCORCHED_FIELD, &[Wolf, Wolf])],
+            "One of the orcs has stayed behind, for the last of the sheep. Defeat him.",
+            &[Fight("Defeat the orc", SCORCHED_FIELD, &[Orc])],
         ),
         stage(
-            "The wolves are dead, and you have a black scale that will not cool down. Show it to Maren.",
+            "The orc is dead, and you have a black scale that will not cool down. Show it to Maren.",
             &[Hand(
                 Maren,
                 &[
-                    You("This was lying in the ashes."),
+                    You("One of them was still there. And this was lying in the ashes."),
                     Them(
-                        "Put it away. No. Show me again. My grandmother had a name for what wears these: Vharnoth. She said that it sleeps under the peak above Frosthold for as long as the stones are silent, and that its shadow wakes the dead. I thought that she only wanted us in bed.",
+                        "Put it away. No. Show me again. My grandmother had a name for what wears these: Vharnoth. It sleeps under the peak above Frosthold, she said, and it does nobody any harm who lets it sleep. And now it flies with orcs.",
                     ),
-                    You("Its shadow fell on me."),
+                    You("What do they want here?"),
                     Them(
-                        "Then it is awake, and somebody must find out how it was put to sleep the last time. Liora in Pinehollow can read the old stones. I will send her the scale with the morning cart. Go and see her. Tomas is writing to the Thane in Frosthold. And I, I have wolves at my gate, now that the fire has driven them out of the hills.",
+                        "They did not take the silver. They took seed, and ploughs. I do not like that at all. They come from over the sea, and they have come to stay. As long as that beast clears the way for them, we need not even bar the door. So that comes first. Liora in Pinehollow can read the old stones, she may know how one puts it to sleep. I will send her the scale. Tomas is writing to the Thane in Frosthold. And I, I have wolves at my gate, now that the fire has driven them out of the hills.",
                     ),
                 ],
                 BlackScale,
@@ -75,7 +75,7 @@ pub const THE_NIGHT_IT_FLEW_OVER: Quest = Quest {
         ),
     ],
     endings: &[ending(
-        "That evening, every bench in Hearthvale has been turned round. Everybody sits facing north.",
+        "That evening, every bench in Hearthvale has been turned round. Everybody sits facing east, where the sea is.",
         20,
         60,
     )],
@@ -89,7 +89,7 @@ pub const WOLVES_AT_THE_GATE: Quest = Quest {
     requires: &[QuestId::TheNightItFlewOver],
     level: 1,
     offer: &[Them(
-        "The fire has driven a whole pack out of the hills. Three sheep gone this week, and last night they came for the dog. The pack dens to the south-east. Thin it out before they come for the children.",
+        "The orcs have gone, and the wolves have come. The fire has driven a whole pack out of the hills. Three sheep gone this week, and last night they came for the dog. The pack dens to the south-east. Thin it out before they come for the children.",
     )],
     stages: &[
         stage(
@@ -151,7 +151,7 @@ pub const LETTER_TO_THE_NORTH: Quest = Quest {
     requires: &[QuestId::TheNightItFlewOver],
     level: 1,
     offer: &[Them(
-        "I have written down what I saw that night. Thane Sigrun in Frosthold lives right below that peak, and she must read it. But my knee will not carry me past the tundra. Follow the north road. She pays on delivery.",
+        "I have written down what I saw that night, the orcs and the dragon. Thane Sigrun in Frosthold lives right below its peak, and she must read it. But my knee will not carry me past the tundra. Follow the north road. She pays on delivery.",
     )],
     stages: &[stage(
         "Carry Tomas' letter to Thane Sigrun in Frosthold.",
@@ -160,7 +160,7 @@ pub const LETTER_TO_THE_NORTH: Quest = Quest {
             &[
                 You("A letter from Tomas in Hearthvale. His knee sends its apologies."),
                 Them(
-                    "From Tomas? Hm. So the south has heard the wings as well. I would send scouts up to the peak, but a troll is sitting in my pass and eats them. Come back when you have a few scars, courier. I shall need somebody like you.",
+                    "From Tomas? Hm. Orcs. So that is who blows the horn that it comes home to. I would send scouts up to the peak, but a troll is sitting in my pass and eats them. Come back when you have a few scars, courier. I shall need somebody like you.",
                 ),
             ],
         )],
@@ -252,7 +252,7 @@ pub const TROLL_OF_THE_PASS: Quest = Quest {
                 &[
                     You("Grimjaw has eaten his last patrol. The pass is yours again."),
                     Them(
-                        "The pass is open, and my scouts are back from the peak. The snow up there has melted, in the middle of winter, and the rock is breathing. Tell Maren that her grandmother was right. Frosthold remembers its friends.",
+                        "The pass is open, and my scouts are back from the peak. The snow up there has melted, in the middle of winter, and the rock is breathing. There are boot prints, too, and not ours. Somebody is feeding it. Tell Maren that her grandmother was right. Frosthold remembers its friends.",
                     ),
                 ],
             )],
@@ -304,7 +304,7 @@ pub const THE_BLACK_WYRM: Quest = Quest {
     ],
     level: 8,
     offer: &[Them(
-        "So it is true. Vharnoth has woken on the peak above Frosthold. You carry the crown, and you have faced worse than most who sing about it. End this.",
+        "So it is true. Vharnoth lies on the peak above Frosthold and comes when the orcs blow their horn. Last night they burnt two farms, and it flew ahead. You carry the crown, and you have faced worse than most who sing about it. Take it away from them.",
     )],
     stages: &[
         stage(
@@ -316,9 +316,11 @@ pub const THE_BLACK_WYRM: Quest = Quest {
             &[Talk(
                 Maren,
                 &[
-                    You("Vharnoth is dead. I watched the fire go out of those eyes."),
+                    You(
+                        "Vharnoth is dead. I watched the fire go out of those eyes. Maren, it was wearing a collar. An iron one.",
+                    ),
                     Them(
-                        "The sky is quiet. They will sing of you long after these roofs have fallen. Welcome home, Wyrmbane.",
+                        "A collar. Let me think about that tomorrow. Tonight the sky is quiet, and they will sing of you long after these roofs have fallen. Welcome home, Wyrmbane.",
                     ),
                 ],
             )],

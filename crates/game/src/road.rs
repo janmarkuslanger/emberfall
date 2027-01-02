@@ -7,7 +7,7 @@ use emberfall_core::foe::FoeKind;
 use emberfall_core::people::PersonId;
 use emberfall_core::quest::{Meeting, Outcome, QuestId};
 use emberfall_core::weapon::WeaponId;
-use emberfall_core::world::{AreaId, TILE, tile_at, tile_centre};
+use emberfall_core::world::{AreaId, Shore, TILE, tile_at, tile_centre};
 
 use crate::actor::{Actor, shadow, standing_at};
 use crate::art::Art;
@@ -36,6 +36,17 @@ const UNEVENTFUL: f32 = 45.0 * TILE;
 /// Where whatever happens on the road comes from.
 const HORIZON: f32 = 13.0 * TILE;
 const RUNNING: f32 = 150.0;
+/// How far the hero walks through the old country before orcs find them again, at least and at most.
+const TRUCE: (f32, f32) = (1400.0 * TILE, 2400.0 * TILE);
+/// How close together raiders come.
+const RANK: f32 = 0.16;
+const RAIDS: [&str; 5] = [
+    "A horn, from the coast. Orcs!",
+    "Orcs! They have come over the sea again.",
+    "Somebody is beating a drum behind the hill. Orcs!",
+    "Birds fly up all at once. Orcs are coming!",
+    "You smell tar and smoke. A boat of orcs has landed.",
+];
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Who {
@@ -84,19 +95,37 @@ struct Walked {
     last: Vec2,
 }
 
+/// How far the hero has walked since the last raid, and how far it is to the next one.
+#[derive(Resource, Default)]
+struct Truce {
+    walked: f32,
+    last: Vec2,
+    /// 0 until it has been decided.
+    lasts: f32,
+}
+
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Chatter>()
+    app.init_resource::<Truce>()
+        .init_resource::<Chatter>()
         .init_resource::<Walked>()
         .add_systems(
             OnEnter(Scene::Title),
-            |mut chatter: ResMut<Chatter>, mut walked: ResMut<Walked>| {
+            |mut chatter: ResMut<Chatter>, mut walked: ResMut<Walked>, mut truce: ResMut<Truce>| {
                 *chatter = default();
                 *walked = default();
+                *truce = default();
             },
         )
         .add_systems(
             Update,
-            (gather_company, accompany, remark, meet_on_the_road, run)
+            (
+                gather_company,
+                accompany,
+                remark,
+                meet_on_the_road,
+                raid,
+                run,
+            )
                 .chain()
                 .in_set(Play::Act),
         );
@@ -261,6 +290,70 @@ fn remark(
         toasts.push(format!("{}: \"{line}\"", key.1.info().name));
         chatter.said.insert(key, said + 1);
         chatter.silence = SILENCE;
+    }
+}
+
+/// As long as the war goes on, orcs come over the sea and up to the hero, wherever in the old country
+/// that is. On their own shore they are at home and need not be sent.
+#[allow(clippy::too_many_arguments)]
+fn raid(
+    mut commands: Commands,
+    art: Res<Art>,
+    land: Res<Land>,
+    session: Res<Session>,
+    mut truce: ResMut<Truce>,
+    mut dice: ResMut<Dice>,
+    mut toasts: ResMut<Toasts>,
+    foes: Query<&Foe>,
+    runners: Query<&Runner>,
+) {
+    let hero = Vec2::from(session.position);
+    let step = hero.distance(truce.last);
+    truce.last = hero;
+    let tile = tile_at(hero.x, hero.y);
+    let is_out_there = session.area == AreaId::Outdoors
+        && session.aboard().is_none()
+        && Shore::of(tile) == Shore::Mainland;
+    if !is_out_there || !session.is_at_war() {
+        return;
+    }
+    if truce.lasts == 0.0 {
+        truce.lasts = dice.range(TRUCE.0, TRUCE.1);
+    }
+    // Neither a door nor a waylight counts as walking.
+    if step < 2.0 * TILE {
+        truce.walked += step;
+    }
+    let is_busy = foes.iter().any(|foe| foe.alert) || !runners.is_empty();
+    if truce.walked < truce.lasts
+        || is_busy
+        || land.roaming_foe(tile, 0.5, session.daytime()).is_none()
+    {
+        return;
+    }
+    (truce.walked, truce.lasts) = (0.0, 0.0);
+    toasts.push(RAIDS[(dice.unit() * RAIDS.len() as f32) as usize % RAIDS.len()]);
+    let peril = session.raid_peril();
+    let from = dice.range(0.0, std::f32::consts::TAU);
+    for (i, kind) in session.raiders(dice.unit()).iter().enumerate() {
+        let at = hero + Vec2::from_angle(from + i as f32 * RANK) * HORIZON;
+        let at = tile_centre(land.free_near(tile_at(at.x, at.y))).into();
+        let foe = spawn_foe(
+            &mut commands,
+            &art,
+            &session,
+            *kind,
+            at,
+            Origin::Roaming,
+            None,
+        );
+        commands
+            .entity(foe)
+            .entry::<Foe>()
+            .and_modify(move |mut foe| {
+                foe.grow_to(peril);
+                foe.hunting = true;
+            });
     }
 }
 

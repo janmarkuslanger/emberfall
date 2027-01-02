@@ -28,10 +28,23 @@ far away; N puts the map away.
 Farms have horses, and orchards with apples to pick; apple trees also grow wild in the meadows. Apples
 heal a little, and horses like them.
 
+## The war
+
+Orcs come over the sea and mean to stay. They have five camps on the coasts of the old country, and a dragon
+flies ahead of them. Every now and then, when you have walked far enough through the open country, a boat of
+them finds you; the more experienced you are, the more of them there are. That goes on until their warlord
+is dead.
+
+Their own land lies overseas in the east and is about half as large as the old one: the Red Shore, the
+Stumplands, where a forest was turned into ships, the Forgelands and the Howling Ridge. There are no foes
+more dangerous. Near the pier at Landfall lies Lastanchor, a village of people who have got away; its smith
+trades, and whoever falls over there wakes up there.
+
 ## The sea
 
-Four harbours have a boat: Saltmere Quay in the east, Gull's Landing beyond Greywater, Dhow Harbour in the
-Sunscar and Icebreak Landing in the far north. Get in with E, steer with the keys for walking and
+Six harbours have a boat: Saltmere Quay in the east, Gull's Landing beyond Greywater, Dhow Harbour in the
+Sunscar, Icebreak Landing in the far north, Eastwatch beyond Ironmoor, from where one crosses to the orcs,
+and Landfall on their side. Get in with E, steer with the keys for walking and
 step ashore with E wherever there is land. The boat waits where you left it, and the map shows it. If
 you come back to its harbour without it, somebody has rowed it home. Companions come along.
 
@@ -58,15 +71,15 @@ not reach a boat, and it does not work while something is after you.
 
 ## Quests
 
-There are more than 210 quests, and every city has its own. Some are short: kill, fetch, deliver. Others are
+There are more than 230 quests, and every city has its own. Some are short: kill, fetch, deliver. Others are
 investigations: question witnesses, search huts, woods and caves, read what you find and decide how
 it ends. Decisions lead to different endings, and some of them change who is still around
 afterwards.
 
 - Every new hero comes back from the dead. How that happened is told once, in half a minute, before the
   game begins; it cannot be skipped.
-- The main story begins in Hearthvale, on the morning after something huge flew over it, and runs
-  on to level 30. Its first quest teaches the game and shows the keys on the way. The
+- The main story begins in Hearthvale, just after orcs have attacked it with a dragon ahead of them. It
+  leads to the dragon, to the camps on the coast and over the sea to the warlord, at level 28. Its first quest teaches the game and shows the keys on the way. The
   quest log and the display in the top right corner say with whom the story goes on.
 - **!** above somebody means a new quest, **?** that a quest needs them. Some people call out to you as
   you pass. Some only trust a hero of a certain level.
@@ -75,7 +88,8 @@ afterwards.
 - In the far countries, more than twenty quests begin without anybody asking: with a letter on a body, a dead
   rider by the wayside, a skull with fresh paint. Look at what gives off a faint light, and search
   the fallen. Some strangers in the cities have heard of such things.
-- Long quests wait for heroes from level 12 on. Some of them tell what came of slaying the wyrm.
+- Long quests wait for heroes from level 12 on. Six of them tell what the wyrm had
+  been guarding before the orcs put a collar on it.
   Their foes are far stronger than what roams the land.
 - Not everybody who is kind to you is a friend. Some turn on you, and there are hints for those who look
   closely.
@@ -247,7 +261,7 @@ and applies to every hero.
 Whatever you would talk to, open or pick with E has a bright outline.
 
 Bows, magic and mages aim at the nearest foe in sight, marked by a ring on the ground. Every kind
-of country, cities, villages, houses, caves and ruins have music of their own. Foes call out when
+of country, cities, villages, houses, caves, ruins and the land of the orcs have music of their own. Foes call out when
 they notice you, and in a fight somebody shouts now and then. All sounds are made in code, like the music.
 
 **Settings** in the title or pause menu sets the volume of music and sounds and turns full screen, the

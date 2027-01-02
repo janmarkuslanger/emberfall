@@ -9,6 +9,7 @@ mod highspire;
 mod ironmoor;
 mod islands;
 mod late;
+mod orcs;
 mod qaresh;
 mod saltmere;
 mod traitors;
@@ -909,6 +910,14 @@ catalogue! {
         Roshan => guilds::ROSHAN,
         Nasrin => guilds::NASRIN,
         Farrokh => guilds::FARROKH,
+        // The war with the orcs.
+        Aslaug => orcs::ASLAUG,
+        Ushka => orcs::USHKA,
+        UshkaAtLastanchor => orcs::USHKA_AT_LASTANCHOR,
+        Hildegund => orcs::HILDEGUND,
+        Ottokar => orcs::OTTOKAR,
+        Hjordis => orcs::HJORDIS,
+        Reinmar => orcs::REINMAR,
     }
 }
 

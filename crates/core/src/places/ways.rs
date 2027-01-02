@@ -4,7 +4,7 @@ use super::PlaceId;
 
 impl PlaceId {
     /// Visible roads between the places people travel to.
-    pub const ROADS: [(Self, Self); 46] = [
+    pub const ROADS: [(Self, Self); 55] = [
         (Self::Hearthvale, Self::GoldenfieldFarm),
         (Self::GoldenfieldFarm, Self::Aldermark),
         (Self::Hearthvale, Self::MossbackFarm),
@@ -51,10 +51,20 @@ impl PlaceId {
         (Self::Greywater, Self::GullsLanding),
         (Self::DatepalmFarm, Self::DhowHarbour),
         (Self::WhalersHut, Self::IcebreakLanding),
+        (Self::Ironmoor, Self::Eastwatch),
+        // Whoever has to drag trunks and thralls builds roads.
+        (Self::Landfall, Self::Lastanchor),
+        (Self::Lastanchor, Self::NineHammers),
+        (Self::NineHammers, Self::OarbreakHold),
+        (Self::NineHammers, Self::Stumpfield),
+        (Self::NineHammers, Self::ThrallPits),
+        (Self::OarbreakHold, Self::ThrallPits),
+        (Self::OarbreakHold, Self::Skullwatch),
+        (Self::Stumpfield, Self::Slipways),
     ];
 
     /// Ways to hidden places. They cross water and rock but leave no road to follow.
-    pub const TRAILS: [(Self, Self); 90] = [
+    pub const TRAILS: [(Self, Self); 105] = [
         (Self::Pinehollow, Self::KingsBarrow),
         (Self::KingsBarrow, Self::NorthStone),
         (Self::Frosthold, Self::WyrmsPeak),
@@ -146,5 +156,21 @@ impl PlaceId {
         (Self::SeaKingsBarrow, Self::HallOfTheSeaKings),
         (Self::SeaKingsBarrow, Self::StoneShips),
         (Self::SeaKingsBarrow, Self::GraveRobbersCamp),
+        // To the camps of the orcs, and through their land.
+        (Self::WolfDen, Self::BonefireCamp),
+        (Self::LonggrassFarm, Self::KeelhaulCamp),
+        (Self::KhansMound, Self::SplitkeelCamp),
+        (Self::DhowHarbour, Self::BlacksailCamp),
+        (Self::EchoCaverns, Self::GrimhookCamp),
+        (Self::Lastanchor, Self::BrokenOars),
+        (Self::Lastanchor, Self::BloodwaterCamp),
+        (Self::BloodwaterCamp, Self::Slipways),
+        (Self::Stumpfield, Self::LastTree),
+        (Self::Stumpfield, Self::Grubdeep),
+        (Self::LastTree, Self::TheUnburied),
+        (Self::BrokenOars, Self::DirewolfRun),
+        (Self::DirewolfRun, Self::ChiefsCairn),
+        (Self::OarbreakHold, Self::FortFarewell),
+        (Self::FortFarewell, Self::OldThroat),
     ];
 }

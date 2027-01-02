@@ -8,6 +8,12 @@ fn outdoors(seed: u64) -> AreaMap {
 
 fn reachable(map: &AreaMap, start: (i32, i32)) -> Vec<bool> {
     let mut seen = vec![false; map.ground.len()];
+    spread(map, start, &mut seen);
+    seen
+}
+
+/// Adds everything that can be reached on foot from a tile.
+fn spread(map: &AreaMap, start: (i32, i32), seen: &mut [bool]) {
     let mut open = vec![start];
     while let Some((x, y)) = open.pop() {
         let Some(i) = map.index(x, y) else { continue };
@@ -17,12 +23,13 @@ fn reachable(map: &AreaMap, start: (i32, i32)) -> Vec<bool> {
         seen[i] = true;
         open.extend([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]);
     }
-    seen
 }
 
 /// Everything that can be reached on foot, and by stepping ashore from the boats moored there.
 fn reachable_by_boat(map: &AreaMap, start: (i32, i32)) -> Vec<bool> {
     let mut seen = reachable(map, start);
+    // Most harbours lie by the same sea.
+    let mut afloat = vec![false; map.ground.len()];
     for harbour in &HARBOURS {
         let (x, y) = harbour.mooring();
         let id = (map.seed, harbour.place);
@@ -36,7 +43,6 @@ fn reachable_by_boat(map: &AreaMap, start: (i32, i32)) -> Vec<bool> {
             seen[map.index(px, py).unwrap()],
             "{id:?}: the pier is cut off"
         );
-        let mut afloat = vec![false; map.ground.len()];
         let mut open = vec![(x, y)];
         while let Some((x, y)) = open.pop() {
             let (cx, cy) = tile_centre((x, y));
@@ -51,18 +57,15 @@ fn reachable_by_boat(map: &AreaMap, start: (i32, i32)) -> Vec<bool> {
             };
             let (x, y) = tile_at(shore.0, shore.1);
             if !seen[map.index(x, y).unwrap()] {
-                let more = reachable(map, (x, y));
-                seen.iter_mut()
-                    .zip(more)
-                    .for_each(|(seen, more)| *seen |= more);
+                spread(map, (x, y), &mut seen);
             }
         }
     }
     seen
 }
 
-fn is_on_an_island(tile: (i32, i32)) -> bool {
-    Island::at(tile).is_some()
+fn is_overseas(tile: (i32, i32)) -> bool {
+    Shore::of(tile) != Shore::Mainland
 }
 
 fn assert_connected(map: &AreaMap, start: (i32, i32)) {
@@ -71,13 +74,13 @@ fn assert_connected(map: &AreaMap, start: (i32, i32)) {
     let (seed, id) = (map.seed, map.id);
     let is_outdoors = id == AreaId::Outdoors;
     for tile in points_of_interest(id) {
-        if is_outdoors && is_on_an_island(tile) {
+        if is_outdoors && is_overseas(tile) {
             continue;
         }
         assert!(has(tile), "seed {seed}, {id:?}: {tile:?} is cut off");
     }
     for portal in &map.portals {
-        if is_outdoors && is_on_an_island(portal.tile) {
+        if is_outdoors && is_overseas(portal.tile) {
             continue;
         }
         assert!(
@@ -119,25 +122,22 @@ fn everything_outdoors_can_be_reached_on_foot() {
 }
 
 #[test]
-fn islands_can_be_reached_by_boat_and_only_by_boat() {
+fn what_lies_overseas_can_be_reached_by_boat_and_only_by_boat() {
     for seed in SEEDS {
         let map = outdoors(seed);
         let start = PlaceId::Hearthvale.info().tile;
         let (walked, sailed) = (reachable(&map, start), reachable_by_boat(&map, start));
         let points = points_of_interest(AreaId::Outdoors);
         let doors = map.portals.iter().map(|portal| portal.tile);
-        let on_islands = points
-            .into_iter()
-            .chain(doors)
-            .filter(|t| is_on_an_island(*t));
+        let overseas = points.into_iter().chain(doors).filter(|t| is_overseas(*t));
         let mut count = 0;
-        for (x, y) in on_islands {
+        for (x, y) in overseas {
             let i = map.index(x, y).unwrap();
             assert!(!walked[i], "seed {seed}: one can walk to {x}, {y}");
             assert!(sailed[i], "seed {seed}: no boat gets to {x}, {y}");
             count += 1;
         }
-        assert!(count > 60, "seed {seed}: only {count}");
+        assert!(count > 160, "seed {seed}: only {count}");
     }
 }
 
@@ -160,7 +160,7 @@ fn every_island_is_worth_the_journey() {
             let around = (-130..=130).flat_map(|y| (-130..=130).map(move |x| (x, y)));
             let around = around.map(|(x, y)| (cx + x, cy + y));
             around
-                .filter(|tile| is_on_an_island(*tile))
+                .filter(|tile| Island::at(*tile).is_some())
                 .filter(|(x, y)| map.ground(*x, *y) != Ground::Water)
                 .count()
         };
@@ -177,11 +177,85 @@ fn every_island_is_worth_the_journey() {
 }
 
 #[test]
-fn the_map_gives_no_island_away_as_open_sea() {
-    for place in ISLANDS.iter().flat_map(Island::places) {
+fn the_map_gives_no_land_away_as_open_sea() {
+    for place in PlaceId::ALL {
         assert!(!is_open_sea(place.info().tile), "{place:?}");
     }
-    assert!(is_open_sea((SIZE / 2, 20)) && is_open_sea((20, 20)));
+    assert!(is_open_sea((HEIGHT / 2, 20)) && is_open_sea((20, 20)));
+    assert!(is_open_sea((3520, 1700)), "the strait");
+}
+
+#[test]
+fn the_orcs_have_a_country_of_their_own_half_as_large_as_the_old_one() {
+    let orcish = [
+        Region::RedShore,
+        Region::Stumplands,
+        Region::Forgelands,
+        Region::HowlingRidge,
+    ];
+    for seed in SEEDS {
+        let map = outdoors(seed);
+        let (mut old, mut overseas) = (0, 0);
+        let mut narrowest = (0, WIDTH);
+        for (x, y) in (0..HEIGHT).flat_map(|y| (0..WIDTH).map(move |x| (x, y))) {
+            if map.ground(x, y) == Ground::Water {
+                continue;
+            }
+            if Shore::of((x, y)) == Shore::Orcland {
+                overseas += 1;
+                narrowest.1 = narrowest.1.min(x);
+            } else {
+                old += 1;
+                narrowest.0 = narrowest.0.max(x);
+            }
+        }
+        let share = overseas as f32 / old as f32;
+        assert!((0.4..0.6).contains(&share), "seed {seed}: {share}");
+        let strait = narrowest.1 - narrowest.0;
+        assert!(strait > 150, "seed {seed}: {strait} tiles of sea");
+        for place in PlaceId::ALL {
+            let tile = place.info().tile;
+            let is_orcish = orcish.contains(&climate::region(seed, tile.0, tile.1));
+            assert_eq!(is_orcish, Shore::of(tile) == Shore::Orcland, "{place:?}");
+        }
+        for region in orcish {
+            let is_home = |place: &PlaceId| {
+                let (x, y) = place.info().tile;
+                climate::region(seed, x, y) == region && place.treasure().is_some()
+            };
+            let places = PlaceId::ALL.into_iter().filter(is_home).count();
+            assert!(places >= 2, "seed {seed}: {places} places in {region:?}");
+        }
+    }
+}
+
+#[test]
+fn orcs_roam_their_own_country_and_no_other() {
+    let map = outdoors(3);
+    let orcs = [
+        FoeKind::Orc,
+        FoeKind::OrcArcher,
+        FoeKind::OrcShaman,
+        FoeKind::OrcBerserker,
+    ];
+    for daytime in Daytime::ALL {
+        let mut count = 0;
+        for (x, y) in (0..HEIGHT)
+            .step_by(9)
+            .flat_map(|y| (0..WIDTH).step_by(9).map(move |x| (x, y)))
+        {
+            let roll = ((x + y) % 20) as f32 / 20.0;
+            let Some(foe) = map.roaming_foe((x, y), roll, daytime) else {
+                continue;
+            };
+            if orcs.contains(&foe) {
+                assert_eq!(Shore::of((x, y)), Shore::Orcland);
+                count += 1;
+            }
+            assert!(Shore::of((x, y)) != Shore::Orcland || foe != FoeKind::Bandit);
+        }
+        assert!(count > 1000, "{daytime:?}: {count}");
+    }
 }
 
 #[test]
@@ -263,10 +337,12 @@ fn the_world_offers_every_landscape() {
             Ground::Steppe,
             Ground::Dune,
             Ground::Scree,
+            Ground::Clay,
+            Ground::Felled,
         ] {
             let count = map.ground.iter().filter(|g| **g == ground).count();
-            // The land and the waters in it, without the sea around it.
-            let share = count as f32 / ((SIZE - 2 * SEA) * (SIZE - 2 * SEA)) as f32;
+            // Measured by the old country and the waters in it, without the sea around it.
+            let share = count as f32 / ((HEIGHT - 2 * SEA) * (HEIGHT - 2 * SEA)) as f32;
             assert!(share > 0.008, "seed {seed}: {ground:?} covers only {share}");
         }
     }
@@ -323,9 +399,9 @@ fn nobody_roams_near_people_on_solid_ground_or_indoors() {
 #[test]
 fn bandits_sleep_by_night_and_the_dead_do_not() {
     let map = outdoors(3);
-    let tiles = (0..SIZE).step_by(9);
+    let tiles = (0..HEIGHT).step_by(9);
     let tiles: Vec<_> = tiles
-        .flat_map(|y| (0..SIZE).step_by(9).map(move |x| (x, y)))
+        .flat_map(|y| (0..WIDTH).step_by(9).map(move |x| (x, y)))
         .collect();
     let count = |daytime, wanted: &[FoeKind]| {
         let roaming = tiles.iter().enumerate().filter_map(|(i, tile)| {
@@ -347,26 +423,26 @@ fn bandits_sleep_by_night_and_the_dead_do_not() {
 #[test]
 fn the_edge_of_the_world_is_closed() {
     let map = outdoors(9);
-    for i in 0..SIZE {
-        for (x, y) in [(i, 0), (i, SIZE - 1), (0, i), (SIZE - 1, i)] {
-            assert!(map.is_solid(x, y));
-        }
+    let sides = (0..HEIGHT).flat_map(|y| [(0, y), (WIDTH - 1, y)]);
+    let ends = (0..WIDTH).flat_map(|x| [(x, 0), (x, HEIGHT - 1)]);
+    for (x, y) in sides.chain(ends) {
+        assert!(map.is_solid(x, y));
     }
-    assert!(map.is_solid(-1, 5) && map.is_solid(5, SIZE));
+    assert!(map.is_solid(-1, 5) && map.is_solid(5, HEIGHT));
 }
 
 #[test]
 fn the_land_is_an_island_with_room_for_more_around_it() {
     for seed in SEEDS {
         let map = outdoors(seed);
-        let tiles = (0..SIZE).flat_map(|y| (0..SIZE).map(move |x| (x, y)));
-        let to_edge = |(x, y): (i32, i32)| x.min(y).min(SIZE - 1 - x).min(SIZE - 1 - y);
+        let tiles = (0..HEIGHT).flat_map(|y| (0..WIDTH).map(move |x| (x, y)));
+        let to_edge = |(x, y): (i32, i32)| x.min(y).min(WIDTH - 1 - x).min(HEIGHT - 1 - y);
         let coast = tiles
             .filter(|(x, y)| map.ground(*x, *y) != Ground::Water)
             .map(to_edge)
             .min();
         assert!(coast.unwrap() > 100, "seed {seed}: {coast:?}");
-        let mut sea = (0..SIZE).flat_map(|y| (0..SIZE).map(move |x| (x, y)));
+        let mut sea = (0..HEIGHT).flat_map(|y| (0..WIDTH).map(move |x| (x, y)));
         assert!(sea.all(|(x, y)| !is_open_sea((x, y)) || map.ground(x, y) == Ground::Water));
     }
 }

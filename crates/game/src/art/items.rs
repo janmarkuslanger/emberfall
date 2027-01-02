@@ -177,6 +177,11 @@ pub fn trophy(trophy: Trophy) -> Canvas {
             c.triangle((3.0, 14.0), (9.0, 13.0), (13.0, 1.0), BONE);
             c.triangle((3.0, 14.0), (6.0, 13.5), (13.0, 1.0), shade(BONE, 0.8));
         }
+        Trophy::OrcTusk => {
+            c.triangle((5.0, 14.0), (11.0, 14.0), (10.0, 3.0), BONE);
+            c.triangle((8.0, 14.0), (11.0, 14.0), (10.0, 3.0), shade(BONE, 0.78));
+            c.rect(4, 12, 8, 2, [142, 34, 32]);
+        }
         Trophy::WyrmScale => {
             c.triangle((2.5, 4.0), (13.5, 4.0), (8.0, 15.0), [110, 44, 56]);
             c.ellipse((8.0, 5.0), (5.5, 3.5), [110, 44, 56]);

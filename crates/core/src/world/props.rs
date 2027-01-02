@@ -25,6 +25,10 @@ pub enum Ground {
     Dune,
     /// Gravel of the Shattered Peaks.
     Scree,
+    /// Red earth of the shore that the orcs sail from.
+    Clay,
+    /// What is left of a forest after a fleet has been built from it.
+    Felled,
     Rock,
     Road,
     Bridge,
@@ -83,6 +87,16 @@ pub enum PropKind {
     /// The way into a cave.
     CaveMouth,
     Stalagmite,
+    /// What the orcs leave of a tree.
+    Stump,
+    /// A hut of hides and ribs.
+    OrcHut,
+    /// A red cloth on a pole, with a broken oar painted on it.
+    WarBanner,
+    /// Sharpened trunks, rammed into the ground.
+    Palisade,
+    /// A ship that is being built, and never looks as if it were to come back.
+    Hull,
     // Buildings. Each has a door and a room behind it.
     /// A log house.
     House,
@@ -135,7 +149,7 @@ pub struct Prop {
 }
 
 impl PropKind {
-    pub const ALL: [Self; 58] = [
+    pub const ALL: [Self; 63] = [
         Self::Pine,
         Self::SnowyPine,
         Self::Birch,
@@ -157,6 +171,11 @@ impl PropKind {
         Self::Column,
         Self::CaveMouth,
         Self::Stalagmite,
+        Self::Stump,
+        Self::OrcHut,
+        Self::WarBanner,
+        Self::Palisade,
+        Self::Hull,
         Self::House,
         Self::TownHouse,
         Self::Barn,
@@ -207,7 +226,8 @@ impl PropKind {
             Self::Temple => (6, 5),
             Self::GreatHall => (9, 5),
             Self::Gate => (3, 1),
-            Self::CaveMouth => (3, 2),
+            Self::CaveMouth | Self::OrcHut => (3, 2),
+            Self::Hull => (5, 2),
             Self::Stall | Self::Hearth | Self::Table | Self::Forge => (2, 1),
             Self::Bed => (1, 2),
             Self::Rug | Self::Fountain => (2, 2),
@@ -265,6 +285,8 @@ impl PropKind {
             && !matches!(
                 self,
                 Self::Campfire
+                    | Self::Stump
+                    | Self::WarBanner
                     | Self::Lamp
                     | Self::Well
                     | Self::Fountain

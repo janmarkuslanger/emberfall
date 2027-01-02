@@ -103,11 +103,11 @@ pub fn animate(time: Res<Time>, mut actors: Query<(&mut Actor, &mut Sprite, &mut
 #[cfg(test)]
 mod tests {
     use super::*;
-    use emberfall_core::world::{SIZE, TILE};
+    use emberfall_core::world::{HEIGHT, TILE};
 
     #[test]
     fn things_stand_above_the_ground_and_below_the_weather_everywhere() {
-        let north = SIZE as f32 * TILE;
+        let north = HEIGHT as f32 * TILE;
         assert!(depth(north) > 2.0 && depth(0.0) < 30.0);
         assert!(depth(100.0) > depth(101.0), "further south is in front");
     }

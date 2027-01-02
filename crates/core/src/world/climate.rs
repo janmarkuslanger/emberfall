@@ -1,7 +1,7 @@
 //! Which landscape lies where, before places and roads are laid out.
 
-use super::sea::{is_near_island, shaped};
-use super::{Ground, SEA, SIZE};
+use super::sea::{is_near_island, is_past_the_strait, shaped};
+use super::{Ground, HEIGHT, SEA};
 use crate::noise::{fbm, hash_unit};
 
 /// Tiles over which the land sinks into the sea.
@@ -12,6 +12,15 @@ const CAPES: f32 = 430.0;
 /// The old lands in the middle: their south-western corner and their edge length in tiles.
 pub const HEARTH: (i32, i32) = (480 + SEA, 560 + SEA);
 const HEARTH_SIZE: f32 = 1536.0;
+/// The middle of the old country. The map has grown to the east since, and the country has not.
+const MIDDLE: (i32, i32) = (HEIGHT / 2, HEIGHT / 2);
+/// The land of the orcs: its middle, how far its western and eastern coast are from there, and its
+/// northern and southern one.
+const ORCLAND: (i32, i32) = (4460, HEIGHT / 2);
+const ORC_COAST: (f32, f32) = (680.0, 1420.0);
+const ORC_CAPES: f32 = 260.0;
+/// How far from the coast of the orcs the map admits that there could be something, in tiles.
+const RUMOUR: f32 = 60.0;
 
 /// A part of the country with its own landscape and dangers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,6 +38,11 @@ pub enum Region {
     Sunscar,
     Windplains,
     ShatteredPeaks,
+    // Overseas, where the orcs come from.
+    RedShore,
+    Stumplands,
+    Forgelands,
+    HowlingRidge,
 }
 
 impl Region {
@@ -47,6 +61,10 @@ impl Region {
             Self::Sunscar => "The Sunscar",
             Self::Windplains => "The Windplains",
             Self::ShatteredPeaks => "The Shattered Peaks",
+            Self::RedShore => "The Red Shore",
+            Self::Stumplands => "The Stumplands",
+            Self::Forgelands => "The Forgelands",
+            Self::HowlingRidge => "The Howling Ridge",
         }
     }
 
@@ -64,6 +82,10 @@ impl Region {
             Self::Windplains => 1.5,
             Self::Sunscar => 1.65,
             Self::ShatteredPeaks | Self::PaleWaste => 1.8,
+            Self::RedShore => 1.9,
+            Self::Stumplands => 2.0,
+            Self::HowlingRidge => 2.1,
+            Self::Forgelands => 2.2,
         }
     }
 
@@ -73,13 +95,15 @@ impl Region {
             Self::Greenwood => Ground::Forest,
             Self::Gloomwood => Ground::Gloom,
             Self::BlackFen | Self::DrownedCoast => Ground::Mire,
-            Self::Ashlands => Ground::Ash,
+            Self::Ashlands | Self::Forgelands => Ground::Ash,
             Self::Tundra => Ground::Tundra,
             Self::FrozenNorth | Self::PaleWaste => Ground::Snow,
             Self::Amberwood => Ground::Amber,
             Self::Sunscar => Ground::Dune,
             Self::Windplains => Ground::Steppe,
-            Self::ShatteredPeaks => Ground::Scree,
+            Self::ShatteredPeaks | Self::HowlingRidge => Ground::Scree,
+            Self::RedShore => Ground::Clay,
+            Self::Stumplands => Ground::Felled,
         }
     }
 }
@@ -98,6 +122,9 @@ fn from_hearth(x: i32, y: i32) -> (f32, f32) {
 /// the west, the Black Fen in the south-west, the Ashlands in the south-east and meadows with woods
 /// between. Around them are the far countries, one on each side.
 pub(super) fn region(seed: u64, x: i32, y: i32) -> Region {
+    if is_past_the_strait(x) {
+        return orc_region(seed, x, y);
+    }
     let (fx, fy) = from_hearth(x, y);
     let ragged = hash_unit(seed ^ 0xF1, x - SEA, y - SEA) - 0.5;
     let warp = |salt: u64| (fbm(seed ^ salt, fx / 68.0, fy / 68.0) - 0.5) * 0.2 + ragged * 0.004;
@@ -136,6 +163,25 @@ pub(super) fn region(seed: u64, x: i32, y: i32) -> Region {
     }
 }
 
+/// The orcs have a shore in the west, mountains in the north, and the forges of their warlord in the
+/// middle. In the south there was a forest once.
+fn orc_region(seed: u64, x: i32, y: i32) -> Region {
+    let (fx, fy) = from_hearth(x, y);
+    let ragged = (hash_unit(seed ^ 0xF1, x - SEA, y - SEA) - 0.5) * 0.008;
+    let warp = |salt: u64| (fbm(seed ^ salt, fx / 120.0, fy / 120.0) - 0.5) * 0.3 + ragged;
+    let east = (x - ORCLAND.0) as f32 / ORC_COAST.0 + warp(0x0AC);
+    let north = (y - ORCLAND.1) as f32 / ORC_COAST.1 + warp(0x0AD);
+    if north > 0.4 {
+        Region::HowlingRidge
+    } else if east < -0.38 {
+        Region::RedShore
+    } else if north < -0.28 {
+        Region::Stumplands
+    } else {
+        Region::Forgelands
+    }
+}
+
 /// How deep a tile lies in the Sound, the bay that the ships of Saltmere sail. 0 is the shore.
 fn sound(x: i32, y: i32) -> f32 {
     let (dx, dy) = (
@@ -145,28 +191,42 @@ fn sound(x: i32, y: i32) -> f32 {
     (1.0 - dx.hypot(dy)).max(0.0)
 }
 
-/// Distance from the middle of the map, measured so that equal distances form a square with round
+/// Distance from the middle of the old country, measured so that equal distances form a square with round
 /// corners.
 fn from_middle(x: i32, y: i32) -> f32 {
-    let (dx, dy) = ((x - SIZE / 2) as f32, (y - SIZE / 2) as f32);
+    let (dx, dy) = ((x - MIDDLE.0) as f32, (y - MIDDLE.1) as f32);
     (dx.powi(4) + dy.powi(4)).powf(0.25)
 }
 
+/// How many tiles inland a tile would lie if the land of the orcs had neither capes nor bays. Its
+/// coast runs straight from north to south and bends at both ends.
+fn from_orc_coast(x: i32, y: i32) -> f32 {
+    let dx = (x - ORCLAND.0) as f32;
+    let dy = ((y - ORCLAND.1).abs() as f32 - (ORC_COAST.1 - ORC_COAST.0)).max(0.0);
+    ORC_COAST.0 - (dx.powi(4) + dy.powi(4)).powf(0.25)
+}
+
 /// Whether a tile lies so far out that there is no land in any world. Everybody knows about that.
-/// Nobody is sure about the waters around an island.
+/// Nobody is sure about the waters around an island, or those that the orcs come from.
 pub fn is_open_sea((x, y): (i32, i32)) -> bool {
-    from_middle(x, y) > COAST + CAPES / 2.0 && !is_near_island((x, y))
+    from_middle(x, y) > COAST + CAPES / 2.0
+        && from_orc_coast(x, y) < -ORC_CAPES / 2.0 - RUMOUR
+        && !is_near_island((x, y))
 }
 
 /// How many tiles inland a tile lies; below zero is the sea. The coast of the island wanders.
 fn inland(seed: u64, x: i32, y: i32) -> f32 {
-    let from_coast = COAST - from_middle(x, y);
+    let (from_coast, capes) = if is_past_the_strait(x) {
+        (from_orc_coast(x, y), ORC_CAPES)
+    } else {
+        (COAST - from_middle(x, y), CAPES)
+    };
     // Far from the coast, no cape and no bay makes a difference.
-    if from_coast.abs() > CAPES / 2.0 + SHORE {
+    if from_coast.abs() > capes / 2.0 + SHORE {
         return from_coast;
     }
     let cape = fbm(seed ^ 0xC0A57, x as f32 / 260.0, y as f32 / 260.0) - 0.5;
-    from_coast + cape * CAPES
+    from_coast + cape * capes
 }
 
 pub(super) fn wild_ground(seed: u64, x: i32, y: i32) -> Ground {

@@ -12,6 +12,8 @@ pub const HEIGHT: i32 = 52;
 const FACE: (f32, f32) = (22.0, 27.0);
 const GOLD: Rgb = [222, 180, 84];
 const STEEL: Rgb = [150, 160, 176];
+const TUSK: Rgb = [224, 214, 186];
+const IRON: Rgb = [74, 72, 80];
 
 /// What a face is doing at a moment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -90,7 +92,11 @@ fn body(c: &mut Canvas, look: &Look) {
 fn head(c: &mut Canvas, look: &Look, expression: Expression) {
     let (x, y) = FACE;
     let (skin, shadow) = (look.skin, shade(look.skin, 0.86));
-    if look.elf {
+    if look.orc {
+        // Short and broad.
+        c.triangle((13.0, 24.0), (13.0, 33.0), (5.0, 25.0), skin);
+        c.triangle((31.0, 24.0), (31.0, 33.0), (39.0, 25.0), shadow);
+    } else if look.elf {
         c.triangle((13.0, 24.0), (13.0, 31.0), (4.0, 20.0), skin);
         c.triangle((31.0, 24.0), (31.0, 31.0), (40.0, 20.0), shadow);
     } else {
@@ -127,6 +133,14 @@ fn head(c: &mut Canvas, look: &Look, expression: Expression) {
         c.rect(19, 37, 6, 1, lip);
     } else {
         c.rect(19, 35, 6, 1, lip);
+    }
+    if look.orc {
+        // A heavy brow, and tusks that grow from the lower jaw.
+        c.rect(14, 22, 16, 2, shade(skin, 0.72));
+        for x in [17, 25] {
+            c.rect(x, 32, 2, 4, TUSK);
+            c.set(x, 31, TUSK);
+        }
     }
 }
 
@@ -185,6 +199,19 @@ fn headgear(c: &mut Canvas, look: &Look) {
             c.rect(10, 20, 24, 2, shade(STEEL, 0.6));
             c.rect(21, 20, 2, 9, shade(STEEL, 0.85));
             c.rect(15, 13, 2, 5, shade(STEEL, 1.35));
+        }
+        Headgear::Horns => {
+            for y in 11..21 {
+                let arch = (1.0 - ((y as f32 + 0.5 - 21.0) / 10.5).powi(2))
+                    .max(0.0)
+                    .sqrt();
+                let half = (12.0 * arch) as i32;
+                c.rect(22 - half, y, half * 2, 1, IRON);
+                c.rect(22 + half / 2, y, half - half / 2, 1, shade(IRON, 0.75));
+            }
+            c.rect(10, 19, 24, 2, shade(IRON, 1.3));
+            c.triangle((11.0, 12.0), (11.0, 19.0), (2.0, 2.0), TUSK);
+            c.triangle((33.0, 12.0), (33.0, 19.0), (42.0, 2.0), shade(TUSK, 0.85));
         }
         Headgear::Kabuto => {
             for (x, colour) in [(7, cloth), (31, shade(cloth, 0.75))] {
