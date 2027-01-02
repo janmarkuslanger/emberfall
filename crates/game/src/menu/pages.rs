@@ -155,6 +155,7 @@ pub enum Action {
     ToggleFullscreen,
     ToggleMinimap,
     ToggleQuestList,
+    ToggleAutosave,
     ResetKeys,
 }
 
@@ -491,6 +492,10 @@ fn choices(settings: &Settings, back: Page) -> View {
             Action::ToggleQuestList,
         )
         .row("Keys", Action::Open(Page::Keys))
+        .row(
+            format!("Autosave:  {}", on_or_off(settings.autosave)),
+            Action::ToggleAutosave,
+        )
         .row("Back", Action::Open(back))
 }
 
