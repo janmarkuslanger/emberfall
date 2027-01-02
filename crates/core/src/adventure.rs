@@ -6,7 +6,9 @@ use crate::boat::Fleet;
 use crate::daytime::DAY_LENGTH;
 use crate::foe::FoeKind;
 use crate::hero::{Attribute, BLESSING_POINTS, Hero};
+use crate::horse::Horse;
 use crate::law::Record;
+use crate::nook::Nooks;
 use crate::people::{HEALTH_POTION_PRICE, MANA_POTION_PRICE, PersonId, small_talk};
 use crate::places::PlaceId;
 use crate::quest::{Deed, Event, Journal, QuestId, Source};
@@ -54,6 +56,10 @@ pub struct Adventure {
     /// What the hero has done and was seen doing.
     #[serde(default)]
     pub(crate) record: Record,
+    #[serde(default)]
+    pub(crate) nooks: Nooks,
+    #[serde(default)]
+    pub(crate) horse: Option<Horse>,
 }
 
 /// What the hero takes from a chest or a fallen foe.
@@ -114,6 +120,8 @@ impl Adventure {
             fleet: Fleet::default(),
             entered: BTreeSet::new(),
             record: Record::default(),
+            nooks: Nooks::default(),
+            horse: None,
         }
     }
 
@@ -358,13 +366,18 @@ impl Adventure {
 
     /// Moves the hero to the nearest settlement.
     pub fn seek_refuge(&mut self) {
+        self.dismount();
         self.beach();
         self.leave_cell();
         (self.area, self.position) = refuge(nearest_village(self.outdoors_position()));
         self.remember_city();
     }
 
+    /// Goes to another area, on horseback if the hero sits on one and it has room for it.
     pub fn walk_through(&mut self, portal: Portal) {
+        if !portal.to.has_room_for_horses() {
+            self.dismount();
+        }
         self.area = portal.to;
         self.position = tile_centre(portal.arrival);
         self.remember_city();

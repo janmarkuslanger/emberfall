@@ -311,7 +311,7 @@ fn spring_the_trap(
             commands.entity(entity).despawn();
         } else if casualty.is_bait && at.distance(hero) < TOO_LATE {
             commands.entity(entity).despawn();
-            toasts.push("The wounded man gets up. He is in very good health");
+            toasts.push("The wounded stranger gets up, in very good health");
             gang(&mut commands, &art, &land, &session, at, Some(at));
         }
     }

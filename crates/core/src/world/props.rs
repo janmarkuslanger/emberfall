@@ -102,6 +102,18 @@ pub enum PropKind {
     House,
     /// Like a house, but of stone and slate.
     TownHouse,
+    /// A small log house.
+    Cottage,
+    /// A log house for a large family.
+    Longhouse,
+    /// A town house that had to grow upwards.
+    NarrowHouse,
+    /// Three small homes under one roof.
+    RowHouse,
+    /// The town house of somebody who wants it to be noticed.
+    Manor,
+    /// A town house with a turret.
+    CornerHouse,
     Barn,
     Shop,
     Smithy,
@@ -112,6 +124,8 @@ pub enum PropKind {
     Warehouse,
     GreatHall,
     GuildHall,
+    /// Where horses are sold.
+    Stables,
     // Streets and yards.
     Stall,
     Fountain,
@@ -124,6 +138,22 @@ pub enum PropKind {
     Haystack,
     Barrel,
     Crate,
+    Hedge,
+    Bench,
+    /// A tub with flowers in it.
+    Planter,
+    FlowerBed,
+    Woodpile,
+    Cart,
+    Brazier,
+    /// Fishing nets, hung up to dry.
+    Nets,
+    /// A line with clothes on it, high enough to walk under.
+    Washing,
+    /// A boat that is tied up and goes nowhere.
+    MooredBoat,
+    /// A hidden niche that somebody has put something in.
+    Nook,
     // Furniture.
     Hearth,
     Shelf,
@@ -149,7 +179,7 @@ pub struct Prop {
 }
 
 impl PropKind {
-    pub const ALL: [Self; 63] = [
+    pub const ALL: [Self; 81] = [
         Self::Pine,
         Self::SnowyPine,
         Self::Birch,
@@ -178,6 +208,12 @@ impl PropKind {
         Self::Hull,
         Self::House,
         Self::TownHouse,
+        Self::Cottage,
+        Self::Longhouse,
+        Self::NarrowHouse,
+        Self::RowHouse,
+        Self::Manor,
+        Self::CornerHouse,
         Self::Barn,
         Self::Shop,
         Self::Smithy,
@@ -188,6 +224,7 @@ impl PropKind {
         Self::Warehouse,
         Self::GreatHall,
         Self::GuildHall,
+        Self::Stables,
         Self::Stall,
         Self::Fountain,
         Self::Statue,
@@ -199,6 +236,17 @@ impl PropKind {
         Self::Haystack,
         Self::Barrel,
         Self::Crate,
+        Self::Hedge,
+        Self::Bench,
+        Self::Planter,
+        Self::FlowerBed,
+        Self::Woodpile,
+        Self::Cart,
+        Self::Brazier,
+        Self::Nets,
+        Self::Washing,
+        Self::MooredBoat,
+        Self::Nook,
         Self::Hearth,
         Self::Shelf,
         Self::Bed,
@@ -220,12 +268,15 @@ impl PropKind {
         match self {
             Self::House | Self::TownHouse => (4, 3),
             Self::Shop | Self::Smithy => (5, 3),
-            Self::Tower => (3, 3),
+            Self::Tower | Self::Cottage | Self::NarrowHouse => (3, 3),
+            Self::Longhouse | Self::RowHouse => (6, 3),
+            Self::Manor => (6, 4),
+            Self::CornerHouse => (5, 4),
             Self::Barn | Self::Tavern | Self::Warehouse => (6, 4),
-            Self::Barracks | Self::GuildHall => (7, 4),
+            Self::Barracks | Self::GuildHall | Self::Stables => (7, 4),
             Self::Temple => (6, 5),
             Self::GreatHall => (9, 5),
-            Self::Gate => (3, 1),
+            Self::Gate | Self::Washing | Self::MooredBoat => (3, 1),
             Self::CaveMouth | Self::OrcHut => (3, 2),
             Self::Hull => (5, 2),
             Self::Stall | Self::Hearth | Self::Table | Self::Forge => (2, 1),
@@ -236,26 +287,40 @@ impl PropKind {
     }
 
     pub fn is_building(self) -> bool {
-        matches!(
-            self,
-            Self::House
-                | Self::TownHouse
-                | Self::Barn
-                | Self::Shop
-                | Self::Smithy
-                | Self::Tavern
-                | Self::Barracks
-                | Self::Temple
-                | Self::Tower
-                | Self::Warehouse
-                | Self::GreatHall
-                | Self::GuildHall
-        )
+        self.is_home()
+            || matches!(
+                self,
+                Self::Barn
+                    | Self::Shop
+                    | Self::Smithy
+                    | Self::Tavern
+                    | Self::Barracks
+                    | Self::Temple
+                    | Self::Tower
+                    | Self::Warehouse
+                    | Self::GreatHall
+                    | Self::GuildHall
+                    | Self::Stables
+            )
+    }
+
+    /// Whether people live there, and not just work.
+    pub fn is_home(self) -> bool {
+        matches!(self.family(), Self::House | Self::TownHouse)
+    }
+
+    /// What a building counts as. Houses come in many shapes and are either of logs or of stone.
+    pub fn family(self) -> Self {
+        match self {
+            Self::Cottage | Self::Longhouse => Self::House,
+            Self::NarrowHouse | Self::RowHouse | Self::Manor | Self::CornerHouse => Self::TownHouse,
+            other => other,
+        }
     }
 
     /// Lies on the floor and is walked over.
     pub fn is_flat(self) -> bool {
-        matches!(self, Self::Rug | Self::Doormat)
+        matches!(self, Self::Rug | Self::Doormat | Self::FlowerBed)
     }
 
     /// What people call a building.
@@ -271,12 +336,17 @@ impl PropKind {
             Self::Warehouse => "Warehouse",
             Self::GreatHall => "Great Hall",
             Self::GuildHall => "Guild Hall",
+            Self::Stables => "Stables",
             _ => "House",
         }
     }
 
     pub(super) fn is_solid(self) -> bool {
-        !self.is_flat() && !matches!(self, Self::FrostBloom | Self::GlowShroom | Self::Vent)
+        !self.is_flat()
+            && !matches!(
+                self,
+                Self::FrostBloom | Self::GlowShroom | Self::Vent | Self::Washing
+            )
     }
 
     /// Stops arrows and spells. Low things do not.
@@ -294,6 +364,15 @@ impl PropKind {
                     | Self::Fence
                     | Self::Barrel
                     | Self::Crate
+                    | Self::Hedge
+                    | Self::Bench
+                    | Self::Planter
+                    | Self::Woodpile
+                    | Self::Cart
+                    | Self::Brazier
+                    | Self::Nets
+                    | Self::MooredBoat
+                    | Self::Nook
                     | Self::Bed
                     | Self::Table
                     | Self::Stool

@@ -234,6 +234,17 @@ impl Look {
         Self::commoner(Gender::ALL[number % 2], race, number)
     }
 
+    /// Somebody behind a stall, in the colour of their trade.
+    pub fn of_seller(number: usize, cloth: Rgb) -> Self {
+        Self {
+            cloth,
+            // An apron, as far as one can see it from the front.
+            trim: [222, 214, 196],
+            headgear: Headgear::None,
+            ..Self::of_resident(number)
+        }
+    }
+
     /// Ordinary townsfolk and farmers in plain clothes.
     fn commoner(gender: Gender, race: Race, number: usize) -> Self {
         const CLOTHES: [(Rgb, Rgb); 8] = [

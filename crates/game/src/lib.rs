@@ -7,6 +7,7 @@ mod art;
 mod autosave;
 mod awakening;
 mod boat;
+mod bustle;
 mod combat;
 mod controls;
 mod encounters;
@@ -17,6 +18,7 @@ mod held;
 mod hints;
 mod hud;
 mod light;
+mod market;
 mod menu;
 mod minimap;
 mod music;
@@ -27,6 +29,7 @@ mod road;
 mod routines;
 mod settings;
 mod sound;
+mod steed;
 mod storage;
 mod taming;
 mod terrain;
@@ -134,10 +137,13 @@ impl Plugin for EmberfallPlugin {
                     taming::plugin,
                 ),
                 (
+                    bustle::plugin,
+                    market::plugin,
+                    encounters::plugin,
                     road::plugin,
                     routines::plugin,
+                    steed::plugin,
                     watch::plugin,
-                    encounters::plugin,
                     wayfarers::plugin,
                 ),
                 terrain::plugin,
@@ -178,6 +184,7 @@ fn load_world(
         session.seek_refuge();
         land = enter(session.area);
     }
+    session.free_horse(&land);
     commands.insert_resource(Dice(Rng::new(seed ^ session.clock.to_bits() as u64)));
     commands.insert_resource(Land(land));
     scene.set(Scene::World);

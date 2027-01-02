@@ -1,11 +1,12 @@
 //! The rope: thrown like a shot, and what becomes of the beast that it catches.
 
 use bevy::prelude::*;
+use emberfall_core::belt::Usable;
 use emberfall_core::skill::SkillId;
 
 use crate::art::Art;
 use crate::combat::{Roped, Shot, ShotKind, land_strikes};
-use crate::controls::{Control, Controls};
+use crate::controls::Controls;
 use crate::foes::Foe;
 use crate::hud::Toasts;
 use crate::player::{CHEST_HEIGHT, Player, sees};
@@ -35,7 +36,8 @@ fn throw(
     foes: Query<(&Foe, &Transform)>,
 ) {
     *coiling -= time.delta_secs();
-    if !controls.just_pressed(Control::Rope) || *coiling > 0.0 {
+    let used = controls.just_used(&session.hero.belt);
+    if !used.contains(&Some(Usable::Rope)) || *coiling > 0.0 {
         return;
     }
     if !session.hero.knows(SkillId::Taming) {

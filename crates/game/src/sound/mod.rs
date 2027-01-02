@@ -257,11 +257,16 @@ fn hear_steps(
         }
         return;
     }
-    if !actor.is_walking() || is_dashing {
+    let velocity = if session.is_riding() {
+        player.course()
+    } else {
+        actor.velocity
+    };
+    if velocity.length() < 5.0 || is_dashing {
         *walked = STRIDE / 2.0;
         return;
     }
-    *walked += actor.velocity.length() * time.delta_secs();
+    *walked += velocity.length() * time.delta_secs();
     if *walked >= STRIDE {
         *walked -= STRIDE;
         cues.0.insert(step_on(&land, session.position));

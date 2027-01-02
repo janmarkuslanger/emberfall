@@ -2,10 +2,11 @@
 
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
+use emberfall_core::belt::Usable;
 use emberfall_core::boat::BOAT_SPEED;
 use emberfall_core::hero::Class;
 use emberfall_core::weapon::WeaponKind;
-use emberfall_core::world::CHUNK;
+use emberfall_core::world::{CHUNK, tile_at};
 
 use crate::actor::{Actor, shadow, standing_at};
 use crate::art::{Art, Look, Poses};
@@ -15,6 +16,7 @@ use crate::foes::Foe;
 use crate::held::{Armed, SWING_SECONDS, Stance, arm};
 use crate::hud::Toasts;
 use crate::light::Light;
+use crate::steed::Raised;
 use crate::{Land, Play, Scene, Session};
 
 pub const HALF_WIDTH: f32 = 4.0;
@@ -68,7 +70,7 @@ pub struct Player {
     dash_direction: Vec2,
     push: Vec2,
     flinch: f32,
-    /// Where the boat is heading.
+    /// Where the boat or the horse is heading.
     course: Vec2,
 }
 
@@ -99,7 +101,7 @@ impl Player {
         self.dash > 0.0
     }
 
-    /// Where the hero steers a boat; zero while it drifts or there is none.
+    /// Where the hero steers a boat, or how fast and where to they ride; zero while neither moves.
     pub fn course(&self) -> Vec2 {
         self.course
     }
@@ -182,6 +184,7 @@ fn spawn(
         // A lantern on the belt.
         Light::flickering(105.0, [255, 196, 130]),
         Actor::bundle(poses),
+        Raised::default(),
         standing_at(session.position.0, session.position.1),
     ));
     figure.with_child(shadow(&art, 14.0));
@@ -195,19 +198,30 @@ fn use_pack(
     mut toasts: ResMut<Toasts>,
 ) {
     let hero = &mut session.hero;
-    if controls.just_pressed(Control::HealthPotion) && !hero.drink_health() {
-        toasts.push(if hero.health_potions == 0 {
-            "No health potions left"
-        } else {
-            "You are in full health"
+    for usable in controls.just_used(&hero.belt) {
+        let is_used = match usable {
+            Some(Usable::HealthPotion) => hero.drink_health(),
+            Some(Usable::ManaPotion) => hero.drink_mana(),
+            Some(Usable::Apple) => hero.eat_apple(),
+            // Whoever throws it takes care of that.
+            Some(Usable::Rope) => true,
+            None => false,
+        };
+        if is_used {
+            continue;
+        }
+        let is_gone = usable.is_none_or(|usable| hero.supply_of(usable) == 0);
+        toasts.push(match (usable, is_gone) {
+            (Some(Usable::HealthPotion), true) => "No health potions left",
+            (Some(Usable::ManaPotion), true) => "No mana potions left",
+            (Some(Usable::ManaPotion), false) => "Your mana is full",
+            (Some(Usable::Apple), true) => "No apples left",
+            (Some(_), _) => "You are in full health",
+            (None, _) => "Nothing is in that slot. You can fill it in the pack",
         });
     }
-    if controls.just_pressed(Control::ManaPotion) && !hero.drink_mana() {
-        toasts.push(if hero.mana_potions == 0 {
-            "No mana potions left"
-        } else {
-            "Your mana is full"
-        });
+    if controls.just_pressed(Control::SwitchWeapon) && !hero.switch_weapon() {
+        toasts.push("You have no second weapon");
     }
     for (slot, key) in WEAPON_KEYS.into_iter().enumerate() {
         if keys.just_pressed(key)
@@ -234,6 +248,9 @@ fn aim(
     let hero = &session.hero;
     let shot = ShotKind::of(hero.weapon().kind);
     player.target = None;
+    if session.is_riding() {
+        return;
+    }
     let direction = if hero.class == Class::Mage || shot.is_some() {
         let reach = hero.weapon().reach.max(MIN_TARGET_RANGE);
         let nearest = foes
@@ -336,8 +353,33 @@ fn walk(
         return;
     }
 
-    player.dash -= dt;
     player.dash_cooldown -= dt;
+    let (x, y) = tile_at(transform.translation.x, transform.translation.y);
+    if let Some(speed) = session.riding_speed(land.ground(x, y)) {
+        player.dash = 0.0;
+        if controls.just_pressed(Control::Dash) {
+            // The quickest way down. Whoever has just landed needs a moment.
+            session.dismount();
+            player.dash_cooldown = DASH_COOLDOWN;
+            return;
+        }
+        player.course = direction * speed;
+        let by = (player.course + player.push * 0.3) * dt;
+        player.push *= (-10.0 * dt).exp();
+        player.flinch -= dt;
+        sprite.color = complexion(player);
+        let at = transform.translation;
+        let (x, y) = land.slide((at.x, at.y), (by.x, by.y), HALF_WIDTH);
+        transform.translation.x = x;
+        transform.translation.y = y;
+        session.position = (x, y);
+        // It is the horse that walks.
+        actor.velocity = Vec2::ZERO;
+        actor.gaze = (direction != Vec2::ZERO).then_some(direction);
+        return;
+    }
+
+    player.dash -= dt;
     if controls.just_pressed(Control::Dash) && player.dash_cooldown <= 0.0 {
         player.dash = DASH_SECONDS;
         player.dash_cooldown = DASH_COOLDOWN * session.hero.dash_delay();
@@ -394,6 +436,18 @@ fn attack(
     player.attack_cooldown -= dt;
     player.since_strike += dt;
     player.wary -= dt;
+    let wants_to =
+        buttons.just_pressed(MouseButton::Left) || controls.just_pressed(Control::Attack);
+    if session.is_riding() {
+        (player.attacks, player.second_strike, player.wary) = (false, None, 0.0);
+        if wants_to {
+            let key = controls.label(Control::Dash);
+            toasts.push(format!(
+                "Nobody fights from horseback. [{key}] gets you down"
+            ));
+        }
+        return;
+    }
     let from = transform.translation.truncate() + Vec2::Y * CHEST_HEIGHT;
 
     let threatens = |(_, foe, place): (Entity, &Foe, &Transform)| {
@@ -419,7 +473,7 @@ fn attack(
     player.attacks = attacking;
     if attacking && player.attack_cooldown <= 0.0 {
         if !session.hero.pay_attack() {
-            if buttons.just_pressed(MouseButton::Left) || controls.just_pressed(Control::Attack) {
+            if wants_to {
                 toasts.push("Not enough mana");
             }
             return;

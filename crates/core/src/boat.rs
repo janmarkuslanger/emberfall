@@ -61,6 +61,7 @@ impl Adventure {
         if self.area != AreaId::Outdoors || self.fleet.aboard.is_some() {
             return false;
         }
+        self.dismount();
         self.fleet.aboard = Some(harbour);
         self.position = position;
         true
