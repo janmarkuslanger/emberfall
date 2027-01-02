@@ -496,7 +496,7 @@ fn route(adventure: &Adventure, goal: Goal) -> Route {
 }
 
 /// Compass direction of a vector.
-fn heading(way: Vec2) -> &'static str {
+pub fn heading(way: Vec2) -> &'static str {
     const NAMES: [&str; 8] = ["E", "NE", "N", "NW", "W", "SW", "S", "SE"];
     let eighths = (way.to_angle() / std::f32::consts::FRAC_PI_4).round() as i32;
     NAMES[eighths.rem_euclid(8) as usize]

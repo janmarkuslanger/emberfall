@@ -13,7 +13,7 @@ use crate::art::{Art, lying_by_the_way};
 use crate::foes::{Foe, Origin, spawn_foe};
 use crate::folk::Interactable;
 use crate::held::arm;
-use crate::hud::Toasts;
+use crate::hud::{Toasts, heading};
 use crate::menu::{Action, Chosen, Menu, Page};
 use crate::player::{HALF_WIDTH, OUT_OF_SIGHT};
 use crate::wayfarers::{Way, pick, set_out};
@@ -21,8 +21,8 @@ use crate::{Dice, Land, Play, Scene, Session};
 
 /// How far the hero walks before something happens, at least and at most.
 const UNEVENTFUL: (f32, f32) = (700.0 * TILE, 1300.0 * TILE);
-/// Where it comes from.
-const HORIZON: f32 = 14.0 * TILE;
+/// How much of the country can be seen to each side, and above and below.
+const SIGHT: Vec2 = Vec2::new(19.0 * TILE, 12.0 * TILE);
 /// How fast people come up to the hero, and how fast they run for their lives.
 const HURRY: f32 = 120.0;
 const FLIGHT: f32 = 100.0;
@@ -108,6 +108,26 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, answer.run_if(in_state(Scene::World)));
 }
 
+/// Where somebody comes from who is to come into sight from one side.
+fn horizon(side: Vec2) -> Vec2 {
+    let Vec2 { x, y } = SIGHT / side.abs().max(Vec2::splat(0.01));
+    side * x.min(y)
+}
+
+/// In which direction something is, the way people say it.
+fn points_to(way: Vec2) -> &'static str {
+    match heading(way) {
+        "E" => "east",
+        "NE" => "north-east",
+        "N" => "north",
+        "NW" => "north-west",
+        "W" => "west",
+        "SW" => "south-west",
+        "S" => "south",
+        _ => "south-east",
+    }
+}
+
 /// Somewhere that somebody can stand, as close as possible to where they should.
 fn footing(land: &Land, at: Vec2) -> Vec2 {
     tile_centre(land.free_near(tile_at(at.x, at.y))).into()
@@ -159,7 +179,7 @@ fn happen(
     match encounter {
         Encounter::Robbers => {
             toasts.push("Somebody whistles. Somebody else whistles back.");
-            let at = hero + side * HORIZON;
+            let at = hero + horizon(side);
             gang(&mut commands, &art, &land, &session, at, None);
         }
         Encounter::Hunted => {
@@ -175,7 +195,8 @@ fn happen(
                 return;
             };
             let by = (0..PACK).map(|i| {
-                let at = hero + side * (HORIZON + BEHIND) + side.perp() * (i as f32 - 1.0) * TILE;
+                let at =
+                    hero + horizon(side) + side * BEHIND + side.perp() * (i as f32 - 1.0) * TILE;
                 let (at, origin) = (footing(&land, at), Origin::Roaming);
                 let foe = spawn_foe(&mut commands, &art, &session, kind, at, origin, None);
                 hunt(&mut commands, foe, 1.0);
@@ -186,7 +207,7 @@ fn happen(
                 "{}: \"Help! They are right behind me!\"",
                 who.label()
             ));
-            let (at, pick) = (footing(&land, hero + side * HORIZON), pick(&mut dice));
+            let (at, pick) = (footing(&land, hero + horizon(side)), pick(&mut dice));
             commands
                 .spawn((
                     DespawnOnExit(Scene::World),
@@ -197,10 +218,13 @@ fn happen(
                 .with_child(shadow(&art, 14.0));
         }
         Encounter::Wounded | Encounter::Bait => {
-            toasts.push("Somebody is calling for help, not far ahead");
             // Where the hero is going.
             let ahead = step.try_normalize().unwrap_or(side);
-            let (at, pick) = (footing(&land, hero + ahead * HORIZON), pick(&mut dice));
+            let (at, pick) = (footing(&land, hero + horizon(ahead)), pick(&mut dice));
+            toasts.push(format!(
+                "Somebody is calling for help, {} of here",
+                points_to(at - hero)
+            ));
             commands.spawn((
                 DespawnOnExit(Scene::World),
                 Casualty {
@@ -245,7 +269,10 @@ fn gang(
         let side = side.rotate(front);
         let at = match first {
             Some(at) if i == 0 => at,
-            _ => footing(land, hero + side.lerp(front, 0.6) * HORIZON),
+            _ => footing(
+                land,
+                hero + horizon(side.lerp(front, 0.6).normalize_or(front)),
+            ),
         };
         let mut figure = commands.spawn((
             DespawnOnExit(Scene::World),
@@ -484,4 +511,19 @@ fn nearest<'a>(
     casualties
         .iter()
         .min_by(|a, b| away(a.2).total_cmp(&away(b.2)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nobody_appears_in_front_of_the_hero_out_of_thin_air() {
+        for i in 0..64 {
+            let side = Vec2::from_angle(i as f32 * 0.1);
+            let at = horizon(side).abs();
+            assert!(at.x > SIGHT.x - 0.1 || at.y > SIGHT.y - 0.1, "{at}");
+            assert!(at.x < SIGHT.x + 0.1 && at.y < SIGHT.y + 0.1, "{at}");
+        }
+    }
 }
