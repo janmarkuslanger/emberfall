@@ -332,7 +332,7 @@ impl Adventure {
         rumour.unwrap_or_else(|| small_talk(self.area, pick, self.daytime()).into())
     }
 
-    fn rumour(&self) -> Option<String> {
+    pub(crate) fn rumour(&self) -> Option<String> {
         let (x, y) = self.outdoors_position();
         let away = |place: PlaceId| distance(place.info().tile, tile_at(x, y));
         let finds = self.journal.finds(self.hero.level).map(|(_, find)| find);

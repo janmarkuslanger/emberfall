@@ -10,6 +10,7 @@ use emberfall_core::places::{PlaceId, PlaceKind};
 use emberfall_core::quest::{Deed, QuestId, Task};
 use emberfall_core::skill::SkillId;
 use emberfall_core::theft::STRONGBOXES;
+use emberfall_core::wayfarer::Wayfarer;
 use emberfall_core::world::peril;
 use emberfall_core::world::{AreaId, Portal, chest, distance, tile_at, tile_centre};
 
@@ -38,6 +39,8 @@ const STROLL_REACH: f32 = 36.0;
 const BLOOM_HEALS: f32 = 8.0;
 const APPLES_ON_A_TREE: u32 = 3;
 const HEART_LASTS: f32 = 1.4;
+/// Seconds after which somebody on their way has thought of something else to say.
+const ATTENTION: f32 = 5.0;
 /// In the lands where one sets out. More perilous ones teach more.
 const DISCOVERY_XP: f32 = 15.0;
 
@@ -70,6 +73,10 @@ pub enum Interactable {
     Unconscious(PersonId),
     /// A guard without a name, and a number that decides what they say.
     Guard(usize),
+    /// Somebody on their way, a number that decides what they say, and where they are going.
+    Wayfarer(Wayfarer, usize, Option<PlaceId>),
+    /// Somebody who lies by the way and cannot get up.
+    Wounded,
     /// A guard who fights, and the city they do it for.
     Surrender(PlaceId),
     /// The door of a cell, seen from the inside.
@@ -245,7 +252,10 @@ fn interact(
         .min_by(|a, b| {
             let rank = |thing: &Interactable| match thing {
                 Interactable::Rest(_) => 3,
-                Interactable::Resident(_) | Interactable::Guard(_) | Interactable::Horse => 2,
+                Interactable::Resident(_)
+                | Interactable::Guard(_)
+                | Interactable::Wayfarer(..)
+                | Interactable::Horse => 2,
                 Interactable::Surrender(_) => 1,
                 Interactable::Remains(id) => {
                     session.body(*id).is_some_and(|body| body.is_searched) as u8
@@ -311,6 +321,8 @@ fn interact(
             )
         }
         Interactable::Resident(_) | Interactable::Guard(_) => "Talk".into(),
+        Interactable::Wayfarer(who, ..) => format!("Talk: {}", who.label()),
+        Interactable::Wounded => "Bend down".into(),
         Interactable::Unconscious(person) => {
             let person = person.info();
             format!("Look at {}, {}", person.name, person.role)
@@ -378,6 +390,20 @@ fn interact(
         Interactable::Resident(pick) => {
             toasts.push(format!("Stranger: \"{}\"", session.hearsay(pick)));
         }
+        Interactable::Wayfarer(who, pick, goal) => {
+            if let Some(region) = land.region(tile_at(hero.x, hero.y)) {
+                // Whoever asks again some time later hears something else.
+                let pick = pick + (session.clock / ATTENTION) as usize;
+                match who {
+                    Wayfarer::Pedlar => menu.open(Page::Pedlar(region, pick)),
+                    _ => {
+                        let line = session.chat(who, region, goal, pick);
+                        toasts.push(format!("{}: \"{line}\"", who.label()));
+                    }
+                }
+            }
+        }
+        Interactable::Wounded => menu.open(Page::Wounded),
         Interactable::Chest(place) => {
             show(&art.open_chest);
             commands.entity(entity).remove::<Interactable>();

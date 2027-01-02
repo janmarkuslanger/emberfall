@@ -23,6 +23,7 @@ pub mod skill;
 pub mod survey;
 pub mod taming;
 pub mod theft;
+pub mod wayfarer;
 pub mod waylight;
 pub mod weapon;
 pub mod world;

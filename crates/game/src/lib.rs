@@ -9,6 +9,7 @@ mod awakening;
 mod boat;
 mod combat;
 mod controls;
+mod encounters;
 mod foes;
 mod folk;
 mod happenings;
@@ -31,6 +32,7 @@ mod taming;
 mod terrain;
 mod travel;
 mod watch;
+mod wayfarers;
 
 use std::sync::Arc;
 
@@ -41,6 +43,7 @@ use emberfall_core::world::{AreaId, AreaMap};
 
 pub use combat::Strike;
 pub use controls::Control;
+pub use encounters::{Casualty, Fate, Hunted, Robber};
 pub use foes::Foe;
 pub use menu::{Menu, Moment, Page, Scale};
 pub use music::MusicPlugin;
@@ -48,6 +51,7 @@ pub use player::Player;
 pub use sound::SoundPlugin;
 pub use storage::{Saves, Slot};
 pub use watch::Guard;
+pub use wayfarers::Walker;
 
 #[derive(States, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Scene {
@@ -129,7 +133,13 @@ impl Plugin for EmberfallPlugin {
                     settings::plugin,
                     taming::plugin,
                 ),
-                (road::plugin, routines::plugin, watch::plugin),
+                (
+                    road::plugin,
+                    routines::plugin,
+                    watch::plugin,
+                    encounters::plugin,
+                    wayfarers::plugin,
+                ),
                 terrain::plugin,
                 travel::plugin,
             ));
