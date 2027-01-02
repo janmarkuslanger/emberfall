@@ -28,7 +28,7 @@ use emberfall_core::skill::SkillId;
 use emberfall_core::theft::{Pocket, STRONGBOXES};
 use emberfall_core::world::distance;
 use emberfall_core::world::{
-    AreaId, AreaMap, BuildingId, CHUNK, Ground, Harbour, PropKind, nearest_village, refuge,
+    AreaId, AreaMap, BuildingId, CHUNK, Ground, Harbour, PropKind, Stall, nearest_village, refuge,
     settlement_area, settlement_centre, tile_centre,
 };
 
@@ -950,6 +950,151 @@ fn cities_and_their_buildings_can_be_entered_saved_in_and_left() {
 
     game.pass_door_to(city);
     game.pass_door_to(AreaId::Outdoors);
+}
+
+/// Whether these words stand anywhere on the screen.
+fn can_read(game: &mut Game, words: &str) -> bool {
+    let world = game.app.world_mut();
+    let is_there = |text: &str| text.contains(words);
+    let mut texts = world.query::<&Text>();
+    let mut in_the_world = world.query::<&Text2d>();
+    texts.iter(world).any(|text| is_there(text))
+        || in_the_world.iter(world).any(|text| is_there(text))
+}
+
+/// The first stall of a city where somebody without a name sells things, by its number.
+fn open_stall(land: &AreaMap) -> (usize, Stall) {
+    let stalls = land.stalls().iter().copied().enumerate();
+    let mut strangers = stalls.filter(|(_, stall)| stall.keeper.is_none());
+    strangers.next().expect("a stall")
+}
+
+#[test]
+fn sellers_praise_their_wares_by_day_and_go_home_by_night() {
+    let mut game = Game::start("market");
+    game.begin();
+    for city in [PlaceId::Aldermark, PlaceId::Qaresh, PlaceId::Greywater] {
+        let land = map_of(game.session().seed, AreaId::City(city));
+        let (number, stall) = open_stall(&land);
+        let in_front = (stall.tile.0, stall.tile.1 - 1);
+        travel_to(
+            &mut game,
+            Goal {
+                place: city,
+                area: AreaId::City(city),
+                tile: in_front,
+            },
+        );
+        skip_to_hour(&mut game, 12.0);
+        game.teleport(tile_centre(in_front));
+        game.wait(2);
+        let offer = format!("Talk to the {}", stall.trade.title().to_lowercase());
+        assert!(can_read(&mut game, &offer), "{city:?}: {offer}");
+        // They shout without being asked, sooner or later.
+        let mut is_heard = false;
+        for _ in 0..40 {
+            game.wait(10);
+            let cries = land.stalls().iter().flat_map(|stall| stall.trade.cries());
+            is_heard |= cries.into_iter().any(|cry| can_read(&mut game, cry));
+        }
+        assert!(is_heard, "{city:?} is silent");
+        game.teleport(tile_centre(in_front));
+        game.press(KeyCode::KeyE);
+        game.wait(2);
+        let answer = format!("{}: ", stall.trade.title());
+        assert!(can_read(&mut game, &answer), "{city:?}: {answer}");
+
+        let (_, closes) = stall.trade.hours(number);
+        skip_to_hour(&mut game, closes as f32 + 0.5);
+        game.teleport(tile_centre(in_front));
+        game.wait(2);
+        assert!(!can_read(&mut game, &offer), "{city:?}: {offer} by night");
+    }
+}
+
+#[test]
+fn hidden_corners_give_what_they_hold_once_even_after_a_reload() {
+    let mut game = Game::start("nooks");
+    game.begin();
+    let city = PlaceId::Elarion;
+    let area = AreaId::City(city);
+    let land = map_of(game.session().seed, area);
+    let (width, height) = land.size();
+    let chunks = (0..=height / CHUNK).flat_map(|y| (0..=width / CHUNK).map(move |x| (x, y)));
+    let mut nooks: Vec<_> = chunks
+        .flat_map(|chunk| land.props_in_chunk(chunk))
+        .filter_map(|prop| Some((land.nook_at(prop)?, prop.tile)))
+        .collect();
+    nooks.sort();
+    assert_eq!(nooks.len(), 3);
+    for (number, (x, y)) in nooks {
+        travel_to(
+            &mut game,
+            Goal {
+                place: city,
+                area,
+                tile: (x, y - 1),
+            },
+        );
+        game.teleport(tile_centre((x, y - 1)));
+        let of = |game: &Game| {
+            let hero = &game.session().hero;
+            (hero.gold, hero.health_potions, hero.mana_potions, hero.ore)
+        };
+        let before = of(&game);
+        game.press(KeyCode::KeyE);
+        let after = of(&game);
+        assert_ne!(before, after, "nook {number} is empty");
+        assert_eq!(game.session().nooks_found(city), number + 1);
+        game.press(KeyCode::KeyE);
+        assert_eq!(of(&game), after, "nook {number} gives twice");
+    }
+    game.press(KeyCode::KeyP);
+    assert_eq!(saved(&game.saves).nooks_found(city), 3);
+}
+
+#[test]
+fn people_go_about_their_business_by_day_and_few_of_them_by_night() {
+    let mut game = Game::start("errands");
+    game.begin();
+    let city = PlaceId::Saltmere;
+    let centre = Goal {
+        place: city,
+        area: AreaId::City(city),
+        tile: settlement_centre(city),
+    };
+    travel_to(&mut game, centre);
+    // How many figures are somewhere else half a minute later, in steps that are still small.
+    let mut travellers = |hour: f32| {
+        skip_to_hour(&mut game, hour);
+        let places = |game: &mut Game| -> BTreeMap<Entity, Vec2> {
+            let world = game.app.world_mut();
+            let mut figures = world.query_filtered::<(Entity, &Transform), With<Sprite>>();
+            let on_foot = figures.iter(world).filter(|(_, at)| {
+                // What stands on the ground is sorted by how far in the north it is.
+                let depth = 28.0 - at.translation.y * 0.00045;
+                (at.translation.z - depth).abs() < 0.001
+            });
+            on_foot
+                .map(|(entity, at)| (entity, at.translation.truncate()))
+                .collect()
+        };
+        let before = places(&mut game);
+        game.wait(1200);
+        let after = places(&mut game);
+        let far = |(entity, from): (&Entity, &Vec2)| {
+            after
+                .get(entity)
+                .is_some_and(|to| to.distance(*from) > 80.0)
+        };
+        before.iter().filter(|figure| far(*figure)).count()
+    };
+    let (by_day, by_night) = (travellers(11.0), travellers(2.0));
+    assert!(by_day >= 8, "only {by_day} people have somewhere to go");
+    assert!(
+        by_night < by_day / 2,
+        "{by_night} by night, {by_day} by day"
+    );
 }
 
 #[test]

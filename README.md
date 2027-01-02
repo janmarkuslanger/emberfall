@@ -20,6 +20,11 @@ lands, and Elarion, Greywater, Qaresh, Ironmoor and Highspire beyond them. Every
 villages and farms can be entered: stand at the door and press the interact key. Caves are maps of
 their own as well: six chambers in the rock, and the deeper, the worse.
 
+No two cities are alike: each has its own quarters, streets and way of building. People run errands by
+day, and sellers shout at their stalls until they cover them up in the evening. A sign tells what is sold
+at a stall or in a shop, and guilds hang out their banners. Whoever looks behind the houses finds three
+hidden corners in every city, with something in them.
+
 The map (M) is empty at first. It fills in as far as you have travelled, and places appear once you
 have found them or a quest has told you about them. It shows the surroundings or the whole world.
 A small map in the corner shows what is close by, and your goal blinks on it, or at its edge if it is

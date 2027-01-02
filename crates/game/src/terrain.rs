@@ -37,7 +37,9 @@ pub fn plugin(app: &mut App) {
         .add_systems(OnEnter(Scene::World), (unroll, stream_chunks).chain())
         .add_systems(
             Update,
-            (stream_chunks, tend_lights).chain().in_set(Play::Present),
+            (stream_chunks, (tend_lights, tend_stalls))
+                .chain()
+                .in_set(Play::Present),
         );
 }
 
@@ -134,8 +136,8 @@ fn spawn_chunk(
                 }
                 let is_bare = prop.kind == PropKind::AppleTree && picked.0.contains(&prop.tile);
                 let common = || art.props[&prop.kind].clone();
-                let (image, unlit) = match local(prop) {
-                    Some(picture) => (picture.lit, picture.unlit),
+                let (image, at_rest) = match local(prop) {
+                    Some(picture) => (picture.image, picture.at_rest),
                     None if is_bare => (art.picked_tree.clone(), None),
                     None if prop.kind == PropKind::Lamp => (common(), Some(art.unlit_lamp.clone())),
                     None => (common(), None),
@@ -145,13 +147,27 @@ fn spawn_chunk(
                     Anchor::BOTTOM_CENTER,
                     prop_transform(prop),
                 ));
-                if let Some(unlit) = unlit {
-                    entity.insert(Windows {
-                        lit: image,
-                        unlit,
-                        sleeps: sleeps_by_night(prop.kind),
-                        early: hash_unit(1, prop.tile.0, prop.tile.1) * 0.8,
-                    });
+                let stall = land
+                    .stalls()
+                    .iter()
+                    .position(|stall| stall.tile == prop.tile);
+                match (at_rest, stall) {
+                    (Some(shut), Some(number)) => {
+                        entity.insert(Counter {
+                            open: image,
+                            shut,
+                            stall: number,
+                        });
+                    }
+                    (Some(unlit), None) => {
+                        entity.insert(Windows {
+                            lit: image,
+                            unlit,
+                            sleeps: sleeps_by_night(prop.kind),
+                            early: hash_unit(1, prop.tile.0, prop.tile.1) * 0.8,
+                        });
+                    }
+                    (None, _) => {}
                 }
                 if let Some(light) = prop_light(prop.kind) {
                     entity.insert(light);
@@ -182,6 +198,35 @@ struct Windows {
     sleeps: bool,
     /// By how many hours this one is ahead of the others.
     early: f32,
+}
+
+/// The pictures of a stall with goods on it and of the same one covered up.
+#[derive(Component)]
+struct Counter {
+    open: Handle<Image>,
+    shut: Handle<Image>,
+    /// Its number in the city.
+    stall: usize,
+}
+
+/// Goods are put away when the seller goes home.
+fn tend_stalls(
+    session: Res<Session>,
+    land: Res<Land>,
+    mut counters: Query<(&Counter, &mut Sprite)>,
+) {
+    for (counter, mut sprite) in &mut counters {
+        let stall = land.stalls().get(counter.stall);
+        let is_open = stall.is_some_and(|stall| stall.is_open(counter.stall, session.hour()));
+        let image = if is_open {
+            &counter.open
+        } else {
+            &counter.shut
+        };
+        if sprite.image != *image {
+            sprite.image = image.clone();
+        }
+    }
 }
 
 /// Where people live or work who sleep by night.

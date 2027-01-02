@@ -7,11 +7,12 @@ use bevy::prelude::*;
 use emberfall_core::guild::GuildId;
 use emberfall_core::noise::hash_unit;
 use emberfall_core::trade::Trade;
-use emberfall_core::world::{AreaId, AreaMap, Prop, PropKind};
+use emberfall_core::world::{AreaId, AreaMap, CHUNK, Prop, PropKind};
 
 use super::buildings::{Finish, LOOKS, building, unlit};
+use super::canvas::Canvas;
 use super::guilds::hall;
-use super::streets::{stall, street};
+use super::streets::{Joints, hedge, stall, street};
 
 /// What a picture shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -20,14 +21,15 @@ enum Facade {
     Building(PropKind, Option<Finish>, u32),
     Hall(GuildId, Option<Finish>),
     Stall(Trade),
+    Hedge(Option<Finish>, Joints),
     Street(PropKind, Option<Finish>),
 }
 
 #[derive(Clone)]
 pub struct Picture {
-    pub lit: Handle<Image>,
-    /// The same without light in the windows, if there are any.
-    pub unlit: Option<Handle<Image>>,
+    pub image: Handle<Image>,
+    /// The same without light in the windows, or a stall that is closed.
+    pub at_rest: Option<Handle<Image>>,
 }
 
 /// All pictures drawn so far.
@@ -52,8 +54,8 @@ impl Facade {
             }
             other if other.is_building() => Some(Self::Building(other, finish, 0)),
             PropKind::Stall => land.trade_at(prop).map(Self::Stall),
-            PropKind::Hedge
-            | PropKind::Bench
+            PropKind::Hedge => Some(Self::Hedge(finish, joints(land, prop))),
+            PropKind::Bench
             | PropKind::Planter
             | PropKind::FlowerBed
             | PropKind::Woodpile
@@ -67,17 +69,33 @@ impl Facade {
     }
 
     fn draw(self, images: &mut Assets<Image>) -> Option<Picture> {
-        let (canvas, has_windows) = match self {
-            Self::Building(kind, finish, look) => (building(kind, finish, look)?, true),
-            Self::Hall(guild, finish) => (hall(guild, finish)?, true),
-            Self::Stall(trade) => (stall(trade), false),
-            Self::Street(kind, finish) => (street(kind, finish)?, false),
+        let with_windows = |canvas: Canvas| {
+            let dark = unlit(canvas.clone());
+            (canvas, Some(dark))
         };
-        let unlit = has_windows.then(|| images.add(unlit(canvas.clone()).into_image()));
-        // What can be looked at more closely gets an outline, for which the picture is read again.
-        let lit = images.add(canvas.into_figure());
-        Some(Picture { lit, unlit })
+        let (canvas, at_rest) = match self {
+            Self::Building(kind, finish, look) => with_windows(building(kind, finish, look)?),
+            Self::Hall(guild, finish) => with_windows(hall(guild, finish)?),
+            Self::Stall(trade) => (stall(trade, true), Some(stall(trade, false))),
+            Self::Hedge(finish, joints) => (hedge(finish, joints), None),
+            Self::Street(kind, finish) => (street(kind, finish)?, None),
+        };
+        Some(Picture {
+            // What can be looked at more closely gets an outline, for which it is read again.
+            image: images.add(canvas.into_figure()),
+            at_rest: at_rest.map(|canvas| images.add(canvas.into_image())),
+        })
     }
+}
+
+/// On which sides of a prop there is another one of its kind.
+fn joints(land: &AreaMap, prop: &Prop) -> Joints {
+    let (x, y) = prop.tile;
+    [(x - 1, y), (x + 1, y), (x, y + 1), (x, y - 1)].map(|(x, y)| {
+        let chunk = (x.div_euclid(CHUNK), y.div_euclid(CHUNK));
+        let mut others = land.props_in_chunk(chunk).iter();
+        others.any(|other| other.kind == prop.kind && other.tile == (x, y))
+    })
 }
 
 impl Facades {
@@ -102,7 +120,6 @@ impl Facades {
 mod tests {
     use super::*;
     use emberfall_core::places::PlaceId;
-    use emberfall_core::world::CHUNK;
 
     fn props(land: &AreaMap) -> Vec<Prop> {
         let (width, height) = land.size();
@@ -157,7 +174,7 @@ mod tests {
         let house = all.iter().find(|prop| prop.kind.is_home()).unwrap();
         let first = facades.of(&land, house, &mut images).unwrap();
         let again = facades.of(&land, house, &mut images).unwrap();
-        assert_eq!(first.lit, again.lit);
-        assert!(first.unlit.is_some_and(|unlit| unlit != first.lit));
+        assert_eq!(first.image, again.image);
+        assert!(first.at_rest.is_some_and(|dark| dark != first.image));
     }
 }

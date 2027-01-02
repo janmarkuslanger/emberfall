@@ -22,7 +22,7 @@ pub use sea::{HARBOURS, HULL, Harbour, ISLANDS, Island, Shore};
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use crate::daytime::Daytime;
+use crate::daytime::{Daytime, is_between};
 use crate::foe::FoeKind;
 use crate::guild::GuildId;
 use crate::people::PersonId;
@@ -89,6 +89,14 @@ impl Stall {
     /// Where the seller stands: behind the counter, and facing the customers in the south.
     pub fn seat(self) -> (i32, i32) {
         (self.tile.0, self.tile.1 + 1)
+    }
+
+    /// Whether somebody is there to sell things. `number` is that of the stall in its city.
+    pub fn is_open(self, number: usize, hour: f32) -> bool {
+        match self.keeper {
+            Some(keeper) => !keeper.is_asleep(hour),
+            None => is_between(hour, self.trade.hours(number)),
+        }
     }
 
     /// Whether somebody on a tile stands behind this stall.

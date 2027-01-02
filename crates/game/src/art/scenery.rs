@@ -24,7 +24,7 @@ pub fn prop(kind: PropKind) -> Canvas {
         PropKind::Fountain => fountain(),
         PropKind::Statue => statue(),
         PropKind::Boulder => boulder(),
-        PropKind::Stall => streets::stall(Trade::Pedlar),
+        PropKind::Stall => streets::stall(Trade::Pedlar, true),
         PropKind::Well => well(),
         PropKind::Lamp => lamp(),
         PropKind::Wall => wall(),
@@ -46,6 +46,7 @@ pub fn prop(kind: PropKind) -> Canvas {
         PropKind::Palisade => palisade(),
         PropKind::Hull => hull(),
         PropKind::MooredBoat => boat(true),
+        PropKind::Hedge => streets::hedge(None, [false; 4]),
         PropKind::Gate => buildings::gate(),
         _ => buildings::building(kind, None, 0)
             .or_else(|| streets::street(kind, None))

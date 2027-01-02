@@ -589,7 +589,8 @@ fn set_windows(
     let between = if style.wall_height > 50 { 26 } else { 18 };
     let shutters = [[72, 96, 84], [122, 60, 48], [70, 84, 116], [132, 108, 62]];
     let shutter = shutters[(look / 3) as usize % shutters.len()];
-    let has_shutters = kind.is_home() && look % 3 != 0 && finish != Some(Finish::Sandstone);
+    let has_shutters =
+        kind.is_home() && !look.is_multiple_of(3) && finish != Some(Finish::Sandstone);
     let has_flowers = kind.is_home() && look % 4 == 1;
     for row in 0..rows {
         let y = frame.eaves + 5 + row * between;
@@ -687,7 +688,7 @@ fn furnish(
         }
     } else {
         // A chimney, on one side or on the other.
-        let x = if look % 2 == 0 {
+        let x = if look.is_multiple_of(2) {
             width * 3 / 10
         } else {
             width * 7 / 10 - 7

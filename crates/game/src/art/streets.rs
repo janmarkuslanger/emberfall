@@ -19,7 +19,6 @@ const PALE: Rgb = [224, 214, 190];
 /// Things in the street that look different where the climate does, or `None` for anything else.
 pub fn street(kind: PropKind, finish: Option<Finish>) -> Option<Canvas> {
     Some(match kind {
-        PropKind::Hedge => hedge(finish),
         PropKind::Bench => bench(),
         PropKind::Planter => planter(finish),
         PropKind::FlowerBed => flower_bed(),
@@ -33,10 +32,13 @@ pub fn street(kind: PropKind, finish: Option<Finish>) -> Option<Canvas> {
     })
 }
 
-/// As wide as a tile, so that neighbours grow together.
-fn hedge(finish: Option<Finish>) -> Canvas {
+/// Sides of a tile on which something goes on: in the west, the east, the north and the south.
+pub type Joints = [bool; 4];
+
+/// A tile of a hedge that grows together with its neighbours.
+pub fn hedge(finish: Option<Finish>, joints: Joints) -> Canvas {
     if finish == Some(Finish::Sandstone) {
-        return low_wall();
+        return low_wall(joints);
     }
     let leaf = match finish {
         Some(Finish::Elven) => [148, 104, 40],
@@ -44,39 +46,73 @@ fn hedge(finish: Option<Finish>) -> Canvas {
         Some(Finish::Snowed | Finish::Alpine) => [56, 76, 66],
         _ => LEAF,
     };
-    let mut c = Canvas::new(18, 20);
-    c.rect(1, 5, 16, 14, shade(leaf, 0.72));
-    c.rect(1, 4, 16, 8, leaf);
-    for y in 3..19 {
-        for x in 0..18 {
-            let pick = hash_unit(29, x / 2, y / 2);
-            let tone = if y < 11 { 0.9 } else { 0.66 };
-            if (4..18).contains(&y) && (1..17).contains(&x) {
-                c.set(x, y, shade(leaf, tone + 0.35 * pick));
-            } else if pick > 0.55 && x > 0 && x < 17 {
-                c.set(x, y, leaf);
+    let [west, east, north, south] = joints;
+    let is_snowed = matches!(finish, Some(Finish::Snowed | Finish::Alpine));
+    const DARK: Rgb = [16, 15, 22];
+    let mut c = Canvas::new(16, 23);
+    // The crown reaches over the tile in the north, and the front shows where the hedge ends.
+    let top = if north { 0 } else { 3 };
+    let front = if south { 23 } else { 14 };
+    for y in top..23 {
+        for x in 0..16 {
+            // Ends are round.
+            let corner = |at_end: bool, from: i32| at_end && from < 3;
+            let (left, right) = (x, 15 - x);
+            let edge = if corner(!west, left) {
+                3 - left
+            } else if corner(!east, right) {
+                3 - right
+            } else {
+                0
+            };
+            let depth = y - top - if north { 0 } else { edge };
+            if depth < 0 || (!south && y > 22 - edge / 2) {
+                continue;
             }
+            let pick = hash_unit(29, x / 2, y / 2);
+            let is_rim = (!north && depth == 0)
+                || (!west && left == 0)
+                || (!east && right == 0)
+                || (!south && y == 22 - edge / 2);
+            let colour = if is_rim {
+                DARK
+            } else if is_snowed && y < front && (pick > 0.1 || depth < 3) {
+                shade(SNOW, if pick > 0.6 { 1.0 } else { 0.92 })
+            } else if y < front {
+                shade(leaf, 0.9 + 0.35 * pick)
+            } else {
+                shade(leaf, 0.55 + 0.3 * pick)
+            };
+            c.set(x, y, colour);
         }
     }
-    if matches!(finish, Some(Finish::Snowed | Finish::Alpine)) {
-        for x in 1..17 {
-            let deep = 3 + (hash_unit(31, x / 2, 0) * 3.0) as i32;
-            c.rect(x, 3, 1, deep, SNOW);
-        }
-    }
-    c.outline()
+    c
 }
 
 /// What keeps the sand out of a garden.
-fn low_wall() -> Canvas {
+fn low_wall([west, east, north, south]: Joints) -> Canvas {
     let clay: Rgb = [176, 140, 96];
-    let mut c = Canvas::new(16, 18);
-    c.rect(0, 2, 16, 16, shade(clay, 0.82));
-    c.rect(0, 2, 16, 5, shade(clay, 1.15));
-    c.rect(0, 7, 16, 1, shade(clay, 0.6));
-    c.rect(0, 17, 16, 1, shade(clay, 0.5));
-    for (x, y) in [(3, 11), (10, 13), (13, 9)] {
-        c.rect(x, y, 3, 1, shade(clay, 0.7));
+    let mut c = Canvas::new(16, 22);
+    let top = if north { 0 } else { 6 };
+    c.rect(0, top, 16, 22 - top, shade(clay, 1.12));
+    for (x, y) in [(3, 8), (10, 11), (6, 3)] {
+        c.rect(x, y.max(top), 3, 1, shade(clay, 0.98));
+    }
+    if !north {
+        c.rect(0, top, 16, 1, shade(clay, 1.35));
+    }
+    if !south {
+        c.rect(0, 12, 16, 10, shade(clay, 0.8));
+        c.rect(0, 12, 16, 1, shade(clay, 0.6));
+        c.rect(0, 21, 16, 1, shade(clay, 0.5));
+        for (x, y) in [(2, 15), (10, 17), (5, 19)] {
+            c.rect(x, y, 4, 1, shade(clay, 0.68));
+        }
+    }
+    for (is_open, x) in [(west, 0), (east, 15)] {
+        if !is_open {
+            c.rect(x, top, 1, 22 - top, shade(clay, 0.55));
+        }
     }
     c
 }
@@ -318,8 +354,8 @@ pub fn colour_of(trade: Trade) -> Rgb {
 /// them and the cloth.
 const COUNTER: i32 = 47;
 
-/// A stall with everything on it that is sold there.
-pub fn stall(trade: Trade) -> Canvas {
+/// A stall with everything on it that is sold there, or one that is closed for the night.
+pub fn stall(trade: Trade, is_open: bool) -> Canvas {
     let mut c = Canvas::new(38, 64);
     let cloth = awning(trade);
     for x in [3, 33] {
@@ -345,8 +381,30 @@ pub fn stall(trade: Trade) -> Canvas {
         c.rect(x, COUNTER + 2, 1, 13, shade(WOOD, 0.8));
     }
     c.rect(2, COUNTER + 14, 34, 1, shade(WOOD, 0.6));
-    lay_out(&mut c, trade);
+    if is_open {
+        lay_out(&mut c, trade);
+    } else {
+        cover_up(&mut c, shade(cloth[0], 0.8));
+    }
     c.outline()
+}
+
+/// Nobody carries everything home. What stays is under a cloth, and the cloth is under stones.
+fn cover_up(c: &mut Canvas, cloth: Rgb) {
+    let top = COUNTER - 6;
+    c.rect(3, top + 2, 32, 9, cloth);
+    for (x, width) in [(5, 9), (16, 7), (25, 8)] {
+        c.rect(x, top, width, 2, cloth);
+        c.rect(x, top, width, 1, shade(cloth, 1.3));
+    }
+    for (i, x) in (3..35).step_by(4).enumerate() {
+        c.rect(x, top + 3, 1, 8, shade(cloth, 0.75));
+        c.rect(x, top + 11, 4, 1 + i as i32 % 2, shade(cloth, 0.9));
+    }
+    for x in [8, 28] {
+        c.rect(x, top - 1, 4, 3, STONE);
+        c.rect(x, top - 1, 4, 1, shade(STONE, 1.3));
+    }
 }
 
 /// Something round on the counter, or on something else that is round.
@@ -1006,7 +1064,7 @@ mod tests {
 
     #[test]
     fn every_stall_can_be_told_from_the_others() {
-        let stalls = Trade::ALL.map(|trade| stall(trade).into_figure().data.unwrap());
+        let stalls = Trade::ALL.map(|trade| stall(trade, true).into_figure().data.unwrap());
         assert_eq!(HashSet::from(stalls).len(), Trade::ALL.len());
         let cloths: HashSet<_> = Trade::ALL.map(awning).into();
         assert_eq!(cloths.len(), Trade::ALL.len());

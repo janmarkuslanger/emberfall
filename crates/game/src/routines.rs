@@ -143,9 +143,7 @@ impl Soul {
                 }
             }
             Self::Seller(number) => match land.stalls().get(number) {
-                Some(stall) if is_between(hour, stall.trade.hours(number)) => {
-                    State::Up(stall.seat())
-                }
+                Some(stall) if stall.is_open(number, hour) => State::Up(stall.seat()),
                 _ => State::Elsewhere,
             },
         }
@@ -332,6 +330,9 @@ fn stand(
         }
         Soul::Person(person) => {
             let size = if person.info().is_child { 0.78 } else { 1.0 };
+            // The cloth of a stall would hide it.
+            let is_behind_stall = land.stall_manned_from(home).is_some();
+            let mark = if is_behind_stall { 52.0 } else { 33.0 };
             commands
                 .spawn((
                     scoped,
@@ -344,7 +345,7 @@ fn stand(
                     parent.spawn((
                         QuestMark(person),
                         label(FontWeight::BOLD, 48.0, Color::srgb(1.0, 0.82, 0.3)),
-                        Transform::from_xyz(0.0, 33.0, 1.0).with_scale(Vec3::splat(0.3)),
+                        Transform::from_xyz(0.0, mark, 1.0).with_scale(Vec3::splat(0.3)),
                     ));
                     market::hang_sign(parent, art, person);
                 })
