@@ -4,7 +4,7 @@ use bevy::image::ImageSampler;
 use bevy::prelude::*;
 use emberfall_core::places::{PlaceId, PlaceKind};
 use emberfall_core::survey::{ACROSS, SQUARE, Survey, UP};
-use emberfall_core::world::{HEIGHT, TILE, WIDTH, is_open_sea};
+use emberfall_core::world::{HEIGHT, TILE, WIDTH, is_open_sea, outdoors_position};
 
 use super::pages::Scale;
 use super::parts::{GOLD, text};
@@ -174,6 +174,10 @@ pub(super) fn map_picture(
                         name,
                     );
                 }
+            }
+            if let Some((_, area, at)) = session.horse().filter(|_| !session.is_riding()) {
+                let at = Vec2::from(outdoors_position(area, at)) / TILE;
+                pin(at, 7.0, Color::srgb(0.55, 0.32, 0.18), Some("Your horse"));
             }
             pin(hero, 9.0, Color::srgb(0.9, 0.2, 0.2), None);
         });

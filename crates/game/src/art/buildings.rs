@@ -91,7 +91,13 @@ impl Finish {
             {
                 Walls::Stone
             }
-            _ if matches!(kind, PropKind::Barn | PropKind::Warehouse | PropKind::Stables) => Walls::Boards,
+            _ if matches!(
+                kind,
+                PropKind::Barn | PropKind::Warehouse | PropKind::Stables
+            ) =>
+            {
+                Walls::Boards
+            }
             Some(Self::Snowed) if kind.is_home() => Walls::Logs,
             Some(Self::Slate) => Walls::Brick,
             Some(Self::Mossy | Self::Seaside) => Walls::Boards,

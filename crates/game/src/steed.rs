@@ -98,7 +98,10 @@ fn carry(
     mut player: Single<(&Player, &mut Anchor, &mut Raised, &Sprite), Without<Steed>>,
     images: Res<Assets<Image>>,
     mut steeds: Query<(&mut Steed, &Children, &mut Transform, &mut Sprite), Without<Player>>,
-    mut flanks: Query<(&mut Sprite, &mut Visibility), (With<Flank>, Without<Steed>, Without<Player>)>,
+    mut flanks: Query<
+        (&mut Sprite, &mut Visibility),
+        (With<Flank>, Without<Steed>, Without<Player>),
+    >,
 ) {
     let (player, anchor, raised, rider) = &mut *player;
     let is_ridden = session.is_riding();
@@ -139,7 +142,12 @@ fn carry(
         }
         // Seen from the side, the rider sits in the middle of it; otherwise it hides their legs.
         let is_sideways = steed.view == View::Side;
-        let z = depth(y) + if is_sideways || !is_ridden { -BEHIND } else { BEHIND };
+        let z = depth(y)
+            + if is_sideways || !is_ridden {
+                -BEHIND
+            } else {
+                BEHIND
+            };
         transform.set_if_neq(Transform::from_xyz(x, y - APRON, z));
         for child in children {
             if let Ok((mut flank, mut visibility)) = flanks.get_mut(*child) {
@@ -157,6 +165,8 @@ fn carry(
     }
     raised.set_if_neq(Raised(height));
     // The picture goes up, while the hero stays where the horse stands.
-    let tall = images.get(&rider.image).map_or(1.0, |image| image.height() as f32);
+    let tall = images
+        .get(&rider.image)
+        .map_or(1.0, |image| image.height() as f32);
     anchor.set_if_neq(Anchor(Vec2::new(0.0, -0.5 - height / tall)));
 }

@@ -50,6 +50,15 @@ impl Breed {
         }
     }
 
+    /// How fast it is, as far as one can say that of a horse that stands still.
+    pub fn pace(self) -> &'static str {
+        match self {
+            Self::Cob => "steady",
+            Self::Palfrey => "swift",
+            Self::Courser => "swift as an arrow",
+        }
+    }
+
     /// How many times faster than on foot one gets ahead on its back.
     fn haste(self) -> f32 {
         match self {

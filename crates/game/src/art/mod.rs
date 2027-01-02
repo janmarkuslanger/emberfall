@@ -146,6 +146,8 @@ pub struct Art {
     pub residents: [Poses; 8],
     /// Those who stand behind a stall, in the colours of their trade.
     pub sellers: HashMap<Trade, Poses>,
+    /// Those who sell horses.
+    pub groom: Poses,
     /// Hang over the heads of those who sell weapons and of those who sell potions.
     pub weapon_sign: Handle<Image>,
     pub potion_sign: Handle<Image>,
@@ -224,6 +226,7 @@ impl FromWorld for Art {
             let look = Look::of_seller(trade as usize, streets::colour_of(trade));
             (trade, Poses::of(&look, images))
         });
+        let groom = Poses::of(&Look::of_seller(5, [52, 88, 66]), images);
         let common = PropKind::ALL.into_iter().filter(|kind| !kind.is_building());
         let props = common
             .map(|kind| (kind, images.add(scenery::prop(kind).into_figure())))
@@ -262,6 +265,7 @@ impl FromWorld for Art {
             drawn_bows,
             residents,
             sellers: sellers.into(),
+            groom,
             weapon_sign: add(items::weapon_sign()),
             potion_sign: add(items::potion_sign()),
             loads: animals::loads().map(&mut add),

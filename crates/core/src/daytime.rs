@@ -163,6 +163,7 @@ impl Adventure {
             return false;
         };
         self.hero.gold = gold;
+        self.dismount();
         let hours = self.hours_until(until);
         self.pass_time(hours * HOUR);
         // Adding up hours must not end a moment before the one that was asked for.

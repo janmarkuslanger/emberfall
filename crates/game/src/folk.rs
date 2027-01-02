@@ -4,6 +4,7 @@ use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use emberfall_core::daytime::Bedding;
 use emberfall_core::hero::BLESSING_POINTS;
+use emberfall_core::horse::Breed;
 use emberfall_core::law::Crime;
 use emberfall_core::nook::nooks;
 use emberfall_core::people::PersonId;
@@ -69,6 +70,10 @@ pub enum Interactable {
     /// Someone who sells things at a stall, and a number that decides what they say.
     Seller(Trade, usize),
     Horse,
+    /// The horse that belongs to the hero.
+    Steed(Breed),
+    /// Whoever sells horses at the stables.
+    Groom,
     /// A cat or a dog that has nothing against being stroked.
     Pet(Pet),
     /// A hidden corner of a city, by its number.
@@ -150,16 +155,20 @@ fn settle(mut commands: Commands, art: Res<Art>, session: Res<Session>, land: Re
     }
     for (i, tile) in land.horses().iter().enumerate() {
         let (x, y) = tile_centre(*tile);
-        let pick = i + tile.0 as usize;
-        commands
-            .spawn((
-                DespawnOnExit(Scene::World),
-                Interactable::Horse,
-                Stroller::around(Vec2::new(x, y)),
-                Actor::bundle(art.horses[pick % art.horses.len()].clone()),
-                standing_at(x, y),
-            ))
-            .with_child(shadow(&art, 30.0));
+        // At the stables, there is one of every kind.
+        let is_for_sale = land.stables().is_some();
+        let pick = if is_for_sale { i } else { i + tile.0 as usize };
+        let mut horse = commands.spawn((
+            DespawnOnExit(Scene::World),
+            Interactable::Horse,
+            Actor::bundle(art.horses[pick % art.horses.len()].clone()),
+            standing_at(x, y),
+        ));
+        horse.with_child(shadow(&art, 30.0));
+        // Those that are for sale are tied to a post.
+        if !is_for_sale {
+            horse.insert(Stroller::around(Vec2::new(x, y)));
+        }
     }
     for place in PlaceId::ALL {
         let (area, tile) = chest(place);
@@ -227,7 +236,7 @@ fn interact(
     controls: Controls,
     art: Res<Art>,
     land: Res<Land>,
-    mut player: Single<&mut Transform, (With<Player>, Without<Interactable>)>,
+    mut player: Single<(&Player, &mut Transform), Without<Interactable>>,
     mut things: Query<(Entity, &Interactable, &GlobalTransform, Option<&mut Sprite>)>,
     foes: Query<(&Foe, &Transform), Without<Player>>,
     mut session: ResMut<Session>,
@@ -238,7 +247,8 @@ fn interact(
     mut journey: ResMut<Journey>,
     mut trouble: ResMut<Trouble>,
 ) {
-    let hero = player.translation.truncate();
+    let (player, place) = &mut *player;
+    let hero = place.translation.truncate();
     let nearest = things
         .iter_mut()
         .map(|(entity, thing, place, sprite)| {
@@ -247,6 +257,8 @@ fn interact(
         })
         .filter(|(distance, _, thing, _)| match (session.aboard(), thing) {
             (None, Interactable::Boat(_)) => *distance < GANGWAY,
+            // Nobody gets off in the middle of a gallop.
+            (None, Interactable::Steed(_)) if player.course() != Vec2::ZERO => false,
             (None, _) => *distance < ARMS_LENGTH,
             // From a boat one can only step out of it, and not into the water.
             (Some(boat), Interactable::Boat(other)) => {
@@ -258,7 +270,9 @@ fn interact(
         // what the hero has left behind on purpose.
         .min_by(|a, b| {
             let rank = |thing: &Interactable| match thing {
-                Interactable::Rest(_) => 3,
+                Interactable::Rest(_) => 4,
+                // Getting off comes after everything that can be done from above.
+                Interactable::Steed(_) if session.is_riding() => 3,
                 Interactable::Resident(_)
                 | Interactable::Guard(_)
                 | Interactable::Horse
@@ -343,6 +357,9 @@ fn interact(
         Interactable::AppleTree(_) => "Pick apples".into(),
         Interactable::Horse if session.hero.apples > 0 => "Give the horse an apple".into(),
         Interactable::Horse => "Stroke the horse".into(),
+        Interactable::Steed(_) if session.is_riding() => "Get off the horse".into(),
+        Interactable::Steed(breed) => format!("Get on the {}", breed.name().to_lowercase()),
+        Interactable::Groom => "Talk to the groom".into(),
     };
     prompt.0 = Some(Offer {
         text: format!("[{}]  {offer}", controls.label(Control::Interact)),
@@ -381,7 +398,18 @@ fn interact(
                 toasts.push("You push off. Step ashore wherever there is land");
             }
             let (x, y) = session.position;
-            player.translation = standing_at(x, y).translation;
+            place.translation = standing_at(x, y).translation;
+        }
+        Interactable::Steed(_) => {
+            if !session.dismount() && session.mount() {
+                let (x, y) = session.position;
+                place.translation = standing_at(x, y).translation;
+            }
+        }
+        Interactable::Groom => {
+            if let Some(stables) = land.stables() {
+                menu.open(Page::Stables(stables.post));
+            }
         }
         Interactable::Rest(bedding) => {
             let is_near = |at: &Transform| at.translation.truncate().distance(hero) < TOO_CLOSE;

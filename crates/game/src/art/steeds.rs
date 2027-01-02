@@ -163,11 +163,7 @@ fn from_behind(coat: Rgb, mane: Rgb, step: usize) -> Canvas {
     for x in -1..=1 {
         c.line((MIDDLE + x, 21), (MIDDLE + x + swing, 34 - x.abs()), mane);
     }
-    c.line(
-        (MIDDLE, 22),
-        (MIDDLE + swing, 33),
-        shade(mane, 1.3),
-    );
+    c.line((MIDDLE, 22), (MIDDLE + swing, 33), shade(mane, 1.3));
     c.outline()
 }
 
@@ -192,7 +188,10 @@ mod tests {
             for view in [View::Side, View::Front, View::Back] {
                 for step in 0..3 {
                     let picture = steed(number, view, step).into_figure();
-                    assert!(seen.insert(picture.data.unwrap()), "{number} {view:?} {step}");
+                    assert!(
+                        seen.insert(picture.data.unwrap()),
+                        "{number} {view:?} {step}"
+                    );
                 }
             }
         }
