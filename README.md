@@ -240,7 +240,8 @@ closing the window discards progress since the last save.
 ## Heroes and saves
 
 The title screen has six slots, each with a hero and a world of their own, so several runs can
-exist side by side. A new hero is saved on creation; deleting one asks first.
+exist side by side. A new hero is saved on creation. **Delete a hero** on the title
+screen, or **Delete** on the page of a hero, removes one after asking.
 
 Every slot is a versioned JSON file, `hero-1.json` to `hero-6.json`, in
 `~/Library/Application Support/emberfall` on macOS, `$XDG_DATA_HOME/emberfall` (or
