@@ -8,6 +8,7 @@ mod catalogue;
 pub mod coat;
 pub mod daytime;
 pub mod foe;
+pub mod guild;
 pub mod hero;
 pub mod items;
 pub mod noise;

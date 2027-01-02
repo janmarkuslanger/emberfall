@@ -13,6 +13,7 @@ pub const SMALL_TALK: &[&str] = &[
     "Far up the coast a stone stands that catches the first sun. My mother left bread there.",
     "Old Enno at the quay, east of here, lends his boat to anybody. He says it always comes back.",
     "The Hollow Tower has no door and no keeper. I would not go for the view.",
+    "The ropemakers have a fine hall. In thirty years, I have never seen a rope come out of it. Nor anybody go in through the front.",
 ];
 
 // The door in the net, and the yellow flag

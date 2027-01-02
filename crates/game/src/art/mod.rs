@@ -4,6 +4,7 @@ mod buildings;
 mod canvas;
 mod creatures;
 mod furniture;
+mod guilds;
 mod items;
 mod people;
 mod scenery;
@@ -13,6 +14,7 @@ use std::collections::HashMap;
 
 use bevy::prelude::*;
 use emberfall_core::foe::FoeKind;
+use emberfall_core::guild::GuildId;
 use emberfall_core::items::Icon;
 use emberfall_core::people::{Berth, PersonId};
 use emberfall_core::quest::Clue;
@@ -92,6 +94,8 @@ pub struct Art {
     pub props: HashMap<PropKind, Handle<Image>>,
     /// Buildings in the style of a region.
     pub local_props: HashMap<(Finish, PropKind), Handle<Image>>,
+    /// Guild halls with their emblems, in the style of a region.
+    pub halls: HashMap<(GuildId, Option<Finish>), Handle<Image>>,
     /// Buildings and lamps without light in them, by the picture that has it.
     pub unlit: HashMap<AssetId<Image>, Handle<Image>>,
     /// People without a name.
@@ -119,6 +123,7 @@ pub struct Art {
     pub items: HashMap<Icon, Handle<Image>>,
     pub trophies: HashMap<Trophy, Handle<Image>>,
     pub skills: HashMap<SkillId, Handle<Image>>,
+    pub guilds: HashMap<GuildId, Handle<Image>>,
     pub apple: Handle<Image>,
     /// An apple tree after the harvest.
     pub picked_tree: Handle<Image>,
@@ -179,6 +184,17 @@ impl FromWorld for Art {
                 Some(((finish, kind), image))
             })
             .collect();
+        let finishes = Finish::ALL.into_iter().map(Some).chain([None]);
+        let halls = finishes
+            .flat_map(|finish| GuildId::ALL.map(|guild| (guild, finish)))
+            .filter_map(|(guild, finish)| {
+                let canvas = guilds::hall(guild, finish)?;
+                let dark = images.add(buildings::unlit(canvas.clone()).into_image());
+                let image = images.add(canvas.into_image());
+                unlit.insert(image.id(), dark);
+                Some(((guild, finish), image))
+            })
+            .collect();
         let drawn_bows = WeaponId::ALL
             .into_iter()
             .filter(|weapon| weapon.stats().kind == WeaponKind::Bow)
@@ -201,11 +217,15 @@ impl FromWorld for Art {
             skills: SkillId::ALL
                 .map(|skill| (skill, add(skills::sign(skill))))
                 .into(),
+            guilds: GuildId::ALL
+                .map(|guild| (guild, add(guilds::emblem(guild))))
+                .into(),
             people: people.into(),
             props: props.into(),
             weapons: weapons.into(),
             drawn_bows,
             local_props,
+            halls,
             unlit,
             residents,
             sleepers,

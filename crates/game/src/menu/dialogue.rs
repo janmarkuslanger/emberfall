@@ -2,13 +2,14 @@
 
 use emberfall_core::adventure::Adventure;
 use emberfall_core::daytime::Bedding;
+use emberfall_core::guild::GuildId;
 use emberfall_core::items::ItemId;
 use emberfall_core::people::PersonId;
 use emberfall_core::quest::{Clue, Meeting, QuestId, Say, Task};
 
 use super::Moment;
 use super::pages::{Action, Page, Picture, View};
-use super::{quest_log, skills};
+use super::{guilds, quest_log, skills};
 
 /// Lines of a conversation shown at a time.
 const LINES: usize = 4;
@@ -115,6 +116,7 @@ pub fn talk(person: PersonId, adventure: &Adventure) -> View {
             ));
         }
     }
+    view = guilds::inquiry(view, person, adventure);
     if let Some(attribute) = info.teaches {
         let price = adventure.hero.lesson_price();
         let text = format!(
@@ -317,9 +319,16 @@ pub fn reward(quest: QuestId, adventure: &Adventure) -> View {
     } else {
         format!("Quest finished\n\n{epilogue}")
     };
-    View::new(quest.info().title, body)
-        .note(format!("Received: {received}{}", persuasion(adventure)))
-        .row("Continue", Action::Close)
+    let mut view = View::new(quest.info().title, body)
+        .note(format!("Received: {received}{}", persuasion(adventure)));
+    if let Some(promotion) = guilds::promotion(quest) {
+        view.picture = GuildId::of(quest).map(Picture::Guild);
+        view = view.highlight(promotion);
+    }
+    if let Some(gain) = guilds::gain(quest, adventure) {
+        view = view.highlight(gain);
+    }
+    view.row("Continue", Action::Close)
 }
 
 pub fn item(item: ItemId) -> View {

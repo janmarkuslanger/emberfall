@@ -2,6 +2,7 @@
 
 use emberfall_core::adventure::{Adventure, Ware};
 use emberfall_core::daytime::Bedding;
+use emberfall_core::guild::GuildId;
 use emberfall_core::hero::{Attributes, Class, Gender, Hero, Race};
 use emberfall_core::items::{Icon, ItemId};
 use emberfall_core::people::PersonId;
@@ -11,7 +12,7 @@ use emberfall_core::remains::Trophy;
 use emberfall_core::skill::SkillId;
 use emberfall_core::weapon::WeaponId;
 
-use super::{dialogue, pack, quest_log, rest, skills};
+use super::{dialogue, guilds, pack, quest_log, rest, skills};
 use crate::controls::{Bindings, Control};
 use crate::settings::Settings;
 use crate::storage::Slot;
@@ -38,6 +39,10 @@ pub enum Page {
     Journal,
     /// One quest of the log in full.
     Entry(QuestId),
+    /// Every guild the hero has heard of.
+    Guilds,
+    /// The ranks of one guild.
+    Guild(GuildId),
     Map(Scale),
     Talk(PersonId),
     /// Somebody who is asleep.
@@ -175,6 +180,7 @@ pub enum Picture {
     Clue(Clue),
     Item(Icon),
     Skill(SkillId),
+    Guild(GuildId),
 }
 
 /// Something said aloud, shown with the face and name of whoever says it.
@@ -512,6 +518,8 @@ pub fn world_page(
         Page::Skill(skill) => skills::skill(*skill, adventure),
         Page::Journal => quest_log::list(adventure),
         Page::Entry(quest) => quest_log::entry(*quest, adventure),
+        Page::Guilds => guilds::list(adventure),
+        Page::Guild(guild) => guilds::page(*guild, adventure),
         Page::Map(scale) => {
             let journal = &adventure.journal;
             let found = PlaceId::ALL.into_iter().filter(|p| journal.is_discovered(*p));
@@ -716,6 +724,7 @@ mod tests {
             Page::Pack,
             Page::Skills,
             Page::Journal,
+            Page::Guilds,
             Page::Map(Scale::World),
             Page::Settings,
             Page::Keys,
@@ -724,6 +733,7 @@ mod tests {
         pages.extend(PersonId::ALL.map(Page::Talk));
         pages.extend(PersonId::ALL.map(Page::Shop));
         pages.extend(QuestId::ALL.map(Page::Entry));
+        pages.extend(GuildId::ALL.map(Page::Guild));
         pages.extend(QuestId::ALL.map(|quest| Page::Offer(quest, 0)));
         pages.extend(QuestId::ALL.map(Page::Reward));
         pages.extend(ItemId::ALL.map(Page::Item));

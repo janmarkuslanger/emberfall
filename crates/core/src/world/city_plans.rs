@@ -115,6 +115,7 @@ pub(super) const ALDERMARK: Plan = Plan {
         (TownHouse, (33, 36)),
         (TownHouse, (41, 36)),
         (TownHouse, (47, 36)),
+        (GuildHall, (46, 10)),
     ],
     props: &[
         (Stall, (-7, 3)),
@@ -241,6 +242,7 @@ pub(super) const SALTMERE: Plan = Plan {
         (House, (-19, 36)),
         (TownHouse, (-5, 36)),
         (House, (13, 36)),
+        (GuildHall, (-50, 20)),
     ],
     props: &[
         (Stall, (-6, 2)),
@@ -374,6 +376,7 @@ pub(super) const FROSTHOLD: Plan = Plan {
         (TownHouse, (29, 36)),
         (TownHouse, (35, 36)),
         (TownHouse, (42, 36)),
+        (GuildHall, (-44, 20)),
     ],
     props: &[
         (Stall, (-7, 3)),
@@ -931,6 +934,7 @@ pub(super) const QARESH: Plan = Plan {
         (House, (30, 33)),
         (TownHouse, (37, 33)),
         (TownHouse, (44, 33)),
+        (GuildHall, (28, 1)),
     ],
     props: &[
         (Fountain, (-1, -1)),
@@ -1143,6 +1147,7 @@ pub(super) const IRONMOOR: Plan = Plan {
         (TownHouse, (33, 33)),
         (TownHouse, (40, 33)),
         (TownHouse, (46, 33)),
+        (GuildHall, (28, 0)),
     ],
     props: &[
         (Fence, (-54, 24)),

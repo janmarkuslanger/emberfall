@@ -392,7 +392,7 @@ impl Hero {
 
     /// The share of its sight within which a foe notices the hero.
     pub fn conspicuousness(&self) -> f32 {
-        1.0 - self.per_rank(SkillId::Sneaking, 0.15)
+        (1.0 - self.per_rank(SkillId::Sneaking, 0.15)) * self.hush()
     }
 
     /// How many times as much damage a blow does to a foe that suspects nothing.

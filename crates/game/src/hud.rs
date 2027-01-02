@@ -13,7 +13,7 @@ use emberfall_core::world::{AreaId, TILE, tile_centre, way_in};
 
 use crate::controls::{Control, Controls};
 use crate::folk::Prompt;
-use crate::menu::{describe_task, next_chapter};
+use crate::menu::{describe_task, next_chapter, promotion};
 use crate::minimap::minimap;
 use crate::remains::describe;
 use crate::{Play, Scene, Session};
@@ -66,6 +66,11 @@ impl Toasts {
                 Event::Advanced(quest) => format!("Quest updated: {}", quest.info().title),
                 Event::Finished(quest) => format!("Quest finished: {}", quest.info().title),
             });
+            if let Event::Finished(quest) = *event
+                && let Some(promotion) = promotion(quest)
+            {
+                self.push(promotion);
+            }
         }
         self.levels(progress.levels, level);
     }

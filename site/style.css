@@ -113,6 +113,14 @@ h1 { margin-left: -.03em; color: var(--gold); font-family: var(--logo); font-wei
 .hints p { color: var(--steel); font-size: 16px; }
 .rest { padding: 32px var(--gutter) 0; }
 
+.guilds { padding: clamp(72px, 9vw, 130px) 0 clamp(20px, 3vw, 48px); }
+.halls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px 5vw; padding: 64px var(--gutter) 48px; }
+.halls li { display: grid; gap: 12px; align-content: start; }
+.halls img { width: 100%; margin-bottom: 12px; image-rendering: pixelated; border-bottom: 4px solid #2c3347; }
+.halls blockquote { font-size: 21px; font-style: italic; line-height: 1.4; }
+.halls p { color: var(--steel); font-size: 16px; }
+.others { padding: 0 var(--gutter); font-size: 21px; }
+
 .heroes { padding: clamp(56px, 7vw, 100px) 0 140px; background: var(--night); }
 .classes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 4vw; margin-top: 72px; padding: 0 var(--gutter); background: radial-gradient(closest-side, #59493a, #59493a00) 50% 0 / 92% 380px no-repeat; }
 .classes li { display: grid; justify-items: center; align-content: start; text-align: center; grid-template-rows: 300px auto auto; }
@@ -165,7 +173,7 @@ footer a { display: inline-block; margin-right: 20px; padding: 6px 0; }
   .sea::after { display: none; }
   .hints { order: 2; margin-top: 32px; }
   .rest { order: 3; }
-  .voices, .known, .hints { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .voices, .known, .hints, .halls { grid-template-columns: minmax(0, 1fr); gap: 36px; }
   .hour { min-height: 130px; }
   .lands img { height: 48px; }
   .lands button { font-size: 14px; }

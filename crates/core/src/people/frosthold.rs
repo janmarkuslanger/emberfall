@@ -12,6 +12,7 @@ pub const SMALL_TALK: &[&str] = &[
     "There are ships up in the ice, far to the north-west. Three of them. We do not sing nicely about them.",
     "If you see a light beside the road in a snowfall, stay on the road.",
     "The Graves of the First are older than the wall. Put nothing in there that you want back.",
+    "Hallbera at the Hunters' Guild asks everybody how they walk. Not how they shoot. I have been walking differently since.",
 ];
 
 // In the city.

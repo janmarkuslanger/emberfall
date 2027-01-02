@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 use crate::coat::Coat;
+use crate::guild::GuildId;
 use crate::practice::Practice;
 use crate::remains::Trophies;
 use crate::skill::SkillId;
@@ -265,6 +266,9 @@ pub struct Hero {
     /// Whether a deadly blow has been survived today.
     #[serde(default)]
     pub has_stood_firm: bool,
+    /// The rank in each guild the hero has joined, as the journal has it.
+    #[serde(skip)]
+    pub(crate) standing: BTreeMap<GuildId, u32>,
     /// Attributes that have grown and not been announced yet.
     #[serde(skip)]
     pub(crate) grown: Vec<Attribute>,
@@ -301,6 +305,7 @@ impl Hero {
             lessons: 0,
             breathless: 0.0,
             has_stood_firm: false,
+            standing: BTreeMap::new(),
             grown: vec![],
         }
     }
@@ -319,7 +324,7 @@ impl Hero {
 
     /// Walking speed in world units per second.
     pub fn walk_speed(&self) -> f32 {
-        (70.0 + 3.0 * self.attributes.speed as f32) * self.stride()
+        (70.0 + 3.0 * self.attributes.speed as f32) * self.stride() * self.haste()
     }
 
     pub fn weapon(&self) -> Weapon {

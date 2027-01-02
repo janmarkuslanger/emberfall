@@ -12,6 +12,7 @@ pub const SMALL_TALK: &[&str] = &[
     "There was a city before this one. Its temple still sticks out of the sand, far to the east. Nobody asks where the people went.",
     "Count the way-stones on the road to Salim. If you count one too many, somebody has put it there for you.",
     "The old Reader lives south-west of here, next to a well with nothing in it. He says that he prefers it.",
+    "The Wayfinders' Guild pays for a good pair of eyes. Roshan, who keeps the map, has none left himself. He says that it makes him picky.",
 ];
 
 // Trade and lodging.

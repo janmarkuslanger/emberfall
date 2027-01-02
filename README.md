@@ -46,7 +46,7 @@ you have knocked in vain. If you have to wait for the morning, there are inns, h
 
 ## Quests
 
-There are more than 180 quests, and every city has its own. Some are short: kill, fetch, deliver. Others are
+There are more than 210 quests, and every city has its own. Some are short: kill, fetch, deliver. Others are
 investigations: question witnesses, search huts, woods and caves, read what you find and decide how
 it ends. Decisions lead to different endings, and some of them change who is still around
 afterwards.
@@ -70,6 +70,14 @@ afterwards.
 - The quest log (L) tells the story of each quest so far and lists its tasks.
 - The pack (I) has slots for weapons, potions and quest items. Choose a letter to read it; letters are
   kept after the quest is over.
+
+## Guilds
+
+Some cities have a guild with a hall of its own: hunters, mages, mercenaries, wayfinders, and ropemakers
+who have never made a rope. Each has a line of quests that are done one after another. The first one makes
+you a member, every further one raises your rank, and each rank makes you a little better at what the
+guild does. You can belong to all of them. The quest log leads to a page that shows where you stand and
+what comes next.
 
 ## Run
 

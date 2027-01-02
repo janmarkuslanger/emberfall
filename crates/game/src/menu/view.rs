@@ -195,6 +195,9 @@ pub(super) fn draw(
                     (Some(Picture::Skill(skill)), ..) => {
                         thing_picture(panel, &art.skills[&skill]);
                     }
+                    (Some(Picture::Guild(guild)), ..) => {
+                        thing_picture(panel, &art.guilds[&guild]);
+                    }
                     _ => {}
                 }
                 if !view.body.is_empty() {

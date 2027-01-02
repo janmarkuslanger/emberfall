@@ -3,6 +3,7 @@ mod elarion;
 mod finds;
 mod frosthold;
 mod greywater;
+mod guilds;
 mod habits;
 mod highspire;
 mod ironmoor;
@@ -15,6 +16,7 @@ pub use habits::{Berth, absence, spare_beds};
 
 use crate::catalogue::catalogue;
 use crate::daytime::Daytime;
+use crate::guild::GuildId;
 use crate::hero::{Attribute, Gender, Race};
 use crate::places::{PlaceId, PlaceKind};
 use crate::quest::{Journal, QuestId};
@@ -120,7 +122,10 @@ pub fn small_talk(area: AreaId, pick: usize, daytime: Daytime) -> &'static str {
     let local = area.place().map_or(&[][..], city_talk);
     let (local, common): (_, &[&str]) = match area {
         AreaId::City(_) => (local, &CITY),
-        AreaId::Interior(_) => (&[][..], &INDOORS),
+        AreaId::Interior(building) => {
+            let guild = GuildId::in_hall(building);
+            (guild.map_or(&[][..], |guild| guild.info().talk), &INDOORS)
+        }
         AreaId::Outdoors | AreaId::Cave(_) => (&[][..], &FARM),
     };
     let pick = pick % (local.len() + common.len());
@@ -223,7 +228,8 @@ mod prelude {
     pub use crate::quest::QuestId;
     pub use crate::weapon::WeaponId::*;
     pub use crate::world::PropKind::{
-        Barn, Barracks, GreatHall, House, Shop, Smithy, Tavern, Temple, Tower, TownHouse, Warehouse,
+        Barn, Barracks, GreatHall, GuildHall, House, Shop, Smithy, Tavern, Temple, Tower,
+        TownHouse, Warehouse,
     };
 }
 
@@ -864,6 +870,30 @@ catalogue! {
         Samira => soul("Samira", "Boat builder", Female, Human, DhowHarbour, (-2, -2), "I built it for fishing, but the fish are afraid of it. Take it. An island lies to the south-east, and the sailors say that they feel better after they have slept there."),
         Hakon => soul("Hakon", "Whaler", Male, Human, IcebreakLanding, (2, -2), "They buried their kings out there, north-west, where nobody can rob them without a boat. I have a boat. I am not stupid. You can have it."),
         Aldith => soul("Aldith", "Keeper of herons", Female, Elf, HeronIsle, (1, -4), "A visitor! And dry up to the knees. The herons told me that somebody would come. They tell me that every day, but still."),
+        // The guilds.
+        Theodrun => guilds::THEODRUN,
+        Bertolf => guilds::BERTOLF,
+        Jutta => guilds::JUTTA,
+        Wido => guilds::WIDO,
+        Hadewin => guilds::HADEWIN,
+        Hallbera => guilds::HALLBERA,
+        Kolgrim => guilds::KOLGRIM,
+        KolgrimInCave => guilds::KOLGRIM_IN_CAVE,
+        Tove => guilds::TOVE,
+        Ivar => guilds::IVAR,
+        Aleit => guilds::ALEIT,
+        Joost => guilds::JOOST,
+        Mies => guilds::MIES,
+        Hauke => guilds::HAUKE,
+        Ilse => guilds::ILSE,
+        Gerhild => guilds::GERHILD,
+        Wernher => guilds::WERNHER,
+        WernherAtFord => guilds::WERNHER_AT_FORD,
+        Odila => guilds::ODILA,
+        Ishild => guilds::ISHILD,
+        Roshan => guilds::ROSHAN,
+        Nasrin => guilds::NASRIN,
+        Farrokh => guilds::FARROKH,
     }
 }
 

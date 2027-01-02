@@ -5,6 +5,7 @@ pub mod cities;
 pub mod country;
 pub mod finds;
 pub mod frosthold;
+pub mod guilds;
 pub mod late;
 pub mod saltmere;
 pub mod traitors;
@@ -23,7 +24,8 @@ mod prelude {
     pub use crate::places::PlaceId::*;
     pub use crate::weapon::WeaponId;
     pub use crate::world::PropKind::{
-        Barn, Barracks, GreatHall, House, Smithy, Tavern, Temple, Tower, TownHouse, Warehouse,
+        Barn, Barracks, GreatHall, GuildHall, House, Smithy, Tavern, Temple, Tower, TownHouse,
+        Warehouse,
     };
 
     use crate::items::ItemId;

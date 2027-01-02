@@ -307,9 +307,9 @@ fn unique_foes_have_exactly_one_lair() {
 fn every_city_has_many_quests_of_many_kinds() {
     use crate::places::{PlaceId, PlaceKind};
 
-    assert_eq!(QuestId::ALL.len(), 187);
+    assert_eq!(QuestId::ALL.len(), 212);
     let titles: BTreeSet<_> = QuestId::ALL.iter().map(|q| q.info().title).collect();
-    assert_eq!(titles.len(), 187, "two quests share a title");
+    assert_eq!(titles.len(), 212, "two quests share a title");
     let cities = PlaceId::ALL.into_iter();
     for city in cities.filter(|place| place.info().kind == PlaceKind::City) {
         let of_city = QuestId::ALL
@@ -339,7 +339,7 @@ fn some_quests_turn_on_the_hero_and_give_hints_before_they_do() {
         .into_iter()
         .filter(|quest| !traitors(*quest).is_empty())
         .collect();
-    assert_eq!(treacherous.len(), 17);
+    assert_eq!(treacherous.len(), 18);
     for quest in treacherous {
         let info = quest.info();
         let is_betrayal = |stage: &Stage| matches!(stage.tasks, [Task::Betrayal(..)]);

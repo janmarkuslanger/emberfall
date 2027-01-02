@@ -1,6 +1,7 @@
 //! The quest log: every accepted quest in a list, and one page for each.
 
 use emberfall_core::adventure::Adventure;
+use emberfall_core::guild::GuildId;
 use emberfall_core::people::PersonId;
 use emberfall_core::places::PlaceKind;
 use emberfall_core::quest::{Goal, QuestId, Task};
@@ -10,10 +11,10 @@ use super::pages::{Action, Page, View};
 
 /// What sort of quest it is, such as "Main story - Hunt".
 pub fn kind(quest: QuestId) -> String {
-    let line = if quest.is_main_story() {
-        "Main story"
-    } else {
-        "Side quest"
+    let line = match GuildId::of(quest) {
+        Some(guild) => guild.info().name,
+        None if quest.is_main_story() => "Main story",
+        None => "Side quest",
     };
     format!("{line} - {}", quest.info().genre.label())
 }
@@ -37,7 +38,7 @@ fn whereabouts(person: PersonId) -> String {
     let home = info.home.info().name;
     match person.building() {
         Some(building) if info.home.info().kind != PlaceKind::Cabin => {
-            format!("{}, {} in {home}", info.name, building.kind().label())
+            format!("{}, {} in {home}", info.name, building.name())
         }
         _ => format!("{}, {home}", info.name),
     }
@@ -48,7 +49,7 @@ fn place_of(goal: Goal) -> String {
     match goal.area {
         // A cabin is its only building.
         AreaId::Interior(building) if goal.place.info().kind != PlaceKind::Cabin => {
-            format!("{} in {place}", building.kind().label())
+            format!("{} in {place}", building.name())
         }
         _ => place.to_string(),
     }
@@ -121,7 +122,8 @@ pub fn list(adventure: &Adventure) -> View {
             );
         }
     }
-    view.row("Close", Action::Close)
+    view.row("Guilds", Action::Open(Page::Guilds))
+        .row("Close", Action::Close)
 }
 
 pub fn entry(quest: QuestId, adventure: &Adventure) -> View {
