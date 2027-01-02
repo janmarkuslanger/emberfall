@@ -255,8 +255,8 @@ Trails that leave the roads show as gaps between the trees. They lead to places 
 | WASD / arrows    | Walk                       |
 | J or left mouse  | Attack (hold)              |
 | Mouse            | Aim blades                 |
-| Left Shift       | Dash, untouchable meanwhile; jump off a horse |
-| E                | Talk, open, pick, search, sleep, enter and leave, board a boat, mount a horse |
+| Left Shift       | Dash, untouchable meanwhile |
+| E                | Talk, open, pick, search, sleep, enter and leave, board a boat |
 | 1-9              | Switch weapon              |
 | Q / R            | Health / mana potion       |
 | I / L / M        | Pack / quest log / map     |
