@@ -15,9 +15,9 @@ use emberfall_core::quest::{Clue, QuestId, Task};
 use emberfall_core::remains::Trophy;
 use emberfall_core::skill::SkillId;
 use emberfall_core::weapon::WeaponId;
-use emberfall_core::world::Signpost;
+use emberfall_core::world::{Region, Signpost};
 
-use super::{dialogue, guilds, law, pack, quest_log, rest, skills, stables};
+use super::{dialogue, guilds, law, pack, quest_log, rest, roadside, skills, stables};
 use crate::controls::{Bindings, Control};
 use crate::hud::next_step;
 use crate::settings::Settings;
@@ -46,6 +46,12 @@ pub enum Page {
     Arrest(PlaceId),
     /// Locked up.
     Cell,
+    /// Robbers want something from the hero, in some part of the country.
+    Robbers(Region),
+    /// Somebody who sells things on the way, and a number that decides what they say.
+    Pedlar(Region, usize),
+    /// Somebody who lies by the way.
+    Wounded,
     /// Asks whether the hero really wants to attack somebody.
     Attack(PersonId),
     /// Somebody who was knocked out.
@@ -197,6 +203,11 @@ pub enum Action {
     /// Raises a hand against the watch of a city.
     Resist(PlaceId),
     GoToCell(PlaceId),
+    PayRobbers,
+    RefuseRobbers,
+    FightRobbers,
+    /// Helps whoever lies by the way.
+    Tend,
     SitItOut,
     BreakOut,
     Train(PersonId),
@@ -719,6 +730,9 @@ pub fn world_page(
         Page::Beaten(city) => law::beaten(*city),
         Page::Arrest(city) => law::arrest(*city, adventure),
         Page::Cell => law::locked_up(adventure),
+        Page::Robbers(region) => roadside::robbers(*region, adventure),
+        Page::Pedlar(region, pick) => roadside::pedlar(*region, *pick, adventure),
+        Page::Wounded => roadside::wounded(adventure),
         Page::Attack(person) => law::attack(*person, adventure),
         Page::Unconscious(person) => law::unconscious(*person, adventure),
         Page::Pack => pack::page(adventure),
@@ -991,6 +1005,9 @@ mod tests {
             Page::Beaten(PlaceId::Saltmere),
             Page::Arrest(PlaceId::Saltmere),
             Page::Cell,
+            Page::Robbers(Region::Meadows),
+            Page::Pedlar(Region::Sunscar, 3),
+            Page::Wounded,
             Page::Attack(PersonId::Bram),
             Page::Unconscious(PersonId::Bram),
             Page::Pack,

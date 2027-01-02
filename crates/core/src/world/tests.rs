@@ -673,3 +673,29 @@ fn everyone_can_be_walked_up_to_and_spoken_to() {
     }
     assert!(cut_off.is_empty(), "{cut_off:#?}");
 }
+
+#[test]
+fn roads_can_be_followed_from_one_place_to_the_next() {
+    let map = outdoors(1);
+    let hero = PlaceId::Hearthvale.info().tile;
+    let near = Waypoint::around(1, hero, 15.0, 25.0);
+    let roads: std::collections::HashSet<_> = near.iter().map(|p| (p.from, p.to)).collect();
+    assert!(roads.len() >= 4, "{roads:?}");
+    for point in near {
+        assert!((15.0..=25.0).contains(&distance(point.tile(1), hero)));
+        let (mut at, mut steps) = (point, 0);
+        while at.share < 1.0 {
+            let (next, tile) = (at.onward(2.0), at.tile(1));
+            assert!(distance(tile, next.tile(1)) < 10.0, "{at:?}");
+            let place = |place: PlaceId| distance(place.info().tile, tile);
+            let is_outside = place(at.from) > 20.0 && place(at.to) > 20.0;
+            // At most one step aside.
+            let mut around = (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (dx, dy)));
+            let is_free = around.any(|(dx, dy)| !map.is_solid(tile.0 + dx, tile.1 + dy));
+            assert!(!is_outside || is_free, "{at:?}");
+            (at, steps) = (next, steps + 1);
+        }
+        assert!(steps < 1000);
+        assert_eq!(at.tile(1), point.to.info().tile);
+    }
+}
