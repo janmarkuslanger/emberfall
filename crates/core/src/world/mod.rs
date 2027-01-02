@@ -11,6 +11,7 @@ mod layout;
 mod outdoors;
 mod props;
 mod sea;
+mod signpost;
 
 pub use area::{AreaId, BuildingId, Portal};
 pub use cave::chamber;
@@ -19,6 +20,7 @@ pub use interior::{beds, cell_door, entry, floor_space};
 pub use outdoors::wayside;
 pub use props::{Ground, Prop, PropKind};
 pub use sea::{HARBOURS, HULL, Harbour, ISLANDS, Island, Shore};
+pub use signpost::{Board, Heading, Signpost};
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -72,6 +74,8 @@ pub struct AreaMap {
     /// Where ordinary people without a name spend their day.
     residents: Vec<(i32, i32)>,
     horses: Vec<(i32, i32)>,
+    /// By the tile that they stand on.
+    signposts: HashMap<(i32, i32), Signpost>,
 }
 
 pub fn tile_centre(tile: (i32, i32)) -> (f32, f32) {
@@ -132,6 +136,7 @@ impl AreaMap {
             portals: vec![],
             residents: vec![],
             horses: vec![],
+            signposts: HashMap::new(),
         }
     }
 
@@ -159,6 +164,10 @@ impl AreaMap {
     /// Where horses graze.
     pub fn horses(&self) -> &[(i32, i32)] {
         &self.horses
+    }
+
+    pub fn signpost(&self, tile: (i32, i32)) -> Option<&Signpost> {
+        self.signposts.get(&tile)
     }
 
     fn index(&self, x: i32, y: i32) -> Option<usize> {
