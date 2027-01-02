@@ -355,6 +355,59 @@ impl PlaceId {
                 (Drowned, (3, 2)),
                 (Wight, (0, 2)),
             ],
+            Self::ListeningCave => &[
+                (Spider, (1, 0)),
+                (Drowned, (2, 0)),
+                (Spider, (3, 0)),
+                (Drowned, (5, 2)),
+            ],
+            Self::Undertow => &[
+                (Drowned, (1, 0)),
+                (Drowned, (2, 1)),
+                (Drowned, (3, 0)),
+                (Wight, (4, 0)),
+                (Drowned, (5, -2)),
+                (Drowned, (5, 2)),
+            ],
+            Self::SunkenCistern => &[
+                (Scorpion, (1, 0)),
+                (Drowned, (2, 0)),
+                (Drowned, (3, 1)),
+                (Wight, (4, 0)),
+                (Wight, (5, -2)),
+                (Drowned, (5, 2)),
+            ],
+            Self::GlassReef => &[
+                (Scorpion, (-3, 1)),
+                (Scorpion, (3, 1)),
+                (Scorpion, (0, -3)),
+                (Scorpion, (2, 3)),
+                (Scorpion, (-2, -2)),
+            ],
+            Self::CorsairsCove => &[
+                (Bandit, (-5, 0)),
+                (Bandit, (5, 0)),
+                (Bandit, (0, 2)),
+                (Bandit, (0, -6)),
+                (BanditArcher, (-4, 5)),
+                (BanditArcher, (4, 5)),
+            ],
+            Self::HallOfTheSeaKings => &[
+                (Wight, (1, 0)),
+                (Wight, (2, 0)),
+                (Drowned, (3, 1)),
+                (Wight, (3, -1)),
+                (Wight, (4, 1)),
+                (Wight, (5, -2)),
+                (Wight, (5, 2)),
+            ],
+            Self::GraveRobbersCamp => &[
+                (Bandit, (-5, 0)),
+                (Bandit, (5, 0)),
+                (Bandit, (0, 2)),
+                (BanditArcher, (-3, 5)),
+                (BanditArcher, (3, 5)),
+            ],
             _ => &[],
         }
     }
@@ -385,7 +438,11 @@ impl PlaceId {
             | Self::DeepSeam
             | Self::KhansMound
             | Self::EchoCaverns
-            | Self::DrownedLight => Some(Fine),
+            | Self::DrownedLight
+            | Self::ListeningCave
+            | Self::GlassReef
+            | Self::CorsairsCove
+            | Self::GraveRobbersCamp => Some(Fine),
             Self::WyrmsPeak
             | Self::CinderMaw
             | Self::TempleOfTheBuriedSun
@@ -393,7 +450,10 @@ impl PlaceId {
             | Self::GravesOfTheFirst
             | Self::BlueDepths
             | Self::WhiteMaw
-            | Self::SeaKingsBarrow => Some(Legendary),
+            | Self::SeaKingsBarrow
+            | Self::Undertow
+            | Self::SunkenCistern
+            | Self::HallOfTheSeaKings => Some(Legendary),
             _ => None,
         };
         let ore = match weapon {
@@ -463,6 +523,13 @@ impl PlaceId {
             Self::WhiteMaw => chest(220, 2, 2, false),
             Self::DrownedLight => chest(240, 3, 2, false),
             Self::SeaKingsBarrow => chest(320, 3, 3, false),
+            Self::ListeningCave => chest(150, 2, 2, false),
+            Self::Undertow => chest(280, 3, 3, false),
+            Self::SunkenCistern => chest(300, 3, 3, false),
+            Self::GlassReef => chest(190, 2, 2, false),
+            Self::CorsairsCove => chest(240, 3, 1, false),
+            Self::HallOfTheSeaKings => chest(360, 3, 3, false),
+            Self::GraveRobbersCamp => chest(230, 2, 1, false),
             // Something for those who look around.
             _ if self.info().kind == Glade => chest(40, 1, 0, false),
             _ => None,

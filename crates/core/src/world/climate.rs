@@ -139,7 +139,7 @@ pub(super) fn region(seed: u64, x: i32, y: i32) -> Region {
 /// How deep a tile lies in the Sound, the bay that the ships of Saltmere sail. 0 is the shore.
 fn sound(x: i32, y: i32) -> f32 {
     let (dx, dy) = (
-        (x - SEA - 2015) as f32 / 90.0,
+        (x - SEA - 2045) as f32 / 130.0,
         (y - SEA - 1390) as f32 / 190.0,
     );
     (1.0 - dx.hypot(dy)).max(0.0)

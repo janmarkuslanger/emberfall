@@ -6,7 +6,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::adventure::Adventure;
 use crate::places::PlaceId;
-use crate::world::{AreaId, AreaMap, HARBOURS, Harbour, TILE, distance, tile_at, tile_centre};
+use crate::world::{
+    AreaId, AreaMap, HARBOURS, Harbour, Island, TILE, distance, tile_at, tile_centre,
+};
 
 /// How close to a harbour the hero has to come for its boat to be back, and how far away it has to
 /// lie for somebody to have fetched it, in tiles.
@@ -93,6 +95,45 @@ impl Adventure {
         });
     }
 
+    /// Where the hero finds a boat, if a place cannot be reached without one. Only for a hero on
+    /// foot under the open sky.
+    pub fn boat_to(&self, place: PlaceId) -> Option<(f32, f32)> {
+        if self.area != AreaId::Outdoors || self.fleet.aboard.is_some() {
+            return None;
+        }
+        let here = Island::at(tile_at(self.position.0, self.position.1));
+        let there = Island::at(place.info().tile);
+        if here.map(Island::middle) == there.map(Island::middle) {
+            return None;
+        }
+        if here.is_some() {
+            // The one that the hero came in.
+            let away = |(x, y): &(f32, f32)| (x - self.position.0).hypot(y - self.position.1);
+            let boats = self.boats().map(|(_, at)| at);
+            return boats.min_by(|a, b| away(a).total_cmp(&away(b)));
+        }
+        let harbour = Harbour::of(there?.harbour)?;
+        let home = harbour.place.info().tile;
+        // A boat that has strayed is back by the time the hero gets to its harbour.
+        let mut boats = self.boats();
+        let boat = boats.find(|(other, (x, y))| {
+            *other == harbour.place && distance(home, tile_at(*x, *y)) <= STRAYED
+        });
+        Some(boat.map_or_else(|| tile_centre(harbour.mooring()), |(_, at)| at))
+    }
+
+    /// Puts boats back into the water that lay by a beach which is somewhere else now: islands have
+    /// grown since some games were saved.
+    pub fn launch_boats(&mut self, country: &AreaMap) {
+        for (x, y) in self.fleet.left.values_mut() {
+            if !country.floats(*x, *y)
+                && let Some(water) = country.water_near(tile_at(*x, *y))
+            {
+                (*x, *y) = tile_centre(water);
+            }
+        }
+    }
+
     /// Every boat is back in its harbour, and nobody sits in any of them.
     pub(crate) fn beach(&mut self) {
         self.fleet = Fleet::default();
@@ -157,6 +198,46 @@ mod tests {
         (adventure.area, adventure.position) = (AreaId::Outdoors, tile_centre(quay.info().tile));
         adventure.fetch_boats();
         assert!(adventure.boats().any(|boat| boat == (quay, moored)));
+    }
+
+    #[test]
+    fn a_boat_on_dry_land_is_put_back_into_the_water() {
+        let map = AreaMap::generate(1, AreaId::Outdoors);
+        let mut adventure = adventure();
+        let quay = PlaceId::GullsLanding;
+        let moored = tile_centre(Harbour::of(quay).unwrap().mooring());
+        let (x, y) = PlaceId::DrownedLight.info().tile;
+        adventure.fleet.left.insert(quay, tile_centre((x + 40, y)));
+        adventure.launch_boats(&map);
+        let (_, (x, y)) = adventure.boats().find(|boat| boat.0 == quay).unwrap();
+        assert!(map.floats(x, y));
+        // The hero can get to it from the island.
+        assert!(map.shore_near((x, y)).is_some());
+        adventure.fleet.left.insert(quay, moored);
+        adventure.launch_boats(&map);
+        assert!(adventure.boats().any(|boat| boat == (quay, moored)));
+    }
+
+    #[test]
+    fn the_way_to_an_island_leads_to_a_boat_and_so_does_the_way_back() {
+        let mut adventure = adventure();
+        let quay = PlaceId::GullsLanding;
+        let moored = tile_centre(Harbour::of(quay).unwrap().mooring());
+        let (light, cave) = (PlaceId::DrownedLight, PlaceId::Undertow);
+        adventure.area = AreaId::Outdoors;
+        adventure.position = tile_centre(quay.info().tile);
+        assert_eq!(adventure.boat_to(PlaceId::Greywater), None);
+        assert_eq!(adventure.boat_to(light), Some(moored));
+        assert!(adventure.board(quay));
+        assert_eq!(adventure.boat_to(light), None, "already in it");
+
+        adventure.fleet.aboard = None;
+        let (x, y) = light.info().tile;
+        let beach = tile_centre((x + 100, y));
+        adventure.fleet.left.insert(quay, beach);
+        adventure.position = tile_centre((x, y));
+        assert_eq!(adventure.boat_to(cave), None, "one can walk");
+        assert_eq!(adventure.boat_to(PlaceId::Greywater), Some(beach));
     }
 
     #[test]

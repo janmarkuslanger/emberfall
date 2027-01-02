@@ -9,7 +9,7 @@ use crate::catalogue::catalogue;
 use crate::foe::FoeKind;
 use crate::hero::Attribute;
 use crate::weapon::Tier;
-use crate::world::SEA;
+use crate::world::{Island, SEA};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlaceKind {
@@ -211,6 +211,20 @@ catalogue! {
         DrownedLight => place("The Drowned Light", Ruin, (-250, -250), 9),
         ShrineOfTheTides => place("Shrine of the Tides", Shrine, (2810, -250), 5),
         SeaKingsBarrow => place("Barrow of the Sea Kings", Barrow, (-250, 2810), 9),
+        // What else there is on the islands, and under them.
+        HeronTree => place("The Heron Tree", Glade, (2070, 1428), 6),
+        ListeningCave => place("The Listening Cave", Cave, (2070, 1372), 6),
+        KeepersCottage => place("Keeper's Cottage", Cabin, (-188, -240), 6),
+        Undertow => place("The Undertow", Cave, (-272, -190), 6),
+        ShipGarden => place("The Ship Garden", Glade, (-205, -302), 6),
+        Tidewake => place("Tidewake", Hamlet, (2750, -232), 7),
+        SunkenCistern => place("The Sunken Cistern", Cave, (2832, -188), 6),
+        GlassReef => place("The Glass Reef", Den, (2872, -262), 7),
+        CorsairsCove => place("Corsairs' Cove", Camp, (2800, -316), 9),
+        RowersRest => place("Rowers' Rest", Cabin, (-188, 2796), 6),
+        HallOfTheSeaKings => place("Hall of the Sea Kings", Cave, (-262, 2873), 6),
+        StoneShips => place("The Stone Ships", Glade, (-314, 2772), 6),
+        GraveRobbersCamp => place("Grave Robbers' Camp", Camp, (-222, 2744), 9),
     }
 }
 
@@ -249,12 +263,14 @@ impl PlaceId {
         Self::lairs_of(foe).next()
     }
 
-    /// The closest place to another where a kind of foe lives.
+    /// The closest place to another where a kind of foe lives, without a boat if there is one.
     pub fn lair_near(foe: FoeKind, home: Self) -> Option<Self> {
+        let island = |place: Self| Island::at(place.info().tile).map(Island::middle);
         let (x, y) = home.info().tile;
         Self::lairs_of(foe).min_by_key(|place| {
             let (to_x, to_y) = place.info().tile;
-            (to_x - x).pow(2) + (to_y - y).pow(2)
+            let is_overseas = island(*place) != island(home);
+            (is_overseas, (to_x - x).pow(2) + (to_y - y).pow(2))
         })
     }
 }
