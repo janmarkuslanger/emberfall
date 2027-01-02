@@ -1,8 +1,10 @@
 //! The soundtrack, composed in code.
 
+use super::nights;
 use super::synth::Loop;
 
-/// What the music is like. Every kind of country and shelter has a piece of its own.
+/// What the music is like. Every kind of country and shelter has a piece of its own, and every kind
+/// of country has another one for the night.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Mood {
     /// Only for the story that every run begins with.
@@ -22,10 +24,20 @@ pub enum Mood {
     City,
     Hearth,
     Battle,
+    WildNight,
+    WoodNight,
+    FenNight,
+    FrostNight,
+    DesertNight,
+    CoastNight,
+    AshNight,
+    WarNight,
+    RuinNight,
+    TownNight,
 }
 
 impl Mood {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 25] = [
         // Composed first, because it is the first to be needed.
         Self::Awakening,
         Self::Wilds,
@@ -42,7 +54,34 @@ impl Mood {
         Self::City,
         Self::Hearth,
         Self::Battle,
+        Self::WildNight,
+        Self::WoodNight,
+        Self::FenNight,
+        Self::FrostNight,
+        Self::DesertNight,
+        Self::CoastNight,
+        Self::AshNight,
+        Self::WarNight,
+        Self::RuinNight,
+        Self::TownNight,
     ];
+
+    /// What it turns into after dark. Under a roof and in a cave, the night makes no difference.
+    pub fn by_night(self) -> Option<Self> {
+        match self {
+            Self::Wilds => Some(Self::WildNight),
+            Self::Woods => Some(Self::WoodNight),
+            Self::Fen => Some(Self::FenNight),
+            Self::Frost => Some(Self::FrostNight),
+            Self::Desert => Some(Self::DesertNight),
+            Self::Coast => Some(Self::CoastNight),
+            Self::Ash => Some(Self::AshNight),
+            Self::War => Some(Self::WarNight),
+            Self::Ruins => Some(Self::RuinNight),
+            Self::Settlement | Self::City => Some(Self::TownNight),
+            _ => None,
+        }
+    }
 }
 
 /// Renders a piece to samples between -1 and 1.
@@ -63,6 +102,16 @@ pub fn compose(mood: Mood) -> Vec<f32> {
         Mood::City => city(),
         Mood::Hearth => hearth(),
         Mood::Battle => battle(),
+        Mood::WildNight => nights::WILDS.play(),
+        Mood::WoodNight => nights::WOODS.play(),
+        Mood::FenNight => nights::FEN.play(),
+        Mood::FrostNight => nights::FROST.play(),
+        Mood::DesertNight => nights::DESERT.play(),
+        Mood::CoastNight => nights::COAST.play(),
+        Mood::AshNight => nights::ASH.play(),
+        Mood::WarNight => nights::WAR.play(),
+        Mood::RuinNight => nights::RUINS.play(),
+        Mood::TownNight => nights::TOWN.play(),
     }
 }
 
@@ -757,6 +806,29 @@ mod tests {
                 let power = part.iter().map(|s| s * s).sum::<f32>() / part.len() as f32;
                 assert!(power.sqrt() > 0.015, "{mood:?} falls silent");
             }
+        }
+    }
+
+    /// How high a piece sounds: the middle of its spectrum, from how steeply the wave climbs.
+    fn height(piece: &[f32]) -> f32 {
+        let power = |samples: &mut dyn Iterator<Item = f32>| samples.map(|s| s * s).sum::<f32>();
+        let steps = power(&mut piece.windows(2).map(|pair| pair[1] - pair[0]));
+        (steps / power(&mut piece.iter().copied())).sqrt()
+    }
+
+    #[test]
+    fn every_night_sounds_darker_than_the_average_day() {
+        let (days, nights): (Vec<_>, Vec<_>) = Mood::ALL
+            .into_iter()
+            .filter_map(|day| Some((day, day.by_night()?)))
+            .map(|(day, night)| (height(&compose(day)), (night, height(&compose(night)))))
+            .unzip();
+        let average = days.iter().sum::<f32>() / days.len() as f32;
+        for (night, height) in nights {
+            assert!(
+                height < 0.9 * average,
+                "{night:?}: {height}, by day {average}"
+            );
         }
     }
 

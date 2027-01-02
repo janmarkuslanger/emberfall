@@ -1,5 +1,6 @@
 //! Plays the music that fits where the hero is and what they are doing.
 
+mod nights;
 mod pieces;
 mod synth;
 
@@ -7,6 +8,7 @@ use bevy::audio::Volume;
 use bevy::prelude::*;
 use bevy::tasks::futures::check_ready;
 use bevy::tasks::{AsyncComputeTaskPool, Task};
+use emberfall_core::daytime::sunlight;
 use emberfall_core::places::{PlaceId, PlaceKind};
 use emberfall_core::world::{AreaId, AreaMap, Region, distance, tile_at};
 use pieces::Mood;
@@ -20,6 +22,10 @@ use crate::{Land, Scene, Session};
 const LOUDNESS: f32 = 0.55;
 /// Seconds to fade from one piece to another.
 const FADE: f32 = 2.5;
+/// Seconds in which the music of the day turns into that of the night, and back.
+const TWILIGHT: f32 = 14.0;
+/// How much light has to be left for the music of the day.
+const DUSK: f32 = 0.15;
 /// Battle music lingers this long after the last foe lost interest.
 const AFTERMATH: f32 = 4.0;
 const EARSHOT: f32 = 260.0;
@@ -81,6 +87,18 @@ fn start_finished(
 struct Programme {
     playing: Option<Mood>,
     waited: f32,
+    /// Seconds in which the last piece gives way to this one.
+    fade: f32,
+}
+
+impl Programme {
+    fn change_to(&mut self, mood: Mood) {
+        let is_same_place = self
+            .playing
+            .is_some_and(|last| last.by_night() == Some(mood) || mood.by_night() == Some(last));
+        self.fade = if is_same_place { TWILIGHT } else { FADE };
+        self.playing = Some(mood);
+    }
 }
 
 fn blend(
@@ -111,7 +129,11 @@ fn blend(
         mood = if *fighting > 0.0 {
             Mood::Battle
         } else {
-            mood_at(&land, tile_at(hero.x, hero.y))
+            let by_day = mood_at(&land, tile_at(hero.x, hero.y));
+            match by_day.by_night() {
+                Some(by_night) if sunlight(session.hour()) < DUSK => by_night,
+                _ => by_day,
+            }
         };
     } else {
         *fighting = 0.0;
@@ -124,7 +146,7 @@ fn blend(
         let is_urgent = [Some(mood), programme.playing].contains(&Some(Mood::Awakening))
             || mood == Mood::Battle;
         if programme.waited > ARRIVAL || is_urgent || programme.playing.is_none() {
-            programme.playing = Some(mood);
+            programme.change_to(mood);
         }
     }
     for (entity, mut piece, mut sink) in &mut pieces {
@@ -134,7 +156,7 @@ fn blend(
         } else {
             0.0
         };
-        let step = LOUDNESS * dt / FADE;
+        let step = LOUDNESS * dt / programme.fade.max(FADE);
         let was_heard = piece.volume > 0.0;
         piece.volume += (wanted - piece.volume).clamp(-step, step);
         // The next story is told in time with its music again. A loop cannot be wound back, but
@@ -153,7 +175,7 @@ fn blend(
     }
 }
 
-/// The music of a place while nobody is fighting.
+/// The music of a place by day, while nobody is fighting.
 fn mood_at(land: &AreaMap, tile: (i32, i32)) -> Mood {
     match land.id() {
         AreaId::City(_) => return Mood::City,
@@ -227,7 +249,29 @@ mod tests {
                 mood,
                 Mood::Depths | Mood::Hearth | Mood::Battle | Mood::Awakening
             );
-            assert!(is_elsewhere || heard.contains(&mood), "{mood:?}");
+            let is_of_the_night = heard.iter().any(|day| day.by_night() == Some(mood));
+            assert!(
+                is_elsewhere || is_of_the_night || heard.contains(&mood),
+                "{mood:?}"
+            );
+        }
+        // Wherever there is a sky above, the night sounds different.
+        assert!(heard.iter().all(|mood| mood.by_night().is_some()));
+    }
+
+    #[test]
+    fn nightfall_takes_its_time_and_a_fight_does_not() {
+        let mut programme = Programme::default();
+        for (mood, fade) in [
+            (Mood::Woods, FADE),
+            (Mood::WoodNight, TWILIGHT),
+            (Mood::Battle, FADE),
+            (Mood::WoodNight, FADE),
+            (Mood::TownNight, FADE),
+            (Mood::City, TWILIGHT),
+        ] {
+            programme.change_to(mood);
+            assert_eq!(programme.fade, fade, "{mood:?}");
         }
     }
 }
