@@ -4,12 +4,13 @@ use emberfall_core::adventure::{Adventure, Spoil, Ware};
 use emberfall_core::belt::{Belt, Usable};
 use emberfall_core::coat::{COAT_PRICE, Coat};
 use emberfall_core::hero::{Attribute, Hero};
+use emberfall_core::items::Icon;
 use emberfall_core::people::PersonId;
 use emberfall_core::skill::SkillId;
 use emberfall_core::weapon::WeaponId;
 
 use super::law::wanted;
-use super::pages::{Action, Page, SLOTS_IN_A_ROW, Slotted, Thing, View};
+use super::pages::{Action, Loser, Page, SLOTS_IN_A_ROW, Slotted, Thing, View};
 use crate::controls::{Bindings, Control};
 use crate::remains::describe as name_of;
 
@@ -294,10 +295,13 @@ fn contents(mut view: View, adventure: &Adventure) -> View {
 
 pub fn shop(person: PersonId, adventure: &Adventure) -> View {
     let hero = &adventure.hero;
-    let mut view = View::new(
-        format!("{}'s Wares", person.info().name),
-        format!("You carry {} gold.", hero.gold),
-    );
+    let mut view = View {
+        is_prose: true,
+        ..View::new(
+            format!("{}'s Wares", person.info().name),
+            format!("You carry {} gold.", hero.gold),
+        )
+    };
     for ware in adventure.wares_of(person) {
         let name = match ware {
             Ware::HealthPotion => format!("Health potion (you have {})", hero.health_potions),
@@ -317,34 +321,82 @@ pub fn shop(person: PersonId, adventure: &Adventure) -> View {
             view.row(text, Action::Buy(ware))
         } else {
             view.note(text)
-        };
+        }
+        .showing(ware);
     }
     for weapon in &hero.weapons {
         // The one in hand is not for sale.
         if *weapon != hero.equipped && !person.info().wares.is_empty() {
-            view = view.row(
-                format!(
-                    "Sell {}   {} gold",
-                    hero.label_of(*weapon),
-                    hero.resale(*weapon)
-                ),
-                Action::Sell(*weapon),
-            );
+            view = view
+                .row(
+                    format!(
+                        "Sell {}   {} gold",
+                        hero.label_of(*weapon),
+                        hero.resale(*weapon)
+                    ),
+                    Action::Sell(*weapon),
+                )
+                .showing(Thing::Weapon(*weapon));
         }
     }
     if !person.info().wares.is_empty() {
         for (trophy, count) in &hero.trophies {
-            view = view.row(
-                format!(
-                    "Sell {}   {} gold",
-                    trophy.several(*count),
-                    hero.worth_of(*trophy)
-                ),
-                Action::SellTrophies(*trophy),
-            );
+            view = view
+                .row(
+                    format!(
+                        "Sell {}   {} gold",
+                        trophy.several(*count),
+                        hero.worth_of(*trophy)
+                    ),
+                    Action::SellTrophies(*trophy),
+                )
+                .showing(Thing::Trophy(*trophy));
         }
     }
+    // Not at something that is too expensive.
+    view.start = view.rows.iter().position(|row| row.action.is_some());
     view.row("Back", Action::Open(Page::Talk(person)))
+}
+
+/// What the hero has just taken from somebody.
+pub fn taken(loser: Loser, spoils: &[Spoil], next: Option<&Page>, adventure: &Adventure) -> View {
+    let (title, about) = match loser {
+        Loser::Person(person) => (
+            format!("{}'s Pockets", person.info().name),
+            if next.is_some() {
+                "Nobody has noticed a thing. This is yours now:"
+            } else {
+                "This is yours now:"
+            },
+        ),
+        Loser::Strongbox(place) => (
+            format!("Strongbox, {}", place.info().name),
+            "The lock gives way. This is yours now:",
+        ),
+    };
+    let view = View {
+        is_prose: true,
+        ..View::new(title, about)
+    };
+    let mut view = spoils.iter().fold(view, |view, spoil| {
+        view.highlight(label_of(*spoil, adventure)).showing(*spoil)
+    });
+    view.start = Some(view.rows.len());
+    let next = next.map_or(Action::Close, |page| Action::Open(page.clone()));
+    view.row("Continue", next)
+}
+
+/// Something that was found, as a list names it.
+fn label_of(spoil: Spoil, adventure: &Adventure) -> String {
+    match spoil {
+        Spoil::Weapon(weapon) => format!(
+            "{}, {}, {:.0} damage",
+            name_of(spoil),
+            weapon.stats().kind.label(),
+            adventure.hero.strike_damage(weapon)
+        ),
+        _ => name_of(spoil),
+    }
 }
 
 /// What is on a body. Nothing of it is taken unless the hero wants it.
@@ -360,26 +412,28 @@ pub fn remains(id: u32, adventure: &Adventure, bindings: &Bindings) -> View {
     } else {
         "Take what you need. The rest stays here for a while."
     };
-    let mut view = View::new(body.name(), about);
+    let mut view = View {
+        is_prose: true,
+        ..View::new(body.name(), about)
+    };
     if let Some(quest) = letter {
-        let what = quest.info().find.map_or("", |find| find.what);
-        view = view.row(format!("Look at: {what}"), Action::Open(Page::Find(quest)));
+        let find = quest.info().find;
+        let what = find.map_or("", |find| find.what);
+        let item = find.and_then(|find| find.item);
+        let icon = item.map_or(Icon::Letter, |item| item.info().icon);
+        view = view
+            .row(format!("Look at: {what}"), Action::Open(Page::Find(quest)))
+            .showing(Thing::Item(icon));
     }
     if body.spoils.len() > 1 {
         let key = bindings.label(Control::Interact);
         view = view.row(format!("Take everything  [{key}]"), Action::TakeAll(id));
     }
     for (number, spoil) in body.spoils.iter().enumerate() {
-        let name = match *spoil {
-            Spoil::Weapon(weapon) => format!(
-                "{}, {}, {:.0} damage",
-                name_of(*spoil),
-                weapon.stats().kind.label(),
-                adventure.hero.strike_damage(weapon)
-            ),
-            _ => name_of(*spoil),
-        };
-        view = view.row(format!("Take: {name}"), Action::Take(id, number));
+        let name = label_of(*spoil, adventure);
+        view = view
+            .row(format!("Take: {name}"), Action::Take(id, number))
+            .showing(*spoil);
     }
     view.row("Leave the rest", Action::Close)
 }
@@ -507,6 +561,91 @@ mod tests {
         adventure.loot_all(id);
         assert!(!offers(&adventure, Action::TakeAll(id)));
         assert!(!offers(&adventure, Action::Take(id, 0)));
+    }
+
+    /// The pictures of everything that can be seen on a page, in order.
+    fn icons(view: &View) -> Vec<Thing> {
+        view.rows.iter().filter_map(|row| row.icon).collect()
+    }
+
+    #[test]
+    fn everything_on_a_body_has_a_picture() {
+        let mut adventure = adventure();
+        let mut dice = Rng::new(1);
+        let mut seen = std::collections::BTreeSet::new();
+        for foe in FoeKind::ALL {
+            for _ in 0..40 {
+                let id = adventure.lay_down(foe, None, (9.0, 9.0), 1.0, &mut dice);
+                let Some(body) = adventure.body(id) else {
+                    continue;
+                };
+                let expected: Vec<Thing> = body.spoils.iter().map(|s| (*s).into()).collect();
+                let view = remains(id, &adventure, &Bindings::default());
+                let letter = adventure.letter_of(adventure.body(id).unwrap());
+                let shown = icons(&view);
+                assert_eq!(shown[usize::from(letter.is_some())..], expected);
+                assert_eq!(shown.len(), expected.len() + usize::from(letter.is_some()));
+                seen.extend(shown.iter().map(|thing| format!("{thing:?}")));
+            }
+        }
+        for thing in [
+            Thing::Gold,
+            Thing::EmberOre,
+            Thing::Hide,
+            Thing::HealthPotion,
+        ] {
+            assert!(
+                seen.contains(&format!("{thing:?}")),
+                "{thing:?} was never found"
+            );
+        }
+    }
+
+    #[test]
+    fn what_was_stolen_is_shown_with_pictures_and_can_be_scrolled() {
+        let adventure = adventure();
+        let weapon = adventure.hero.equipped;
+        let spoils = [Spoil::Gold(12), Spoil::Ore(2), Spoil::Weapon(weapon)];
+        let talk = Page::Talk(PersonId::Bram);
+        for (loser, next, leads_to) in [
+            (
+                Loser::Person(PersonId::Bram),
+                Some(&talk),
+                Action::Open(talk.clone()),
+            ),
+            (Loser::Person(PersonId::Bram), None, Action::Close),
+            (
+                Loser::Strongbox(PersonId::Bram.info().home),
+                None,
+                Action::Close,
+            ),
+        ] {
+            let view = taken(loser, &spoils, next, &adventure);
+            let expected = [Thing::Gold, Thing::EmberOre, Thing::Weapon(weapon)];
+            assert_eq!(icons(&view), expected);
+            assert!(view.rows.iter().all(Row::can_be_selected));
+            // Going on takes no more than one key.
+            let start = &view.rows[view.start.unwrap()];
+            assert_eq!(start.action, Some(leads_to));
+        }
+    }
+
+    #[test]
+    fn wares_and_what_can_be_sold_have_pictures() {
+        let mut adventure = adventure();
+        adventure.hero.gold = 0;
+        adventure.hero.trophies.insert(Trophy::WolfPelt, 3);
+        let trader = PersonId::Torvald;
+        let view = shop(trader, &adventure);
+        let wares = adventure.wares_of(trader).into_iter().map(Thing::from);
+        let wares: Vec<_> = wares.collect();
+        let shown = icons(&view);
+        assert!(shown.starts_with(&wares));
+        assert!(shown.contains(&Thing::Trophy(Trophy::WolfPelt)));
+        // Everything but the way out is a thing with a picture.
+        assert_eq!(shown.len() + 1, view.rows.len());
+        // The cursor begins where there is something to choose.
+        assert!(view.rows[view.start.unwrap()].action.is_some());
     }
 
     #[test]

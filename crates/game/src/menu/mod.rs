@@ -28,7 +28,7 @@ pub use law::wanted;
 pub use map::{cut, fog};
 pub use pack::at_hand;
 use pages::{Action, Draft};
-pub use pages::{Moment, Page, Scale, Slotted};
+pub use pages::{Loser, Moment, Page, Scale, Slotted};
 pub use parts::{slot_content, slot_frame};
 pub use quest_log::{next_chapter, task as describe_task};
 
@@ -467,12 +467,10 @@ fn carry_out(
                     }
                     Action::Rob(person) => {
                         let Some(dice) = &mut dice else { continue };
-                        for spoil in session.rob(*person, &mut dice.0).unwrap_or_default() {
-                            toasts.found(spoil);
-                        }
+                        let spoils = session.rob(*person, &mut dice.0).unwrap_or_default();
                         let home = person.info().home;
                         trouble.crimes.push((Crime::Pickpocketing, home));
-                        menu.close();
+                        menu.open(Page::Taken(Loser::Person(*person), spoils, None));
                     }
                     Action::Attack(person) => {
                         trouble.attacked.push(*person);

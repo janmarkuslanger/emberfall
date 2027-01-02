@@ -27,7 +27,13 @@ pub(super) struct Sideways(pub Page);
 #[derive(Component)]
 pub(super) struct Caption;
 
-pub(super) fn line(panel: &mut ChildSpawnerCommands, number: usize, row: &Row, is_prose: bool) {
+pub(super) fn line(
+    panel: &mut ChildSpawnerCommands,
+    number: usize,
+    row: &Row,
+    is_prose: bool,
+    art: &Art,
+) {
     if let Some(prose) = row.prose {
         return paragraph(panel, number, row, prose);
     }
@@ -46,16 +52,36 @@ pub(super) fn line(panel: &mut ChildSpawnerCommands, number: usize, row: &Row, i
             width: percent(100),
             flex_shrink: 0.0,
             justify_content: align,
+            align_items: if row.icon.is_some() {
+                AlignItems::Center
+            } else {
+                AlignItems::default()
+            },
             column_gap: px(10),
             padding: UiRect::axes(px(12), px(3)),
             ..default()
         },
         BackgroundColor(Color::NONE),
     ));
-    if row.action.is_some() {
+    if row.can_be_selected() {
         line.insert(Choice(number));
     }
     line.with_children(|line| {
+        if let Some(thing) = row.icon {
+            // As wide for everything, so that the texts stand below each other.
+            line.spawn((
+                Node {
+                    width: px(40),
+                    height: px(32),
+                    flex_shrink: 0.0,
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::Center,
+                    ..default()
+                },
+                Pickable::IGNORE,
+            ))
+            .with_children(|field| picture(field, thing, art, 30.0, Color::WHITE));
+        }
         if let Some(is_filled) = row.point {
             line.spawn(point(is_filled));
         }
@@ -300,23 +326,33 @@ pub fn slot_content(
         };
         note(bindings.label(control), 11.0, place);
     }
-    let (image, width, height) = match slot.thing {
+    let colour = if slot.is_faint { FAINT } else { Color::WHITE };
+    picture(field, slot.thing, art, 36.0, colour);
+}
+
+/// What a thing looks like. Most are squares of a size; long ones reach a little further.
+fn picture(field: &mut ChildSpawnerCommands, thing: Thing, art: &Art, size: f32, colour: Color) {
+    let square = (px(size), px(size));
+    let (image, (width, height)) = match thing {
         Thing::Nothing => return,
         // Bows stand upright, all other weapons lie.
         Thing::Weapon(weapon) if weapon.stats().kind == WeaponKind::Bow => {
-            (&art.weapons[&weapon], auto(), px(38))
+            (&art.weapons[&weapon], (auto(), px(size * 1.05)))
         }
-        Thing::Weapon(weapon) => (&art.weapons[&weapon], px(44), auto()),
-        Thing::Rope => (&art.rope, px(40), auto()),
-        Thing::HealthPotion => (&art.health_potion, px(36), px(36)),
-        Thing::ManaPotion => (&art.mana_potion, px(36), px(36)),
-        Thing::Apple => (&art.apple, px(36), px(36)),
-        Thing::Item(icon) => (&art.items[&icon], px(36), px(36)),
-        Thing::Trophy(trophy) => (&art.trophies[&trophy], px(36), px(36)),
-        Thing::Skill(skill) => (&art.skills[&skill], px(36), px(36)),
+        Thing::Weapon(weapon) => (&art.weapons[&weapon], (px(size * 1.22), auto())),
+        Thing::Rope => (&art.rope, (px(size * 1.1), auto())),
+        Thing::HealthPotion => (&art.health_potion, square),
+        Thing::ManaPotion => (&art.mana_potion, square),
+        Thing::Apple => (&art.apple, square),
+        Thing::Item(icon) => (&art.items[&icon], square),
+        Thing::Trophy(trophy) => (&art.trophies[&trophy], square),
+        Thing::Skill(skill) => (&art.skills[&skill], square),
+        Thing::Gold => (&art.coins, square),
+        Thing::EmberOre => (&art.ember_ore, square),
+        Thing::Hide => (&art.hide, square),
     };
     field.spawn((
-        ImageNode::new(image.clone()).with_color(if slot.is_faint { FAINT } else { Color::WHITE }),
+        ImageNode::new(image.clone()).with_color(colour),
         Node {
             width,
             height,
