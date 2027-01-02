@@ -9,6 +9,7 @@ pub mod islands;
 pub mod late;
 pub mod saltmere;
 pub mod traitors;
+pub mod waylight;
 pub mod wilds;
 pub mod wyrm;
 

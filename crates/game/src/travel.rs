@@ -12,17 +12,34 @@ const FADE_IN: f32 = 0.35;
 const SETTLING: f32 = 1.2;
 const TITLE_SECONDS: f32 = 4.0;
 
-/// The door the hero is walking through, if any, and the seconds until the other side.
+/// The way the hero is taking to another area, if any.
 #[derive(Resource, Default)]
-pub struct Journey(Option<(Portal, f32)>);
+pub struct Journey {
+    /// Where it leads, and the seconds until the other side.
+    way: Option<(Portal, f32)>,
+    /// Whether it is a waylight and not a door. Stays true until the light has faded.
+    is_by_light: bool,
+}
 
 impl Journey {
     pub fn begin(&mut self, portal: Portal) {
-        self.0 = Some((portal, FADE_OUT));
+        *self = Self {
+            way: Some((portal, FADE_OUT)),
+            is_by_light: false,
+        };
+    }
+
+    pub fn begin_by_light(&mut self, portal: Portal) {
+        self.begin(portal);
+        self.is_by_light = true;
+    }
+
+    pub fn is_by_light(&self) -> bool {
+        self.is_by_light
     }
 }
 
-/// The black picture over everything while areas change.
+/// The picture over everything, black or the colour of a waylight, while areas change.
 #[derive(Component)]
 struct Curtain {
     opacity: f32,
@@ -42,7 +59,7 @@ struct Announced {
 }
 
 pub fn is_staying(journey: Res<Journey>) -> bool {
-    journey.0.is_none()
+    journey.way.is_none()
 }
 
 pub fn plugin(app: &mut App) {
@@ -81,7 +98,7 @@ fn hang_curtain(mut commands: Commands) {
 }
 
 fn arrive(mut journey: ResMut<Journey>, mut curtain: Single<&mut Curtain>) {
-    journey.0 = None;
+    journey.way = None;
     curtain.opacity = 1.0;
 }
 
@@ -91,7 +108,7 @@ fn depart(
     mut session: ResMut<Session>,
     mut scene: ResMut<NextState<Scene>>,
 ) {
-    if let Some((portal, left)) = &mut journey.0 {
+    if let Some((portal, left)) = &mut journey.way {
         *left -= time.delta_secs();
         if *left <= 0.0 {
             session.walk_through(*portal);
@@ -103,23 +120,31 @@ fn depart(
 fn draw_curtain(
     time: Res<Time>,
     scene: Res<State<Scene>>,
-    journey: Res<Journey>,
+    mut journey: ResMut<Journey>,
     mut curtain: Single<(&mut Curtain, &mut BackgroundColor)>,
 ) {
     let (curtain, colour) = &mut *curtain;
     // Loading takes longer than a frame, which must not swallow the fade that follows.
     let step = time.delta_secs().min(0.03);
-    curtain.opacity = match &journey.0 {
+    curtain.opacity = match &journey.way {
         Some((_, left)) => 1.0 - left.max(0.0) / FADE_OUT,
         None if *scene.get() == Scene::Loading => 1.0,
         None => (curtain.opacity - step / FADE_IN).max(0.0),
     };
+    let (red, green, blue) = if journey.is_by_light {
+        (0.5, 0.38, 0.18)
+    } else {
+        (0.0, 0.0, 0.0)
+    };
     colour.set_if_neq(BackgroundColor(Color::srgba(
-        0.0,
-        0.0,
-        0.0,
+        red,
+        green,
+        blue,
         curtain.opacity,
     )));
+    if curtain.opacity == 0.0 && journey.way.is_none() && journey.is_by_light {
+        journey.is_by_light = false;
+    }
 }
 
 fn spawn_title(mut commands: Commands) {

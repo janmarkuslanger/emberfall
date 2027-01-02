@@ -9,11 +9,12 @@ use crate::daytime::DAY_LENGTH;
 use crate::places::PlaceId;
 use crate::world::{AreaId, HEARTH, SEA, TILE, tile_at};
 
-pub const VERSION: u32 = 8;
+pub const VERSION: u32 = 9;
 /// Version 4 added stages and items to the journal; what older files lack is filled in. Version 5
 /// has a larger world, so positions in older files are moved. Version 6 begins with a prologue, which
 /// heroes from older files have behind them. Version 7 has the sea around the land, which moves
-/// everything outdoors once more. Version 8 has longer days.
+/// everything outdoors once more. Version 8 has longer days. Version 9 knows which cities
+/// the hero has entered.
 const OLDEST: u32 = 3;
 
 const DAY_LENGTH_BEFORE_8: f32 = 600.0;
@@ -93,6 +94,9 @@ pub fn from_json(text: &str) -> Result<Adventure, SaveError> {
         body.adventure.clock *= DAY_LENGTH / DAY_LENGTH_BEFORE_8;
         body.adventure.clock %= DAY_LENGTH;
     }
+    if header.version < 9 {
+        body.adventure.recall_cities();
+    }
     body.adventure.catch_up();
     Ok(body.adventure)
 }
@@ -159,6 +163,9 @@ fn validate(adventure: &Adventure) -> Result<(), &'static str> {
     }
     if !adventure.area.is_valid() {
         return Err("the hero is in a place that does not exist");
+    }
+    if !adventure.knows_only_cities() {
+        return Err("the hero has entered a city that does not exist");
     }
     if adventure.pet.is_some_and(|pet| pet.wildness().is_none()) {
         return Err("the hero is followed by something that follows nobody");

@@ -47,6 +47,15 @@ their own: they work, go home and sleep, and so do most of the things that want 
 tells you who is up when. Look at the windows, listen to the people in the street and remember where
 you have knocked in vain. If you have to wait for the morning, there are inns, hay and campfires.
 
+## Waylights
+
+Once, every city had a light through which one could step into any other. In Aldermark, the last clerk
+of the Office of Ways would like to know why they went out. Whoever helps her through three quests, from
+level 3 to level 7, gets a permit: from then on, the map has a row for travelling by waylight.
+
+The light only leads to cities that you have entered before; the first time, you have to walk. It does
+not reach a boat, and it does not work while something is after you.
+
 ## Quests
 
 There are more than 190 quests, and every city has its own. Some are short: kill, fetch, deliver. Others are

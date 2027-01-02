@@ -483,7 +483,8 @@ impl Quest {
 }
 
 use tales::{
-    aldermark, cities, country, finds, frosthold, islands, late, saltmere, traitors, wilds, wyrm,
+    aldermark, cities, country, finds, frosthold, islands, late, saltmere, traitors, waylight,
+    wilds, wyrm,
 };
 
 catalogue! {
@@ -696,6 +697,10 @@ catalogue! {
         CaptainNobody => islands::CAPTAIN_NOBODY,
         TheyAreStillRowing => islands::THEY_ARE_STILL_ROWING,
         TheSeventhRobber => islands::THE_SEVENTH_ROBBER,
+        // The waylights.
+        TheOfficeOfWays => waylight::THE_OFFICE_OF_WAYS,
+        BackForSupper => waylight::BACK_FOR_SUPPER,
+        PermitNumberOne => waylight::PERMIT_NUMBER_ONE,
     }
 }
 
