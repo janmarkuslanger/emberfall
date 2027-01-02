@@ -4,10 +4,10 @@ use emberfall_core::adventure::Adventure;
 use emberfall_core::guild::GuildId;
 use emberfall_core::people::PersonId;
 use emberfall_core::places::PlaceKind;
-use emberfall_core::quest::{Goal, QuestId, Task};
+use emberfall_core::quest::{Goal, Line, QuestId, Say, Scene, Task};
 use emberfall_core::world::AreaId;
 
-use super::pages::{Action, Page, View};
+use super::pages::{Action, Page, Prose, Row, Scale, Tab, View};
 
 /// What sort of quest it is, such as "Main story - Hunt".
 pub fn kind(quest: QuestId) -> String {
@@ -88,42 +88,124 @@ pub fn next_chapter(adventure: &Adventure) -> Option<(PersonId, String)> {
     Some((chapter.giver, text))
 }
 
-pub fn list(adventure: &Adventure) -> View {
+/// The quests of the log that are under way, and those that are over.
+fn split(adventure: &Adventure) -> (Vec<QuestId>, Vec<QuestId>) {
     let journal = &adventure.journal;
-    let (main, side): (Vec<_>, Vec<_>) = journal.active().partition(|q| q.is_main_story());
-    let done: Vec<_> = QuestId::ALL
-        .into_iter()
-        .filter(|quest| journal.is_done(*quest))
-        .collect();
-    let hint = if main.is_empty() && side.is_empty() {
-        "No quest is calling you. Look for people with a ! above them, or search what lies around."
-    } else {
-        "Choose a quest to read more. > marks the one you are following."
+    let done = QuestId::ALL.into_iter().filter(|q| journal.is_done(*q));
+    (journal.active().collect(), done.collect())
+}
+
+fn page_of_log(adventure: &Adventure, page: &Page, body: impl Into<String>) -> View {
+    let (active, done) = split(adventure);
+    let tab = |label: &str, quests: &[QuestId], leads_to: Page| Tab {
+        label: format!("{label} ({})", quests.len()),
+        is_open: leads_to == *page,
+        page: leads_to,
     };
-    let body = format!("{hint}\n{} of {} done", done.len(), QuestId::ALL.len());
-    let mut view = View::new("Quest Log", body);
-    if let Some((_, text)) = next_chapter(adventure) {
-        view = view.highlight(text);
+    View {
+        tabs: vec![
+            tab("Active", &active, Page::Journal),
+            tab("Completed", &done, Page::FinishedQuests),
+        ],
+        is_prose: true,
+        ..View::new("Quest Log", body)
     }
-    for (heading, quests) in [("MAIN STORY", main), ("SIDE QUESTS", side), ("DONE", done)] {
-        if quests.is_empty() {
-            continue;
+}
+
+/// The main story comes first, the other quests have a heading of their own.
+fn by_story(quests: Vec<QuestId>) -> [(&'static str, Vec<QuestId>); 2] {
+    let (main, side) = quests.into_iter().partition(|q| q.is_main_story());
+    [("MAIN STORY", main), ("SIDE QUESTS", side)]
+}
+
+pub fn under_way(adventure: &Adventure) -> View {
+    let (active, _) = split(adventure);
+    let chapter = next_chapter(adventure);
+    let body = match adventure.tracked {
+        Some(quest) => format!("You are following: {}", quest.info().title),
+        None if chapter.is_some() => "You are following the main story.".into(),
+        None if active.is_empty() => {
+            "No quest is calling you. Look for people with a ! above them, or search what lies around."
+                .into()
         }
-        view = view.note(format!("- {heading} -"));
-        for quest in quests {
-            let mark = if adventure.tracked == Some(quest) {
-                "> "
-            } else {
-                ""
-            };
-            view = view.row(
-                format!("{mark}{}", quest.info().title),
-                Action::Open(Page::Entry(quest)),
-            );
+        None => "You are following no quest. Choose one to read more.".into(),
+    };
+    let has_goal = adventure.tracked.is_some() || chapter.is_some();
+    let mut view = page_of_log(adventure, &Page::Journal, body);
+    for (i, (heading, quests)) in by_story(active).into_iter().enumerate() {
+        // Between two chapters, the story itself can be followed.
+        let story = chapter.as_ref().filter(|_| i == 0).map(|(_, text)| Row {
+            text: "The main story".into(),
+            detail: text.clone(),
+            action: Some(Action::Follow(None)),
+            point: Some(adventure.tracked.is_none()),
+            ..Row::default()
+        });
+        let quests = quests.into_iter().map(|quest| Row {
+            text: quest.info().title.into(),
+            detail: open_task(quest, adventure),
+            action: Some(Action::Open(Page::Entry(quest))),
+            point: Some(adventure.tracked == Some(quest)),
+            ..Row::default()
+        });
+        let rows: Vec<_> = story.into_iter().chain(quests).collect();
+        if !rows.is_empty() {
+            view = view.prose(Prose::Heading, heading);
+            view.rows.extend(rows);
         }
+    }
+    view.start = view.rows.iter().position(|row| row.point == Some(true));
+    view = view.note("");
+    if has_goal {
+        view = view.row("Show the goal on the map", to_map());
     }
     view.row("Guilds", Action::Open(Page::Guilds))
         .row("Close", Action::Close)
+}
+
+pub fn finished(adventure: &Adventure) -> View {
+    let (_, done) = split(adventure);
+    let body = format!("{} of {} quests done", done.len(), QuestId::ALL.len());
+    let mut view = page_of_log(adventure, &Page::FinishedQuests, body);
+    if done.is_empty() {
+        view = view.note("What you have brought to an end can be read again here.");
+    }
+    for (heading, quests) in by_story(done) {
+        if !quests.is_empty() {
+            view = view.prose(Prose::Heading, heading);
+        }
+        for quest in quests {
+            view = view.row(quest.info().title, Action::Open(Page::Entry(quest)));
+        }
+    }
+    view.note("").row("Close", Action::Close)
+}
+
+/// What is to be done next for a quest, in one line.
+fn open_task(quest: QuestId, adventure: &Adventure) -> String {
+    let journal = &adventure.journal;
+    let mut tasks = journal.open_tasks(quest);
+    let Some((_, first)) = tasks.next() else {
+        return String::new();
+    };
+    let first = task(first, journal.count(quest));
+    match tasks.count() {
+        0 => first,
+        more => format!("{first}  (and {more} more)"),
+    }
+}
+
+fn to_map() -> Action {
+    Action::Open(Page::Map(Scale::World))
+}
+
+/// Where a list leads that the quest is on.
+fn back(quest: QuestId, adventure: &Adventure) -> Action {
+    Action::Open(if adventure.journal.is_done(quest) {
+        Page::FinishedQuests
+    } else {
+        Page::Journal
+    })
 }
 
 pub fn entry(quest: QuestId, adventure: &Adventure) -> View {
@@ -133,36 +215,56 @@ pub fn entry(quest: QuestId, adventure: &Adventure) -> View {
     let mut view = View {
         is_prose: true,
         ..View::new(info.title, kind(quest))
+    };
+    if adventure.tracked == Some(quest) {
+        view.rows.push(Row {
+            text: "You are following this quest.".into(),
+            is_bright: true,
+            point: Some(true),
+            ..Row::default()
+        });
+        view = view.row("Show the goal on the map", to_map());
+    } else if journal.stage(quest).is_some() {
+        view.rows.push(Row {
+            text: "Follow this quest".into(),
+            action: Some(Action::Follow(Some(quest))),
+            point: Some(false),
+            ..Row::default()
+        });
     }
-    .note(match info.find {
+    let talks = journal.episodes(quest).len();
+    if talks > 0 {
+        view = view.row(
+            format!("Read again what was said ({talks})"),
+            Action::Open(Page::History(quest)),
+        );
+    }
+    view = view.prose(Prose::Heading, "THE STORY SO FAR");
+    view = view.note(match info.find {
         Some(find) => format!("Found: {}, {}", find.what, find.place().info().name),
         None => format!("From: {}", whereabouts(info.giver)),
-    })
-    .note("");
+    });
     let stages = journal.stages(quest);
     for (i, stage) in stages.iter().enumerate() {
-        let is_current = i + 1 == stages.len() && !is_done;
-        view = if is_current {
-            view.highlight(stage.log)
-        } else {
-            view.note(stage.log)
-        };
-    }
-    for (_, what, done) in journal.tasks(quest) {
-        let mark = if done { "x" } else { " " };
-        let text = task(what, journal.count(quest));
-        view = view.highlight(format!("  [{mark}] {text}"));
+        view = view.prose(Prose::Told, stage.log);
+        if i + 1 == stages.len() && !is_done {
+            view = view.brightly();
+        }
     }
     if let Some(ending) = journal.ending(quest) {
-        view = view.highlight(ending.epilogue);
+        view = view.prose(Prose::Told, ending.epilogue).brightly();
     }
-    view = view
-        .note("")
-        .note(format!(
-            "Reward: {}",
-            reward(quest, journal.ending_of(quest))
-        ))
-        .note("");
+    let tasks = journal.tasks(quest);
+    if !tasks.is_empty() {
+        view = view.prose(Prose::Heading, "TO DO");
+    }
+    for (_, what, done) in tasks {
+        let mark = if done { "x" } else { " " };
+        let text = task(what, journal.count(quest));
+        view = view.highlight(format!("[{mark}] {text}"));
+    }
+    view = view.prose(Prose::Heading, "REWARD");
+    view = view.note(reward(quest, journal.ending_of(quest))).note("");
     for item in journal
         .items()
         .filter(|item| quest.items().any(|i| i == *item))
@@ -172,15 +274,48 @@ pub fn entry(quest: QuestId, adventure: &Adventure) -> View {
             Action::Open(Page::Item(item)),
         );
     }
-    if adventure.tracked == Some(quest) {
-        view = view.note("You are following this quest.").row(
-            "Show it on the map",
-            Action::Open(Page::Map(super::pages::Scale::World)),
-        );
-    } else if journal.stage(quest).is_some() {
-        view = view.row("Follow this quest", Action::Track(quest));
+    view.row("Back to the quest log", back(quest, adventure))
+}
+
+/// Every conversation of a quest and everything that was examined, the oldest first.
+pub fn history(quest: QuestId, adventure: &Adventure) -> View {
+    let mut view = View {
+        is_prose: true,
+        ..View::new(
+            quest.info().title,
+            "What was said and found out, from the beginning.",
+        )
+    };
+    let episodes = adventure.journal.episodes(quest);
+    if episodes.is_empty() {
+        view = view.note("Nobody has said anything about it yet.");
     }
-    view.row("Back to the quest log", Action::Open(Page::Journal))
+    for episode in episodes {
+        let (heading, name) = match episode.scene {
+            Scene::With(person) => {
+                let info = person.info();
+                (format!("{}, {}", info.name, info.role), info.name)
+            }
+            Scene::At(what) => (what.to_string(), ""),
+        };
+        view = view.prose(Prose::Heading, heading);
+        for line in episode.lines {
+            view = match line {
+                Line::Said(Say::Them(text)) => view.prose(Prose::Said(name), text),
+                Line::Said(Say::You(text)) => view.prose(Prose::Answered, text),
+                Line::Seen(text) => view.prose(Prose::Told, text).brightly(),
+                Line::Decided(text) => view
+                    .prose(Prose::Told, format!("You decided: {text}"))
+                    .brightly(),
+                Line::Forgotten => view.prose(
+                    Prose::Told,
+                    "You gave an answer then, but it was not written down.",
+                ),
+            };
+        }
+    }
+    view.note("")
+        .row("Back to the quest", Action::Open(Page::Entry(quest)))
 }
 
 #[cfg(test)]
@@ -196,7 +331,8 @@ mod tests {
     }
 
     fn says(view: &View, text: &str) -> bool {
-        view.rows.iter().any(|row| row.text.contains(text))
+        let mut rows = view.rows.iter();
+        rows.any(|row| row.text.contains(text) || row.detail.contains(text))
     }
 
     #[test]
@@ -208,11 +344,11 @@ mod tests {
                 .iter()
                 .any(|row| row.action == Some(Action::Open(Page::Entry(quest))))
         };
-        assert!(!open(list(&adventure), wolves));
+        assert!(!open(under_way(&adventure), wolves));
         adventure.skip_prologue();
         adventure.accept(wolves);
-        assert!(open(list(&adventure), wolves));
-        assert!(!open(list(&adventure), QuestId::FrostBlooms));
+        assert!(open(under_way(&adventure), wolves));
+        assert!(!open(under_way(&adventure), QuestId::FrostBlooms));
     }
 
     #[test]
@@ -236,7 +372,7 @@ mod tests {
     #[test]
     fn the_log_says_with_whom_the_story_goes_on_and_at_what_level() {
         let mut adventure = adventure();
-        assert!(says(&list(&adventure), "Speak to Maren, Hearthvale"));
+        assert!(says(&under_way(&adventure), "Speak to Maren, Hearthvale"));
         adventure.accept(QuestId::TheNightItFlewOver);
         assert_eq!(next_chapter(&adventure), None);
 
@@ -258,7 +394,7 @@ mod tests {
             // Only the quests are meant to move the story on.
             adventure.hero.level = 5;
         }
-        assert!(says(&list(&adventure), "at level 8: Maren"));
+        assert!(says(&under_way(&adventure), "at level 8: Maren"));
     }
 
     #[test]
@@ -268,7 +404,7 @@ mod tests {
         let can_follow = |adventure: &Adventure, quest| {
             let rows = entry(quest, adventure).rows;
             rows.iter()
-                .any(|row| row.action == Some(Action::Track(quest)))
+                .any(|row| row.action == Some(Action::Follow(Some(quest))))
         };
         adventure.skip_prologue();
         adventure.accept(first);
@@ -296,5 +432,134 @@ mod tests {
         adventure.accept(quest);
         adventure.complete(quest, 0, None);
         assert!(says(&entry(quest, &adventure), "In your pack: Pip's Map"));
+    }
+
+    /// Finishes a quest with the first answer to every question.
+    fn finish(adventure: &mut Adventure, quest: QuestId) {
+        while let Some((number, what)) = adventure.journal.open_tasks(quest).next() {
+            match *what {
+                Task::Kill(foe, _) | Task::Defeat(foe) => {
+                    adventure.record(Deed::Killed(foe));
+                }
+                Task::Visit(place) => drop(adventure.record(Deed::Discovered(place))),
+                Task::Loot(place) => drop(adventure.record(Deed::Opened(place))),
+                Task::Gather(_) => drop(adventure.record(Deed::Gathered)),
+                _ => {
+                    let reply = (!what.replies().is_empty()).then_some(0);
+                    adventure.complete(quest, number, reply);
+                }
+            }
+        }
+    }
+
+    fn leads_to(view: &View, page: Page) -> bool {
+        let action = Some(Action::Open(page));
+        view.rows.iter().any(|row| row.action == action)
+    }
+
+    #[test]
+    fn quests_move_from_one_side_of_the_log_to_the_other_when_they_are_over() {
+        let mut adventure = adventure();
+        adventure.skip_prologue();
+        let quest = QuestId::WolvesAtTheGate;
+        adventure.accept(quest);
+        assert!(leads_to(&under_way(&adventure), Page::Entry(quest)));
+        assert!(!leads_to(&finished(&adventure), Page::Entry(quest)));
+        finish(&mut adventure, quest);
+        assert!(!leads_to(&under_way(&adventure), Page::Entry(quest)));
+        assert!(leads_to(&finished(&adventure), Page::Entry(quest)));
+        assert!(leads_to(&entry(quest, &adventure), Page::FinishedQuests));
+        for view in [under_way(&adventure), finished(&adventure)] {
+            let labels: Vec<_> = view.tabs.iter().map(|tab| tab.label.as_str()).collect();
+            assert_eq!(labels, ["Active (0)", "Completed (2)"]);
+            assert_eq!(view.tabs.iter().filter(|tab| tab.is_open).count(), 1);
+        }
+    }
+
+    #[test]
+    fn exactly_what_is_followed_has_a_golden_point_and_the_log_opens_there() {
+        let mut adventure = adventure();
+        adventure.skip_prologue();
+        let quests = [QuestId::FrostBlooms, QuestId::LetterToTheNorth];
+        for quest in quests {
+            adventure.hero.level = 9;
+            assert!(adventure.accept(quest), "{quest:?}");
+        }
+        let followed = |adventure: &Adventure| {
+            let view = under_way(adventure);
+            let marked = view.rows.iter().filter(|row| row.point == Some(true));
+            let marked: Vec<_> = marked.map(|row| row.text.clone()).collect();
+            assert_eq!(view.rows[view.start.unwrap()].text, marked[0]);
+            assert!(view.body.to_lowercase().contains(&marked[0].to_lowercase()));
+            marked
+        };
+        for quest in quests {
+            adventure.tracked = Some(quest);
+            assert_eq!(followed(&adventure), [quest.info().title]);
+        }
+        // Back to the main story, which goes on with a conversation and no quest.
+        let story = Some(Action::Follow(None));
+        assert!(
+            under_way(&adventure)
+                .rows
+                .iter()
+                .any(|row| row.action == story)
+        );
+        adventure.tracked = None;
+        assert_eq!(followed(&adventure), ["The main story"]);
+    }
+
+    #[test]
+    fn the_history_tells_who_said_what_and_what_the_hero_answered() {
+        let mut adventure = adventure();
+        adventure.hero.level = 30;
+        let mut is_any_answer_shown = false;
+        for quest in QuestId::ALL {
+            let info = quest.info();
+            if !adventure.accept(quest) {
+                continue;
+            }
+            for say in info.offer {
+                let view = history(quest, &adventure);
+                let wanted = match *say {
+                    Say::Them(text) => (text, Prose::Said(info.giver.info().name)),
+                    Say::You(text) => (text, Prose::Answered),
+                };
+                let mut rows = view.rows.iter();
+                assert!(
+                    rows.any(|row| (row.text.as_str(), row.prose) == (wanted.0, Some(wanted.1)))
+                        || info.find.is_some(),
+                    "{quest:?}: {wanted:?}"
+                );
+            }
+            while let Some((number, what)) = adventure.journal.open_tasks(quest).next()
+                && let Some(reply) = what.replies().first()
+                && what.conversation().is_some()
+            {
+                adventure.complete(quest, number, Some(0));
+                let view = history(quest, &adventure);
+                let at = view.rows.iter().position(|row| row.text == reply.say);
+                let at = at.unwrap_or_else(|| panic!("{quest:?}: {}", reply.say));
+                assert_eq!(view.rows[at].prose, Some(Prose::Answered));
+                assert_eq!(view.rows[at + 1].text, reply.answer);
+                is_any_answer_shown = true;
+            }
+        }
+        assert!(is_any_answer_shown);
+    }
+
+    #[test]
+    fn everything_said_and_every_paragraph_of_the_story_can_be_scrolled_to() {
+        let mut adventure = adventure();
+        adventure.skip_prologue();
+        let quest = QuestId::WolvesAtTheGate;
+        adventure.accept(quest);
+        finish(&mut adventure, quest);
+        for view in [history(quest, &adventure), entry(quest, &adventure)] {
+            let text = view.rows.iter().filter(|row| row.prose.is_some());
+            let mut paragraphs = text.filter(|row| row.prose != Some(Prose::Heading));
+            assert!(paragraphs.clone().count() > 1);
+            assert!(paragraphs.all(Row::can_be_selected));
+        }
     }
 }

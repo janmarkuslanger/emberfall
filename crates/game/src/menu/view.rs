@@ -8,12 +8,13 @@ use bevy::ui::{ComputedNode, ScrollPosition, UiGlobalTransform};
 use emberfall_core::hero::MAX_NAME_LENGTH;
 
 use super::faces::{TALK_WIDTH, faces, quest_plate, said_aloud};
-use super::map::{MAP_SIZE, map_picture};
+use super::map::{map_picture, map_size};
 use super::pages::{Page, Picture, SLOTS_IN_A_ROW, View, front_page, world_page};
 use super::parts::{
-    Caption, Choice, GOLD, PALE, grid, hero_picture, line, paper, text, thing_picture,
+    Caption, Choice, GOLD, PALE, Sideways, grid, hero_picture, line, paper, tabs, text,
+    thing_picture,
 };
-use super::{Chosen, CreatedHero, Menu};
+use super::{Action, Chosen, CreatedHero, Menu};
 use crate::art::{Art, Look};
 use crate::controls::{Bindings, Control};
 use crate::settings::Settings;
@@ -101,6 +102,7 @@ pub(super) fn draw(
     mut shown: ResMut<Shown>,
     mut last_page: Local<Option<Page>>,
     roots: Query<Entity, With<MenuRoot>>,
+    windows: Query<&Window>,
     art: Res<Art>,
     mut images: ResMut<Assets<Image>>,
 ) {
@@ -131,7 +133,13 @@ pub(super) fn draw(
     let rows = shown.choosable();
     if last_page.as_ref() != Some(page) || !rows.contains(&shown.cursor) {
         let same_page = last_page.as_ref() == Some(page);
-        let fallback = rows.first().copied().unwrap_or(0);
+        // Back in a list with pages beside it, whatever was open there is found again.
+        let came_from = last_page.clone().map(Action::Open);
+        let mut listed = shown.view.rows.iter();
+        let origin = listed.position(|row| came_from.is_some() && row.action == came_from);
+        let origin = origin.filter(|_| !shown.view.tabs.is_empty());
+        let first = rows.first().copied();
+        let fallback = origin.or(shown.view.start).or(first).unwrap_or(0);
         shown.cursor = rows
             .iter()
             .copied()
@@ -140,6 +148,7 @@ pub(super) fn draw(
     }
     *last_page = Some(page.clone());
 
+    let map_size = map_size(windows.iter().next().map(Window::size));
     let in_world = session.is_some();
     let view = &shown.view;
     let is_talk = !view.speeches.is_empty();
@@ -181,7 +190,7 @@ pub(super) fn draw(
                 Node {
                     width: px(match view.picture {
                         _ if is_talk => TALK_WIDTH,
-                        Some(Picture::Map(_)) => MAP_SIZE.x + 2.0 * MARGIN,
+                        Some(Picture::Map(_)) => map_size.x + 2.0 * MARGIN,
                         _ => 720.0,
                     }),
                     max_width: percent(98),
@@ -216,12 +225,15 @@ pub(super) fn draw(
                 } else {
                     heading(panel, view, *page == Page::Title);
                 }
+                if !view.tabs.is_empty() {
+                    tabs(panel, &view.tabs);
+                }
                 match (view.picture, &session, &chart) {
                     (Some(Picture::Hero(gender, race, class)), ..) => {
                         hero_picture(panel, &Look::hero(gender, race, class), &mut images);
                     }
                     (Some(Picture::Map(scale)), Some(session), Some(chart)) => {
-                        map_picture(panel, session, chart, scale, &mut images);
+                        map_picture(panel, session, chart, scale, map_size, &mut images);
                     }
                     (Some(Picture::Clue(clue)), ..) => thing_picture(panel, &art.clues[&clue]),
                     (Some(Picture::Item(icon)), ..) => thing_picture(panel, &art.items[&icon]),
@@ -291,14 +303,18 @@ pub(super) fn highlight(
     mut lines: Query<(&Choice, &mut BackgroundColor)>,
     mut captions: Query<&mut Text, With<Caption>>,
 ) {
+    let row = shown.view.rows.get(shown.cursor);
+    // What can only be read does not look like something to choose.
+    let is_text = row.is_some_and(|row| row.prose.is_some());
     for (line, mut background) in &mut lines {
-        background.set_if_neq(BackgroundColor(if line.0 == shown.cursor {
-            Color::srgba(0.93, 0.79, 0.47, 0.17)
-        } else {
+        background.set_if_neq(BackgroundColor(if line.0 != shown.cursor {
             Color::NONE
+        } else if is_text {
+            Color::srgba(0.88, 0.88, 0.84, 0.05)
+        } else {
+            Color::srgba(0.93, 0.79, 0.47, 0.17)
         }));
     }
-    let row = shown.view.rows.get(shown.cursor);
     let about = row.filter(|row| row.slot.is_some());
     let about = about.map_or("", |row| row.text.as_str());
     for mut caption in &mut captions {
@@ -320,7 +336,12 @@ pub(super) fn follow(
     for (mut scroll, list, frame) in &mut lists {
         let reach = (list.size().y - line.size().y) / 2.0;
         let off = place.translation.y - frame.translation.y;
-        let beyond = off - off.clamp(-reach.max(0.0), reach.max(0.0));
+        let mut beyond = off - off.clamp(-reach.max(0.0), reach.max(0.0));
+        // Whatever stands above the first row that can be chosen comes into view with it.
+        let scrolled = scroll.0.y / list.inverse_scale_factor();
+        if shown.choosable().first() == Some(&shown.cursor) && off + scrolled <= reach {
+            beyond = -scrolled;
+        }
         if beyond.abs() > 0.5 {
             let furthest = (list.content_size().y - list.size().y).max(0.0);
             let scale = list.inverse_scale_factor();
@@ -338,11 +359,15 @@ pub(super) fn hover(over: On<PointerOver>, lines: Query<&Choice>, mut shown: Res
 pub(super) fn click(
     click: On<PointerClick>,
     lines: Query<&Choice>,
+    others: Query<&Sideways>,
     shown: Res<Shown>,
     mut chosen: MessageWriter<Chosen>,
 ) {
     if let Ok(line) = lines.get(click.entity) {
         choose(&shown, line.0, &mut chosen);
+    }
+    if let Ok(other) = others.get(click.entity) {
+        chosen.write(Chosen(Action::Open(other.0.clone())));
     }
 }
 
@@ -381,7 +406,19 @@ pub(super) fn navigate(
         (KeyCode::ArrowRight, Control::Right, true),
         (KeyCode::ArrowLeft, Control::Left, false),
     ] {
-        if pressed(arrow, control) {
+        if !pressed(arrow, control) {
+            continue;
+        }
+        let tabs = &shown.view.tabs;
+        if let Some(open) = tabs.iter().position(|tab| tab.is_open) {
+            let next = if forward {
+                open + 1
+            } else {
+                open + tabs.len() - 1
+            };
+            let next = tabs[next % tabs.len()].page.clone();
+            chosen.write(Chosen(Action::Open(next)));
+        } else {
             shown.step(forward);
         }
     }

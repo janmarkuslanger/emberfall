@@ -1,10 +1,9 @@
 //! The building blocks of a menu page.
 
 use bevy::prelude::*;
-
 use emberfall_core::weapon::WeaponKind;
 
-use super::pages::{Row, SLOTS_IN_A_ROW, Slotted, Thing};
+use super::pages::{Page, Prose, Row, SLOTS_IN_A_ROW, Slotted, Tab, Thing};
 use crate::art::{Art, Look, Poses};
 use crate::controls::Bindings;
 
@@ -20,11 +19,18 @@ pub(super) const BLUE: Color = Color::srgb(0.55, 0.75, 0.95);
 #[derive(Component)]
 pub(super) struct Choice(pub usize);
 
+/// Leads to another page beside the open one.
+#[derive(Component)]
+pub(super) struct Sideways(pub Page);
+
 /// Says what is in the selected slot of the pack.
 #[derive(Component)]
 pub(super) struct Caption;
 
 pub(super) fn line(panel: &mut ChildSpawnerCommands, number: usize, row: &Row, is_prose: bool) {
+    if let Some(prose) = row.prose {
+        return paragraph(panel, number, row, prose);
+    }
     let (align, justify) = if is_prose {
         (JustifyContent::FlexStart, Justify::Left)
     } else {
@@ -40,6 +46,7 @@ pub(super) fn line(panel: &mut ChildSpawnerCommands, number: usize, row: &Row, i
             width: percent(100),
             flex_shrink: 0.0,
             justify_content: align,
+            column_gap: px(10),
             padding: UiRect::axes(px(12), px(3)),
             ..default()
         },
@@ -48,7 +55,138 @@ pub(super) fn line(panel: &mut ChildSpawnerCommands, number: usize, row: &Row, i
     if row.action.is_some() {
         line.insert(Choice(number));
     }
-    line.with_child((text(&row.text, 15.0, colour, justify), Pickable::IGNORE));
+    line.with_children(|line| {
+        if let Some(is_filled) = row.point {
+            line.spawn(point(is_filled));
+        }
+        if row.detail.is_empty() {
+            line.spawn((text(&row.text, 15.0, colour, justify), Pickable::IGNORE));
+            return;
+        }
+        line.spawn((
+            Node {
+                flex_direction: FlexDirection::Column,
+                flex_shrink: 1.0,
+                ..default()
+            },
+            Pickable::IGNORE,
+        ))
+        .with_children(|lines| {
+            for (words, size, colour) in [(&row.text, 15.0, colour), (&row.detail, 13.0, DIM)] {
+                lines.spawn((text(words, size, colour, justify), Pickable::IGNORE));
+            }
+        });
+    });
+}
+
+/// Filled with gold for what is chosen, an empty ring for what could be.
+fn point(is_filled: bool) -> impl Bundle {
+    const SIZE: f32 = 10.0;
+    (
+        Node {
+            width: px(SIZE),
+            height: px(SIZE),
+            flex_shrink: 0.0,
+            // In the middle of the first line of text.
+            margin: UiRect::top(px(4)),
+            border: UiRect::all(px(1)),
+            border_radius: BorderRadius::all(px(SIZE / 2.0)),
+            ..default()
+        },
+        BackgroundColor(if is_filled { GOLD } else { Color::NONE }),
+        BorderColor::from(if is_filled { GOLD } else { DIM }),
+        Pickable::IGNORE,
+    )
+}
+
+/// Something to read. The cursor stops at every paragraph, so that long texts can be scrolled.
+fn paragraph(panel: &mut ChildSpawnerCommands, number: usize, row: &Row, prose: Prose) {
+    let is_heading = prose == Prose::Heading;
+    let (name, colour) = match prose {
+        Prose::Heading => (None, GOLD),
+        Prose::Told if row.is_bright => (None, PALE),
+        Prose::Told => (None, DIM),
+        Prose::Said(name) => (Some((name, GOLD)), PALE),
+        Prose::Answered => (Some(("You", BLUE)), PALE),
+    };
+    let mut line = panel.spawn((
+        Node {
+            width: percent(100),
+            flex_shrink: 0.0,
+            column_gap: px(10),
+            padding: UiRect::axes(px(12), px(3)),
+            margin: UiRect::top(px(if is_heading { 10 } else { 0 })),
+            ..default()
+        },
+        BackgroundColor(Color::NONE),
+    ));
+    if row.can_be_selected() {
+        line.insert(Choice(number));
+    }
+    line.with_children(|line| {
+        if let Some((name, colour)) = name {
+            line.spawn((
+                text(name, 15.0, colour, Justify::Left),
+                Node {
+                    width: px(96),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+                Pickable::IGNORE,
+            ));
+        }
+        line.spawn((
+            text(
+                &row.text,
+                if is_heading { 14.0 } else { 15.0 },
+                colour,
+                Justify::Left,
+            ),
+            Node {
+                flex_shrink: 1.0,
+                ..default()
+            },
+            Pickable::IGNORE,
+        ));
+    });
+}
+
+/// The pages beside each other, with the open one marked.
+pub(super) fn tabs(panel: &mut ChildSpawnerCommands, tabs: &[Tab]) {
+    panel
+        .spawn(Node {
+            flex_shrink: 0.0,
+            column_gap: px(6),
+            margin: UiRect::bottom(px(8)),
+            ..default()
+        })
+        .with_children(|row| {
+            for tab in tabs {
+                let (words, edge) = if tab.is_open {
+                    (GOLD, GOLD)
+                } else {
+                    (DIM, Color::srgb(0.24, 0.25, 0.3))
+                };
+                row.spawn((
+                    Sideways(tab.page.clone()),
+                    Node {
+                        padding: UiRect::axes(px(18), px(5)),
+                        border: UiRect::bottom(px(2)),
+                        ..default()
+                    },
+                    BackgroundColor(if tab.is_open {
+                        Color::srgba(0.93, 0.79, 0.47, 0.1)
+                    } else {
+                        Color::NONE
+                    }),
+                    BorderColor::from(edge),
+                ))
+                .with_child((
+                    text(&tab.label, 16.0, words, Justify::Center),
+                    Pickable::IGNORE,
+                ));
+            }
+        });
 }
 
 /// The slots of the pack, and below them what is in the selected one.

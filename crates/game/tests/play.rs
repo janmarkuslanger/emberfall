@@ -626,7 +626,7 @@ fn a_changed_key_works_at_once_and_after_a_restart() {
     assert!(!is_dashing(&mut game, KeyCode::KeyG));
 
     game.press(KeyCode::Escape);
-    (0..3).for_each(|_| game.press(KeyCode::ArrowDown));
+    (0..4).for_each(|_| game.press(KeyCode::ArrowDown));
     game.press(KeyCode::Enter);
     assert_eq!(game.page(), Some(Page::Settings));
     (0..5).for_each(|_| game.press(KeyCode::ArrowDown));
@@ -1004,7 +1004,7 @@ fn quitting_keeps_the_hero_unless_autosave_is_off() {
         game.begin();
         if !is_on {
             game.press(KeyCode::Escape);
-            (0..3).for_each(|_| game.press(KeyCode::ArrowDown));
+            (0..4).for_each(|_| game.press(KeyCode::ArrowDown));
             game.press(KeyCode::Enter);
             // The last row but one.
             (0..2).for_each(|_| game.press(KeyCode::ArrowUp));
@@ -1102,6 +1102,66 @@ fn the_story_of_a_new_hero_cannot_be_skipped_and_is_told_only_once() {
     game.press(KeyCode::Enter);
     game.wait(3);
     assert_eq!(game.scene(), Scene::World);
+}
+
+#[test]
+fn the_quest_log_changes_what_the_hero_follows_and_keeps_what_was_said() {
+    let quest = QuestId::WolvesAtTheGate;
+    let other = QuestId::LetterToTheNorth;
+    let mut game = Game::start("log");
+    game.begin();
+    let (x, y) = tile_centre(PersonId::Maren.tile());
+    game.teleport((x, y - 12.0));
+    game.press(KeyCode::KeyE);
+    game.press(KeyCode::Enter);
+    finish_reading(&mut game);
+    assert_eq!(game.session().tracked, Some(quest));
+    assert!(session_of(&mut game).accept(other));
+    assert_eq!(game.session().tracked, Some(other));
+
+    // The pause menu leads to the log as well as its key.
+    game.press(KeyCode::Escape);
+    (0..3).for_each(|_| game.press(KeyCode::ArrowDown));
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::Journal));
+    game.press(KeyCode::KeyL);
+    assert_eq!(game.page(), None);
+    game.press(KeyCode::KeyL);
+    assert_eq!(game.page(), Some(Page::Journal));
+    // It opens at the quest that is followed.
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::Entry(other)));
+    game.press(KeyCode::KeyL);
+
+    // Quests are in the order of the tables, so the other one is next to it.
+    let active: Vec<_> = game.session().journal.active().collect();
+    let down = active.iter().position(|q| *q == quest) > active.iter().position(|q| *q == other);
+    let towards = if down {
+        KeyCode::ArrowDown
+    } else {
+        KeyCode::ArrowUp
+    };
+    game.press(towards);
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::Entry(quest)));
+    game.press(KeyCode::Enter);
+    assert_eq!(game.session().tracked, Some(quest));
+    assert_eq!(game.page(), Some(Page::Entry(quest)));
+    game.press(KeyCode::Enter);
+    assert!(matches!(game.page(), Some(Page::Map(_))));
+    game.press(KeyCode::KeyL);
+
+    // Right and left lead to the other side of the log and back.
+    game.press(KeyCode::ArrowRight);
+    assert_eq!(game.page(), Some(Page::FinishedQuests));
+    game.press(KeyCode::ArrowLeft);
+    assert_eq!(game.page(), Some(Page::Journal));
+    game.press(KeyCode::Escape);
+
+    let said = game.session().journal.episodes(quest);
+    assert_eq!(said.len(), 1, "{said:?}");
+    game.press(KeyCode::KeyP);
+    assert_eq!(saved(&game.saves).journal.episodes(quest), said);
 }
 
 #[test]

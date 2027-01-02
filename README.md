@@ -22,8 +22,8 @@ their own as well: six chambers in the rock, and the deeper, the worse.
 
 The map (M) is empty at first. It fills in as far as you have travelled, and places appear once you
 have found them or a quest has told you about them. It shows the surroundings or the whole world.
-A small map in the corner shows what is close by, and your goal blinks on it, or at its edge if it is
-far away; N puts the map away.
+On both, a golden point marks your goal, or the direction it lies in if it is too far away. A small map
+in the corner shows what is close by, with the same point; N puts that map away.
 
 Farms have horses, and orchards with apples to pick; apple trees also grow wild in the meadows. Apples
 heal a little, and horses like them.
@@ -99,7 +99,10 @@ afterwards.
   T puts it away. What there is to do is in the quest log (L). Things to examine give off a faint light.
 - Conversations go line by line, with the faces of both speakers.
 - If you get no closer to your goal for a few minutes, your hero remembers what there was to do.
-- The quest log (L) tells the story of each quest so far and lists its tasks.
+- The quest log (L, or in the pause menu) keeps active and completed quests apart; left and right switch
+  between them. Each quest has its story so far, its tasks and everything that was said, by whom, and
+  what you answered. A golden point marks the quest you follow. You can follow another one at any time,
+  or go back to the main story.
 - The pack (I) has slots for weapons, potions and quest items. Choose a letter to read it; letters are
   kept after the quest is over.
 

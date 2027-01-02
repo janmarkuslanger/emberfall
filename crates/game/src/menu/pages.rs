@@ -15,6 +15,7 @@ use emberfall_core::weapon::WeaponId;
 
 use super::{dialogue, guilds, law, pack, quest_log, rest, skills};
 use crate::controls::{Bindings, Control};
+use crate::hud::next_step;
 use crate::settings::Settings;
 use crate::storage::Slot;
 
@@ -53,9 +54,14 @@ pub enum Page {
     Skills,
     /// One skill, with everything it can become.
     Skill(SkillId),
+    /// The quests that are under way.
     Journal,
+    /// Those that are over.
+    FinishedQuests,
     /// One quest of the log in full.
     Entry(QuestId),
+    /// What was said in the course of a quest.
+    History(QuestId),
     /// Every guild the hero has heard of.
     Guilds,
     /// The ranks of one guild.
@@ -148,7 +154,8 @@ pub enum Action {
     Accept(QuestId),
     /// Goes to a city by waylight.
     Travel(PlaceId),
-    Track(QuestId),
+    /// Follows a quest, or else the main story, wherever that goes on.
+    Follow(Option<QuestId>),
     /// One thing on a body: the number of the body, and that of the thing.
     Take(u32, usize),
     TakeAll(u32),
@@ -236,10 +243,28 @@ pub enum Speaker {
     Hero(Gender, Race, Class),
 }
 
+/// Something to read, paragraph by paragraph.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Prose {
+    /// Says what the following paragraphs are about.
+    Heading,
+    Told,
+    /// The words of somebody with a name.
+    Said(&'static str),
+    /// The words of the hero.
+    Answered,
+}
+
 /// One line of a menu. Without an action it is only information.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Row {
     pub text: String,
+    /// More about it in small letters.
+    pub detail: String,
+    /// Whether the point in front of the text is filled, where only one of several lines can be
+    /// chosen.
+    pub point: Option<bool>,
+    pub prose: Option<Prose>,
     pub action: Option<Action>,
     /// Drawn as a slot of the pack instead of a line. The text is shown while it is selected.
     pub slot: Option<Slotted>,
@@ -249,9 +274,11 @@ pub struct Row {
 
 impl Row {
     /// Whether the cursor stops here. Things in the pack say what they are, even if there is
-    /// nothing to do with them.
+    /// nothing to do with them. Paragraphs are scrolled through one by one.
     pub fn can_be_selected(&self) -> bool {
-        self.action.is_some() || self.slot.is_some() && !self.text.is_empty()
+        self.action.is_some()
+            || self.slot.is_some() && !self.text.is_empty()
+            || self.prose.is_some_and(|prose| prose != Prose::Heading)
     }
 }
 
@@ -297,15 +324,26 @@ pub enum Thing {
     Skill(SkillId),
 }
 
+/// One of several pages that are a step to the side from each other.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tab {
+    pub label: String,
+    pub page: Page,
+    pub is_open: bool,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct View {
     pub title: String,
+    pub tabs: Vec<Tab>,
     pub body: String,
     /// A conversation in the order it is spoken. Rows are aligned to the left below it.
     pub speeches: Vec<Speech>,
     /// Who the hero is speaking with, also while only the hero says something.
     pub partner: Option<PersonId>,
     pub rows: Vec<Row>,
+    /// The row that is highlighted at first, if it is not the first one.
+    pub start: Option<usize>,
     pub picture: Option<Picture>,
     /// Something written, shown on paper.
     pub paper: String,
@@ -352,8 +390,7 @@ impl View {
         self.rows.push(Row {
             text: text.into(),
             action: Some(action),
-            slot: None,
-            is_bright: false,
+            ..Row::default()
         });
         self
     }
@@ -368,25 +405,37 @@ impl View {
             text: text.into(),
             action,
             slot: Some(slot),
-            is_bright: false,
+            ..Row::default()
         });
         self
     }
 
-    pub(super) fn highlight(mut self, text: impl Into<String>) -> Self {
-        self = self.note(text);
+    pub(super) fn highlight(self, text: impl Into<String>) -> Self {
+        self.note(text).brightly()
+    }
+
+    pub(super) fn note(mut self, text: impl Into<String>) -> Self {
+        self.rows.push(Row {
+            text: text.into(),
+            ..Row::default()
+        });
+        self
+    }
+
+    /// Makes the last row stand out.
+    pub(super) fn brightly(mut self) -> Self {
         if let Some(row) = self.rows.last_mut() {
             row.is_bright = true;
         }
         self
     }
 
-    pub(super) fn note(mut self, text: impl Into<String>) -> Self {
+    /// A paragraph to read.
+    pub(super) fn prose(mut self, prose: Prose, text: impl Into<String>) -> Self {
         self.rows.push(Row {
             text: text.into(),
-            action: None,
-            slot: None,
-            is_bright: false,
+            prose: Some(prose),
+            ..Row::default()
         });
         self
     }
@@ -647,19 +696,24 @@ pub fn world_page(
         Page::ChooseUsable(slot) => pack::choose_usable(*slot, adventure, bindings),
         Page::Skills => skills::page(adventure),
         Page::Skill(skill) => skills::skill(*skill, adventure),
-        Page::Journal => quest_log::list(adventure),
+        Page::Journal => quest_log::under_way(adventure),
+        Page::FinishedQuests => quest_log::finished(adventure),
         Page::Entry(quest) => quest_log::entry(*quest, adventure),
+        Page::History(quest) => quest_log::history(*quest, adventure),
         Page::Guilds => guilds::list(adventure),
         Page::Guild(guild) => guilds::page(*guild, adventure),
         Page::Map(scale) => {
             let journal = &adventure.journal;
             let found = PlaceId::ALL.into_iter().filter(|p| journal.is_discovered(*p));
-            let found = format!("{} of {} places found", found.count(), PlaceId::ALL.len());
+            let mut about = format!("{} of {} places found", found.count(), PlaceId::ALL.len());
+            if let Some((what, way, _)) = next_step(adventure) {
+                about = format!("{about}\nYour goal: {what}  ({way})");
+            }
             let (other, label) = match scale {
                 Scale::Surroundings => (Scale::World, "Show the whole world"),
                 Scale::World => (Scale::Surroundings, "Show the surroundings"),
             };
-            let mut view = View::new("Map", found).row(label, Action::Open(Page::Map(other)));
+            let mut view = View::new("Map", about).row(label, Action::Open(Page::Map(other)));
             if adventure.has_waylight_permit() {
                 view = view.row("Travel by waylight", Action::Open(Page::Waylights));
             }
@@ -700,6 +754,7 @@ pub fn world_page(
         .row("Continue", Action::Close)
         .row("Save", Action::Save)
         .row("Load the last save", Action::Reload)
+        .row("Quest log", Action::Open(Page::Journal))
         .row("Settings", Action::Open(Page::Settings))
         .row("Save and leave to title", Action::SaveAndLeave),
     }
@@ -758,7 +813,7 @@ mod tests {
         let mut pages_at = |hour: f32| {
             adventure.clock = hour * HOUR;
             let entry = quest_log::entry(QuestId::WolvesAtTheGate, &adventure);
-            (quest_log::list(&adventure), entry)
+            (quest_log::under_way(&adventure), entry)
         };
         assert_eq!(pages_at(12.0), pages_at(2.0));
     }
@@ -880,6 +935,7 @@ mod tests {
             Page::ChooseUsable(3),
             Page::Skills,
             Page::Journal,
+            Page::FinishedQuests,
             Page::Guilds,
             Page::Map(Scale::World),
             Page::Waylights,
@@ -890,6 +946,7 @@ mod tests {
         pages.extend(PersonId::ALL.map(Page::Talk));
         pages.extend(PersonId::ALL.map(Page::Shop));
         pages.extend(QuestId::ALL.map(Page::Entry));
+        pages.extend(QuestId::ALL.map(Page::History));
         pages.extend(GuildId::ALL.map(Page::Guild));
         pages.extend(QuestId::ALL.map(|quest| Page::Offer(quest, 0)));
         pages.extend(QuestId::ALL.map(Page::Reward));
