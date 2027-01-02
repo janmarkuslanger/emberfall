@@ -906,6 +906,19 @@ fn every_hero_has_a_run_of_their_own() {
     assert_eq!(game.page(), Some(Page::Title));
     assert_eq!(gold(&game, first), None);
     assert_eq!(gold(&game, second), Some(222));
+
+    // The title also leads there: "Delete a hero" is the third row from the bottom.
+    for _ in 0..3 {
+        game.press(KeyCode::ArrowUp);
+    }
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::ChooseDelete));
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::ConfirmDelete(second)));
+    game.press(KeyCode::ArrowDown);
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::Title));
+    assert_eq!(gold(&game, second), None);
 }
 
 #[test]

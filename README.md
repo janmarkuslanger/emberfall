@@ -239,7 +239,8 @@ left hand can stay on WASD.
 ## Heroes and saves
 
 The title screen has six slots, each with a hero and a world of their own, so several runs can
-exist side by side. A new hero is saved on creation; deleting one asks first.
+exist side by side. A new hero is saved on creation. **Delete a hero** on the title
+screen, or **Delete** on the page of a hero, removes one after asking.
 
 The game saves on its own when the hero arrives somewhere (through a door, after sleeping), when a
 quest ends, once a minute and on quitting. It waits while something is after the hero, except on

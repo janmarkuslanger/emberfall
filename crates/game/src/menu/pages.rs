@@ -29,6 +29,8 @@ pub enum Page {
     Create(Slot),
     /// Shows who is in a slot.
     Hero(Slot),
+    /// Asks which hero to delete.
+    ChooseDelete,
     ConfirmDelete(Slot),
     Pause,
     Dead,
@@ -352,6 +354,7 @@ pub fn front_page(
     match page {
         Page::Create(slot) => create(*slot, draft),
         Page::Hero(slot) => hero(*slot, &read(*slot)),
+        Page::ChooseDelete => choose_delete(read),
         Page::ConfirmDelete(slot) => {
             let name = match read(*slot) {
                 Ok(Some(saved)) => saved.hero.name,
@@ -377,15 +380,41 @@ fn title(read: impl Fn(Slot) -> Saved) -> View {
         "EMBERFALL",
         "Snow falls on old stones. Something stirs above them.",
     );
+    let mut is_any_taken = false;
+    let mut view = Slot::ALL
+        .into_iter()
+        .fold(view, |view, slot| match occupant(&read(slot)) {
+            Some(name) => {
+                is_any_taken = true;
+                view.row(name, Action::Open(Page::Hero(slot)))
+            }
+            None => view.row("- New hero -", Action::Open(Page::Create(slot))),
+        });
+    if is_any_taken {
+        view = view.row("Delete a hero", Action::Open(Page::ChooseDelete));
+    }
+    view.row("Settings", Action::Open(Page::Settings))
+        .row("Quit", Action::Exit)
+}
+
+fn choose_delete(read: impl Fn(Slot) -> Saved) -> View {
+    let view = View::new("Delete a Hero", "Who shall be forgotten?");
     Slot::ALL
         .into_iter()
-        .fold(view, |view, slot| match read(slot) {
-            Ok(Some(saved)) => view.row(summary(&saved.hero), Action::Open(Page::Hero(slot))),
-            Ok(None) => view.row("- New hero -", Action::Open(Page::Create(slot))),
-            Err(_) => view.row("Unreadable save", Action::Open(Page::Hero(slot))),
+        .fold(view, |view, slot| match occupant(&read(slot)) {
+            Some(name) => view.row(name, Action::Open(Page::ConfirmDelete(slot))),
+            None => view,
         })
-        .row("Settings", Action::Open(Page::Settings))
-        .row("Quit", Action::Exit)
+        .row("Back", Action::Open(Page::Title))
+}
+
+/// How a list names what is in a slot, or `None` if the slot is empty.
+fn occupant(saved: &Saved) -> Option<String> {
+    match saved {
+        Ok(Some(saved)) => Some(summary(&saved.hero)),
+        Ok(None) => None,
+        Err(_) => Some("Unreadable save".into()),
+    }
 }
 
 fn summary(hero: &Hero) -> String {
@@ -607,6 +636,7 @@ pub fn world_page(
         | Page::Title
         | Page::Create(_)
         | Page::Hero(_)
+        | Page::ChooseDelete
         | Page::ConfirmDelete(_) => View::new(
             "Paused",
             "Bows and magic aim at the nearest foe; the mouse aims blades.\nAttack with the left mouse button or your key for it.",
@@ -703,6 +733,20 @@ mod tests {
             // The first row is highlighted, so a hasty Enter must be harmless.
             let first = view.rows[0].action.clone();
             assert_eq!(first, Some(Action::Open(Page::Hero(slot))));
+        }
+    }
+
+    #[test]
+    fn the_title_offers_to_delete_whoever_is_there() {
+        let choose = Action::Open(Page::ChooseDelete);
+        let confirm = Action::Open(Page::ConfirmDelete(Slot::ALL[0]));
+        assert!(!offers(&front(Page::Title, Ok(None)), &choose));
+        assert!(!offers(&front(Page::ChooseDelete, Ok(None)), &confirm));
+        for taken in [Ok(Some(adventure())), Err("damaged".into())] {
+            assert!(offers(&front(Page::Title, taken.clone()), &choose));
+            let view = front(Page::ChooseDelete, taken);
+            assert!(offers(&view, &confirm));
+            assert!(offers(&view, &Action::Open(Page::Title)));
         }
     }
 
