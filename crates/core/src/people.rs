@@ -11,6 +11,7 @@ mod late;
 mod qaresh;
 mod saltmere;
 mod traitors;
+mod waylight;
 
 pub use habits::{Berth, absence, spare_beds};
 
@@ -43,6 +44,8 @@ pub enum Presence {
     Before(QuestId, usize),
     /// Until a quest is done.
     Until(QuestId),
+    /// Once a quest is done.
+    After(QuestId),
     /// Until a quest is done in a certain way.
     UntilEnding(QuestId, usize),
 }
@@ -872,6 +875,10 @@ catalogue! {
         Bahram => islands::BAHRAM,
         Torkel => islands::TORKEL,
         Gisela => islands::GISELA,
+        // The Office of Ways.
+        Hedwig => waylight::HEDWIG,
+        AnsbertInRing => waylight::ANSBERT_IN_RING,
+        AnsbertAtOffice => waylight::ANSBERT_AT_OFFICE,
     }
 }
 
@@ -928,6 +935,7 @@ impl PersonId {
                 !journal.is_done(quest) && journal.stage(quest).is_none_or(|stage| stage < end)
             }
             Presence::Until(quest) => !journal.is_done(quest),
+            Presence::After(quest) => journal.is_done(quest),
             Presence::UntilEnding(quest, ending) => journal.ending_of(quest) != Some(ending),
         };
         let travels = |journal: &Journal| {

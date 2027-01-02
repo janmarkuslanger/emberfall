@@ -12,8 +12,9 @@ use crate::Session;
 use crate::art::Canvas;
 use crate::terrain::Chart;
 
-/// Edge length of the map on the screen in pixels.
-const MAP_SIZE: f32 = 540.0;
+/// Edge length of the map on the screen in pixels. Leaves room for the rows below it in a window of
+/// the usual size.
+const MAP_SIZE: f32 = 484.0;
 /// Edge length in tiles of what is shown of the surroundings.
 const SURROUNDINGS: f32 = 720.0;
 const UNKNOWN: [u8; 3] = [24, 24, 32];
