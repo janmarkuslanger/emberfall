@@ -12,6 +12,7 @@ pub const SMALL_TALK: &[&str] = &[
     "South, past Longgrass Farm, the riders keep an altar with no roof. They say a roof would be rude.",
     "Somebody sits in the old fort down south again. Smoke every evening, and nobody sells them bread.",
     "My father coughed black, I cough grey. My son wants to be a shepherd. I have never been so proud.",
+    "The mercenaries in the guild hall are looking for people. They read you the contract first. That is where most of them leave.",
 ];
 
 pub const ORTRUN: Person = soul(

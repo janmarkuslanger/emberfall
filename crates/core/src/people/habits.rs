@@ -36,7 +36,7 @@ impl PersonId {
         if is_restless || is_on_guard || self.keeps_an_inn() {
             return None;
         }
-        // Lamps, stars and the traffic of the desert belong to the night.
+        // Lamps, stars, the traffic of the desert and other people's locks belong to the night.
         if matches!(
             self,
             Ludger
@@ -50,6 +50,7 @@ impl PersonId {
                 | Melchior
                 | Seraphine
                 | Hesper
+                | Aleit
         ) {
             return Some((7, 15));
         }
@@ -266,7 +267,7 @@ mod tests {
             let people = PersonId::ALL.into_iter();
             people.filter(|person| person.is_asleep(hour)).count()
         };
-        assert!(asleep(3.0) > 200 && asleep(12.0) < 12);
+        assert!(asleep(3.0) > 200 && asleep(12.0) < 13);
         assert!(!PersonId::Ludger.is_asleep(3.0) && PersonId::Ludger.is_asleep(10.0));
         assert!(!PersonId::Hedda.is_asleep(3.0));
     }

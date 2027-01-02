@@ -435,6 +435,9 @@ pub fn land_strikes(
         if strike.by_hero && !foe.alert {
             damage *= session.hero.surprise();
         }
+        if strike.by_hero {
+            damage *= session.hero.prowess(foe.kind);
+        }
         foe.health -= damage;
         foe.flinch = 0.15;
         foe.alert = true;

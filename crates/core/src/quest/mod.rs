@@ -483,8 +483,8 @@ impl Quest {
 }
 
 use tales::{
-    aldermark, cities, country, finds, frosthold, islands, late, saltmere, traitors, waylight,
-    wilds, wyrm,
+    aldermark, cities, country, finds, frosthold, guilds, islands, late, saltmere, traitors,
+    waylight, wilds, wyrm,
 };
 
 catalogue! {
@@ -701,6 +701,32 @@ catalogue! {
         TheOfficeOfWays => waylight::THE_OFFICE_OF_WAYS,
         BackForSupper => waylight::BACK_FOR_SUPPER,
         PermitNumberOne => waylight::PERMIT_NUMBER_ONE,
+        // The guilds.
+        ACandleThatStaysLit => guilds::mages::A_CANDLE_THAT_STAYS_LIT,
+        WordsThatBite => guilds::mages::WORDS_THAT_BITE,
+        ThePupilWhoWasTooGood => guilds::mages::THE_PUPIL_WHO_WAS_TOO_GOOD,
+        TheSeventhChair => guilds::mages::THE_SEVENTH_CHAIR,
+        WhatTheFlameWants => guilds::mages::WHAT_THE_FLAME_WANTS,
+        SevenPaces => guilds::hunters::SEVEN_PACES,
+        SomebodyElsesSnares => guilds::hunters::SOMEBODY_ELSES_SNARES,
+        TheBearWithTheBell => guilds::hunters::THE_BEAR_WITH_THE_BELL,
+        TheManWhoWentAhead => guilds::hunters::THE_MAN_WHO_WENT_AHEAD,
+        TheOldGrey => guilds::hunters::THE_OLD_GREY,
+        AnHonestDaysWork => guilds::thieves::AN_HONEST_DAYS_WORK,
+        ThePurseOfWidowMies => guilds::thieves::THE_PURSE_OF_WIDOW_MIES,
+        AKeyForEveryDoor => guilds::thieves::A_KEY_FOR_EVERY_DOOR,
+        SomebodySings => guilds::thieves::SOMEBODY_SINGS,
+        TheLastLock => guilds::thieves::THE_LAST_LOCK,
+        SignHere => guilds::mercenaries::SIGN_HERE,
+        TheWrongSideOfTheBridge => guilds::mercenaries::THE_WRONG_SIDE_OF_THE_BRIDGE,
+        BothSidesPaid => guilds::mercenaries::BOTH_SIDES_PAID,
+        TheCompanyThatDidNotComeBack => guilds::mercenaries::THE_COMPANY_THAT_DID_NOT_COME_BACK,
+        ThePriceOfIronmoor => guilds::mercenaries::THE_PRICE_OF_IRONMOOR,
+        WhitePaper => guilds::wayfinders::WHITE_PAPER,
+        TheVillageThatWasALie => guilds::wayfinders::THE_VILLAGE_THAT_WAS_A_LIE,
+        NineHundredStepsDown => guilds::wayfinders::NINE_HUNDRED_STEPS_DOWN,
+        TheRivalMap => guilds::wayfinders::THE_RIVAL_MAP,
+        TheEdgeOfThePaper => guilds::wayfinders::THE_EDGE_OF_THE_PAPER,
     }
 }
 

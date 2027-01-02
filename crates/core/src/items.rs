@@ -5,6 +5,7 @@ mod elarion;
 mod finds;
 mod frosthold;
 mod greywater;
+mod guilds;
 mod highspire;
 mod ironmoor;
 mod islands;
@@ -358,5 +359,27 @@ catalogue! {
         ChippedBowl => waylight::CHIPPED_BOWL,
         WardensLamp => waylight::WARDENS_LAMP,
         WaylightPermit => waylight::WAYLIGHT_PERMIT,
+        // The guilds.
+        GuildCandle => guilds::GUILD_CANDLE,
+        VolumeNine => guilds::VOLUME_NINE,
+        MinutesOfTheSeven => guilds::MINUTES_OF_THE_SEVEN,
+        HomeCoal => guilds::HOME_COAL,
+        WireSnare => guilds::WIRE_SNARE,
+        BearBell => guilds::BEAR_BELL,
+        KolgrimsTally => guilds::KOLGRIMS_TALLY,
+        SilverSpoon => guilds::SILVER_SPOON,
+        MiesPurse => guilds::MIES_PURSE,
+        MasterKey => guilds::MASTER_KEY,
+        WatchReceipts => guilds::WATCH_RECEIPTS,
+        FoundersNote => guilds::FOUNDERS_NOTE,
+        MercenaryContract => guilds::MERCENARY_CONTRACT,
+        PaintedStones => guilds::PAINTED_STONES,
+        OrderOfTheThird => guilds::ORDER_OF_THE_THIRD,
+        ReliefOrder => guilds::RELIEF_ORDER,
+        GatePlan => guilds::GATE_PLAN,
+        OldMapSheet => guilds::OLD_MAP_SHEET,
+        LineOfTheCounter => guilds::LINE_OF_THE_COUNTER,
+        RivalMap => guilds::RIVAL_MAP,
+        LastCairnNote => guilds::LAST_CAIRN_NOTE,
     }
 }

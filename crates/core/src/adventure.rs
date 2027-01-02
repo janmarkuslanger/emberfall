@@ -147,6 +147,7 @@ impl Adventure {
 
     /// Pays for finished quests and moves the marker to another active one.
     fn settle(&mut self, events: Vec<Event>) -> Progress {
+        self.hero.take_standing(&self.journal);
         let mut levels = 0;
         for event in &events {
             let Event::Finished(quest) = *event else {

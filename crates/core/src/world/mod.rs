@@ -24,6 +24,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use crate::daytime::Daytime;
 use crate::foe::FoeKind;
+use crate::guild::GuildId;
 use crate::people::PersonId;
 use crate::places::{PlaceId, PlaceKind};
 
@@ -187,6 +188,15 @@ impl AreaMap {
 
     pub fn props_in_chunk(&self, chunk: (i32, i32)) -> &[Prop] {
         self.chunk_index(chunk).map_or(&[], |i| &self.props[i])
+    }
+
+    /// The guild that meets in a building of this area. No place has more than one hall.
+    pub fn guild_at(&self, prop: &Prop) -> Option<GuildId> {
+        let place = self
+            .id
+            .place()
+            .filter(|_| prop.kind == PropKind::GuildHall)?;
+        GuildId::in_hall(BuildingId::find(place, prop.kind)?)
     }
 
     /// The part of the country a tile belongs to. Under a roof there is none.

@@ -12,8 +12,8 @@ pub fn shade(colour: Rgb, factor: f32) -> Rgb {
 /// A small transparent pixel drawing. The origin is the top left corner.
 #[derive(Clone)]
 pub struct Canvas {
-    width: i32,
-    height: i32,
+    pub width: i32,
+    pub height: i32,
     pixels: Vec<[u8; 4]>,
 }
 

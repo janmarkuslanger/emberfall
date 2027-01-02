@@ -110,7 +110,11 @@ impl BuildingId {
     fn is_private(self) -> bool {
         !matches!(
             self.kind(),
-            PropKind::Tavern | PropKind::Temple | PropKind::Barracks | PropKind::Barn
+            PropKind::Tavern
+                | PropKind::Temple
+                | PropKind::Barracks
+                | PropKind::GuildHall
+                | PropKind::Barn
         )
     }
 }

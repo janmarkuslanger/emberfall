@@ -143,6 +143,13 @@ pub fn building(kind: PropKind, finish: Option<Finish>) -> Option<Canvas> {
             sign: Some([190, 60, 56]),
             ..plain
         },
+        PropKind::GuildHall => Style {
+            walls: [150, 128, 104],
+            roof: [70, 74, 92],
+            wall_height: 40,
+            door: 9,
+            ..plain
+        },
         PropKind::Temple => Style {
             walls: [186, 182, 176],
             roof: [96, 84, 124],

@@ -2,6 +2,7 @@
 
 mod dialogue;
 mod faces;
+mod guilds;
 mod map;
 mod pack;
 mod pages;
@@ -19,6 +20,7 @@ use bevy::prelude::*;
 use emberfall_core::adventure::Adventure;
 use emberfall_core::hero::{Class, Gender, Hero, Race};
 
+pub use guilds::promotion;
 pub use map::{cut, fog};
 use pages::{Action, Draft};
 pub use pages::{Moment, Page, Scale};
@@ -228,6 +230,8 @@ fn shortcuts(
                     | Page::Skill(_)
                     | Page::Journal
                     | Page::Entry(_)
+                    | Page::Guilds
+                    | Page::Guild(_)
                     | Page::Item(_)
                     | Page::Map(_)
                     | Page::Waylights

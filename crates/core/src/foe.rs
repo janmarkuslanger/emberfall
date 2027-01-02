@@ -36,6 +36,15 @@ pub enum Tactic {
     Dragon,
 }
 
+/// What sort of being a foe is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Nature {
+    Beast,
+    Person,
+    /// The dead, and spirits of fire and water.
+    Unnatural,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Foe {
     pub name: &'static str,
@@ -296,6 +305,29 @@ impl FoeKind {
                 gold: 500,
                 tactic: Tactic::Dragon,
             },
+        }
+    }
+
+    pub fn nature(self) -> Nature {
+        match self {
+            Self::Wolf
+            | Self::Bear
+            | Self::Spider
+            | Self::Scorpion
+            | Self::FrostTroll
+            | Self::Dragon => Nature::Beast,
+            Self::Bandit
+            | Self::BanditArcher
+            | Self::BanditChief
+            | Self::FenWitch
+            | Self::TurnedBlade
+            | Self::TurnedArcher
+            | Self::TurnedMage => Nature::Person,
+            Self::Wight
+            | Self::BarrowKing
+            | Self::Drowned
+            | Self::EmberFiend
+            | Self::CinderLord => Nature::Unnatural,
         }
     }
 

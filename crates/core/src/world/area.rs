@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::guild::GuildId;
+
 use super::{PropKind, cave, city, interior, layout, outdoors};
 use crate::places::{PlaceId, PlaceKind};
 
@@ -74,7 +76,7 @@ impl AreaId {
         match self {
             Self::Outdoors => "the wilds",
             Self::City(place) | Self::Cave(place) => place.info().name,
-            Self::Interior(building) => building.kind().label(),
+            Self::Interior(building) => building.name(),
         }
     }
 }
@@ -121,6 +123,14 @@ impl BuildingId {
     /// What kind of building it is. Falls back to a house for a building that does not exist.
     pub fn kind(self) -> PropKind {
         self.site().map_or(PropKind::House, |(kind, _)| kind)
+    }
+
+    /// What people call it. A guild hall goes by what its sign says.
+    pub fn name(self) -> &'static str {
+        match GuildId::in_hall(self) {
+            Some(guild) => guild.info().sign,
+            None => self.kind().label(),
+        }
     }
 
     /// The area its front door opens to.

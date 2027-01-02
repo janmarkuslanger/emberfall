@@ -12,6 +12,7 @@ pub const SMALL_TALK: &[&str] = &[
     "In the war, they carried the city's books to a cave in the south, under the roots. Books first, then the people.",
     "North of here is a cave that weeps. My wife says it has every reason to.",
     "The highwaymen behind Oakhill eat better bread than we do. Ask yourself how.",
+    "The mages have a hall of their own here now. They take in anybody who can light a candle. My broom can do that, if you hold it close enough to the stove.",
 ];
 
 // The gate and the southern rows.

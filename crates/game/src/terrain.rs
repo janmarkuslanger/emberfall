@@ -157,6 +157,12 @@ fn spawn_chunk(
 }
 
 fn prop_image(land: &Land, art: &Art, prop: &Prop) -> Handle<Image> {
+    let finish = land.region(prop.tile).and_then(Finish::of);
+    if let Some(guild) = land.guild_at(prop)
+        && let Some(hall) = art.halls.get(&(guild, finish))
+    {
+        return hall.clone();
+    }
     let local = land
         .region(prop.tile)
         .and_then(Finish::of)
