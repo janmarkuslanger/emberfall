@@ -31,7 +31,7 @@ impl PersonId {
         // A gate is never left alone.
         let is_on_guard = matches!(
             self,
-            Runa | Einar | Saelith | Merryn | Dankmar | Kamila | Torhild
+            Runa | Einar | Saelith | Merryn | Dankmar | Kamila | Torhild | Aslaug
         );
         if is_restless || is_on_guard || self.keeps_an_inn() {
             return None;

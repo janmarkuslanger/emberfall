@@ -6,7 +6,7 @@ use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use emberfall_core::daytime::{Bedding, is_between, sunlight};
 use emberfall_core::noise::hash_unit;
-use emberfall_core::world::{CHUNK, Ground, HEARTH, Prop, PropKind, SIZE, TILE, tile_at};
+use emberfall_core::world::{CHUNK, Ground, HEARTH, HEIGHT, Prop, PropKind, TILE, WIDTH, tile_at};
 
 use crate::actor::standing_at;
 use crate::art::{Art, Canvas, Finish, Rgb, shade};
@@ -52,12 +52,12 @@ fn unroll(
     if !country.is_changed() {
         return;
     }
-    let mut chart = Canvas::new(SIZE, SIZE);
-    for y in 0..SIZE {
-        for x in 0..SIZE {
+    let mut chart = Canvas::new(WIDTH, HEIGHT);
+    for y in 0..HEIGHT {
+        for x in 0..WIDTH {
             chart.set(
                 x,
-                SIZE - 1 - y,
+                HEIGHT - 1 - y,
                 shade(base_colour(country.ground(x, y)), 1.25),
             );
         }
@@ -262,6 +262,8 @@ fn base_colour(ground: Ground) -> Rgb {
         Ground::Steppe => [112, 104, 62],
         Ground::Dune => [146, 120, 82],
         Ground::Scree => [92, 96, 106],
+        Ground::Clay => [126, 74, 52],
+        Ground::Felled => [88, 74, 56],
         Ground::Rock => [72, 74, 84],
         Ground::Road => [94, 80, 64],
         Ground::Bridge => [88, 64, 46],
@@ -438,6 +440,21 @@ fn pixel_colour(land: &Land, x: i32, y: i32) -> Rgb {
         | Ground::Steppe => {
             let tuft = grain > 0.93;
             shade(base, 0.92 + 0.14 * patch + if tuft { 0.25 } else { 0.0 })
+        }
+        Ground::Clay => {
+            // Dried out, with cracks that run through it.
+            let crack = hash_unit(seed ^ 59, x.div_euclid(7), y.div_euclid(5));
+            let on_crack = crack > 0.7 && (x + y).rem_euclid(7) == 0;
+            shade(base, if on_crack { 0.72 } else { 0.93 + 0.1 * patch })
+        }
+        Ground::Felled => {
+            // Chips of wood all over the mud.
+            let chip = hash_unit(seed ^ 67, x.div_euclid(3), y.div_euclid(2));
+            match chip {
+                0.97.. => [158, 128, 88],
+                0.93.. => [124, 98, 70],
+                _ => shade(base, 0.88 + 0.16 * patch),
+            }
         }
         Ground::Sand | Ground::Road | Ground::Ash => shade(
             base,

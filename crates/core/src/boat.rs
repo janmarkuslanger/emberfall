@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::adventure::Adventure;
 use crate::places::PlaceId;
 use crate::world::{
-    AreaId, AreaMap, HARBOURS, Harbour, Island, TILE, distance, tile_at, tile_centre,
+    AreaId, AreaMap, HARBOURS, Harbour, Shore, TILE, distance, tile_at, tile_centre,
 };
 
 /// How close to a harbour the hero has to come for its boat to be back, and how far away it has to
@@ -101,18 +101,18 @@ impl Adventure {
         if self.area != AreaId::Outdoors || self.fleet.aboard.is_some() {
             return None;
         }
-        let here = Island::at(tile_at(self.position.0, self.position.1));
-        let there = Island::at(place.info().tile);
-        if here.map(Island::middle) == there.map(Island::middle) {
+        let here = Shore::of(tile_at(self.position.0, self.position.1));
+        let there = Shore::of(place.info().tile);
+        if here == there {
             return None;
         }
-        if here.is_some() {
+        if here != Shore::Mainland {
             // The one that the hero came in.
             let away = |(x, y): &(f32, f32)| (x - self.position.0).hypot(y - self.position.1);
             let boats = self.boats().map(|(_, at)| at);
             return boats.min_by(|a, b| away(a).total_cmp(&away(b)));
         }
-        let harbour = Harbour::of(there?.harbour)?;
+        let harbour = there.harbour()?;
         let home = harbour.place.info().tile;
         // A boat that has strayed is back by the time the hero gets to its harbour.
         let mut boats = self.boats();

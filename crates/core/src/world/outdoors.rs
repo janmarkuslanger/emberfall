@@ -12,27 +12,27 @@ struct Mask(Vec<bool>);
 
 impl Mask {
     fn add(&mut self, (x, y): (i32, i32)) {
-        if (0..SIZE).contains(&x) && (0..SIZE).contains(&y) {
-            self.0[(y * SIZE + x) as usize] = true;
+        if (0..WIDTH).contains(&x) && (0..HEIGHT).contains(&y) {
+            self.0[(y * WIDTH + x) as usize] = true;
         }
     }
 
     fn has(&self, (x, y): (i32, i32)) -> bool {
-        (0..SIZE).contains(&x) && (0..SIZE).contains(&y) && self.0[(y * SIZE + x) as usize]
+        (0..WIDTH).contains(&x) && (0..HEIGHT).contains(&y) && self.0[(y * WIDTH + x) as usize]
     }
 }
 
 pub(super) fn generate(seed: u64) -> AreaMap {
-    let mut map = AreaMap::blank(seed, AreaId::Outdoors, (SIZE, SIZE), Ground::Water);
+    let mut map = AreaMap::blank(seed, AreaId::Outdoors, (WIDTH, HEIGHT), Ground::Water);
     // The noise of several million tiles is the slow part, so every core takes some rows.
     let workers = std::thread::available_parallelism().map_or(1, |n| n.get());
-    let rows = (SIZE as usize).div_ceil(workers);
+    let rows = (HEIGHT as usize).div_ceil(workers);
     std::thread::scope(|scope| {
-        for (part, ground) in map.ground.chunks_mut(rows * SIZE as usize).enumerate() {
+        for (part, ground) in map.ground.chunks_mut(rows * WIDTH as usize).enumerate() {
             scope.spawn(move || {
                 for (i, tile) in ground.iter_mut().enumerate() {
-                    let i = (i + part * rows * SIZE as usize) as i32;
-                    *tile = wild_ground(seed, i % SIZE, i / SIZE);
+                    let i = (i + part * rows * WIDTH as usize) as i32;
+                    *tile = wild_ground(seed, i % WIDTH, i / WIDTH);
                 }
             });
         }
@@ -40,7 +40,7 @@ pub(super) fn generate(seed: u64) -> AreaMap {
     PlaceId::ALL
         .into_iter()
         .for_each(|place| clear(&mut map, place));
-    let mut ways = Mask(vec![false; (SIZE * SIZE) as usize]);
+    let mut ways = Mask(vec![false; (WIDTH * HEIGHT) as usize]);
     for (salt, from, to, trail) in all_ways() {
         carve_way(&mut map, salt, from, to, trail, &mut ways);
     }
@@ -67,9 +67,11 @@ pub(super) fn generate(seed: u64) -> AreaMap {
 fn clear(map: &mut AreaMap, place: PlaceId) {
     let info = place.info();
     let floor = match info.kind {
-        PlaceKind::Barrow | PlaceKind::Lair | PlaceKind::Ruin | PlaceKind::Shrine => {
-            Ground::Flagstone
-        }
+        PlaceKind::Barrow
+        | PlaceKind::Lair
+        | PlaceKind::Ruin
+        | PlaceKind::Shrine
+        | PlaceKind::Stronghold => Ground::Flagstone,
         PlaceKind::City => Ground::Cobble,
         _ => region_ground(map.seed, info.tile.0, info.tile.1),
     };
@@ -158,7 +160,7 @@ fn sow(map: &mut AreaMap, place: PlaceId, ways: &Mask) {
 }
 
 fn grow_wilds(map: &mut AreaMap, ways: &Mask) {
-    let mut clearings = Mask(vec![false; (SIZE * SIZE) as usize]);
+    let mut clearings = Mask(vec![false; (WIDTH * HEIGHT) as usize]);
     for place in PlaceId::ALL {
         let info = place.info();
         let reach = info.radius + 1;
@@ -170,8 +172,8 @@ fn grow_wilds(map: &mut AreaMap, ways: &Mask) {
             }
         }
     }
-    for y in 0..SIZE {
-        for x in 0..SIZE {
+    for y in 0..HEIGHT {
+        for x in 0..WIDTH {
             // Keeping ways clear is what makes every place reachable, and it lets attentive
             // travellers spot a trail as a gap between the trees.
             if clearings.has((x, y)) || ways.has((x, y)) {
@@ -191,6 +193,8 @@ fn grow_wilds(map: &mut AreaMap, ways: &Mask) {
                 Ground::Steppe => (Birch, [0.006, 0.012, 0.015], FrostBloom),
                 Ground::Dune => (Cactus, [0.012, 0.017, 0.018], Palm),
                 Ground::Scree => (SnowyPine, [0.03, 0.075, 0.08], FrostBloom),
+                Ground::Clay => (DeadTree, [0.008, 0.024, 0.024], FrostBloom),
+                Ground::Felled => (Stump, [0.075, 0.08, 0.083], DeadTree),
                 Ground::Snow => (SnowyPine, [0.06, 0.075, 0.081], FrostBloom),
                 _ => continue,
             };

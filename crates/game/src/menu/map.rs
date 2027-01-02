@@ -3,8 +3,8 @@
 use bevy::image::ImageSampler;
 use bevy::prelude::*;
 use emberfall_core::places::{PlaceId, PlaceKind};
-use emberfall_core::survey::{SQUARES, Survey};
-use emberfall_core::world::{SIZE, TILE, is_open_sea};
+use emberfall_core::survey::{ACROSS, SQUARE, Survey, UP};
+use emberfall_core::world::{HEIGHT, TILE, WIDTH, is_open_sea};
 
 use super::pages::Scale;
 use super::parts::{GOLD, text};
@@ -12,49 +12,47 @@ use crate::Session;
 use crate::art::Canvas;
 use crate::terrain::Chart;
 
-/// Edge length of the map on the screen in pixels. Leaves room for the rows below it in a window of
+const WORLD: Vec2 = Vec2::new(WIDTH as f32, HEIGHT as f32);
+/// The size of the map on the screen in pixels. Leaves room for the rows below it in a window of
 /// the usual size.
-const MAP_SIZE: f32 = 484.0;
-/// Edge length in tiles of what is shown of the surroundings.
-const SURROUNDINGS: f32 = 720.0;
+pub(super) const MAP_SIZE: Vec2 = Vec2::new(484.0 * WORLD.x / WORLD.y, 484.0);
+/// How much of the world is shown of the surroundings.
+const SURROUNDINGS: f32 = 0.2;
 const UNKNOWN: [u8; 3] = [24, 24, 32];
 
 impl Scale {
-    /// The south-western corner of the part that is shown, and its edge length, in tiles.
-    fn window(self, hero: Vec2) -> (Vec2, f32) {
-        let world = SIZE as f32;
+    /// The south-western corner of the part that is shown, and its size, in tiles.
+    fn window(self, hero: Vec2) -> (Vec2, Vec2) {
         match self {
-            Self::World => (Vec2::ZERO, world),
+            Self::World => (Vec2::ZERO, WORLD),
             Self::Surroundings => {
-                let corner = hero - SURROUNDINGS / 2.0;
-                let furthest = Vec2::splat(world - SURROUNDINGS);
-                (corner.clamp(Vec2::ZERO, furthest), SURROUNDINGS)
+                let size = WORLD * SURROUNDINGS;
+                let corner = hero - size / 2.0;
+                (corner.clamp(Vec2::ZERO, WORLD - size), size)
             }
         }
     }
 }
 
-/// The part of a square picture of the world that shows `edge` tiles from a south-western corner.
-pub fn cut(corner: Vec2, edge: f32, pixels: f32) -> Rect {
+/// The part of a picture of the world that shows so many tiles from a south-western corner. Each of
+/// its pixels shows some tiles in both directions.
+pub fn cut(corner: Vec2, size: Vec2, tiles: i32) -> Rect {
     // Images count from the north.
-    let top = SIZE as f32 - corner.y - edge;
-    let rect = Rect::new(corner.x, top, corner.x + edge, top + edge);
-    let shrink = pixels / SIZE as f32;
+    let min = Vec2::new(corner.x, WORLD.y - corner.y - size.y);
     Rect {
-        min: rect.min * shrink,
-        max: rect.max * shrink,
+        min: min / tiles as f32,
+        max: (min + size) / tiles as f32,
     }
 }
 
 /// Covers the land that the hero has not seen, one pixel per square.
 pub fn fog(survey: &Survey) -> Image {
-    let mut canvas = Canvas::new(SQUARES, SQUARES);
-    for y in 0..SQUARES {
-        for x in 0..SQUARES {
-            let centre = ((x * 2 + 1) * SIZE, (y * 2 + 1) * SIZE);
-            let centre = (centre.0 / (2 * SQUARES), centre.1 / (2 * SQUARES));
+    let mut canvas = Canvas::new(ACROSS, UP);
+    for y in 0..UP {
+        for x in 0..ACROSS {
+            let centre = (x * SQUARE + SQUARE / 2, y * SQUARE + SQUARE / 2);
             if !survey.knows((x, y)) && !is_open_sea(centre) {
-                canvas.set(x, SQUARES - 1 - y, UNKNOWN);
+                canvas.set(x, UP - 1 - y, UNKNOWN);
             }
         }
     }
@@ -75,17 +73,17 @@ pub(super) fn map_picture(
         .map(|quest| session.journal.goals(quest))
         .unwrap_or_default();
     let hero = Vec2::from(session.outdoors_position()) / TILE;
-    let (corner, edge) = scale.window(hero);
+    let (corner, extent) = scale.window(hero);
     panel
         .spawn((
             ImageNode {
                 image: chart.0.clone(),
-                rect: Some(cut(corner, edge, SIZE as f32)),
+                rect: Some(cut(corner, extent, 1)),
                 ..default()
             },
             Node {
-                width: px(MAP_SIZE),
-                height: px(MAP_SIZE),
+                width: px(MAP_SIZE.x),
+                height: px(MAP_SIZE.y),
                 flex_shrink: 0.0,
                 margin: UiRect::bottom(px(8)),
                 overflow: Overflow::clip(),
@@ -96,7 +94,7 @@ pub(super) fn map_picture(
             map.spawn((
                 ImageNode {
                     image: images.add(fog(&session.survey)),
-                    rect: Some(cut(corner, edge, SQUARES as f32)),
+                    rect: Some(cut(corner, extent, SQUARE)),
                     ..default()
                 },
                 Node {
@@ -107,8 +105,8 @@ pub(super) fn map_picture(
                 },
             ));
             let mut pin = |tile: Vec2, size: f32, colour: Color, name: Option<&str>| {
-                let at = (tile - corner) / edge * MAP_SIZE;
-                if at.min_element() < 0.0 || at.max_element() > MAP_SIZE {
+                let at = (tile - corner) / extent * MAP_SIZE;
+                if at.min_element() < 0.0 || at.cmpgt(MAP_SIZE).any() {
                     return;
                 }
                 map.spawn((
@@ -126,10 +124,10 @@ pub(super) fn map_picture(
                 ));
                 let Some(name) = name else { return };
                 // Names in the east are written to the left of their places.
-                let (left, right) = if at.x < MAP_SIZE * 0.72 {
+                let (left, right) = if at.x < MAP_SIZE.x * 0.8 {
                     (px(at.x + size / 2.0 + 3.0), auto())
                 } else {
-                    (auto(), px(MAP_SIZE - at.x + size / 2.0 + 3.0))
+                    (auto(), px(MAP_SIZE.x - at.x + size / 2.0 + 3.0))
                 };
                 map.spawn((
                     Node {
@@ -187,12 +185,12 @@ mod tests {
 
     #[test]
     fn the_surroundings_never_reach_past_the_coast() {
-        let world = SIZE as f32;
-        for hero in [0.0, 300.0, 1280.0, world].map(Vec2::splat) {
-            let (corner, edge) = Scale::Surroundings.window(hero);
-            assert!(corner.min_element() >= 0.0 && corner.max_element() + edge <= world);
-            let inside = hero.clamp(corner, corner + edge);
-            assert_eq!(inside, hero);
+        for share in [0.0, 0.1, 0.4, 1.0] {
+            let hero = WORLD * share;
+            let (corner, size) = Scale::Surroundings.window(hero);
+            assert!(corner.min_element() >= 0.0 && (corner + size).cmple(WORLD + 0.01).all());
+            let inside = hero.clamp(corner, corner + size);
+            assert!(inside.distance(hero) < 0.01);
         }
     }
 }

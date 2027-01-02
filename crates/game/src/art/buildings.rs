@@ -33,7 +33,10 @@ impl Finish {
 
     pub fn of(region: Region) -> Option<Self> {
         Some(match region {
-            Region::FrozenNorth | Region::PaleWaste | Region::ShatteredPeaks => Self::Snowed,
+            Region::FrozenNorth
+            | Region::PaleWaste
+            | Region::ShatteredPeaks
+            | Region::HowlingRidge => Self::Snowed,
             Region::Amberwood => Self::Elven,
             Region::Sunscar => Self::Sandstone,
             Region::Windplains => Self::Slate,

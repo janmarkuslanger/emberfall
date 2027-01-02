@@ -266,7 +266,7 @@ pub const THE_KINGS_SHADOW: Quest = Quest {
     accept: "Then what have I set free?",
     stages: &[
         stage(
-            "The wyrm was the guardian, not the danger. Liora needs to know what it was guarding.",
+            "The wyrm was the guardian, until the orcs took it from its post. Liora needs to know what it was guarding.",
             &[
                 find(
                     "Search Wyrm's Peak",

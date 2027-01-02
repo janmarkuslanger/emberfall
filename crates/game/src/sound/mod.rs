@@ -100,7 +100,12 @@ impl Voice {
             | FoeKind::FrostTroll
             | FoeKind::Dragon
             | FoeKind::EmberFiend
-            | FoeKind::CinderLord => Self::Growl,
+            | FoeKind::CinderLord
+            | FoeKind::Orc
+            | FoeKind::OrcArcher
+            | FoeKind::OrcShaman
+            | FoeKind::OrcBerserker
+            | FoeKind::Warlord => Self::Growl,
             FoeKind::Wight | FoeKind::BarrowKing | FoeKind::Drowned => Self::Moan,
             FoeKind::Spider | FoeKind::Scorpion => Self::Hiss,
         }

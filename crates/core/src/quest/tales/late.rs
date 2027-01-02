@@ -17,7 +17,9 @@ pub const WHAT_THE_WYRM_WAS_FOR: Quest = Quest {
             "The stones are humming again. All three. They should be silent, now that the wyrm is dead. I have gone over my translation eleven times. There is a word in it, 'keeper'. I thought that it was us.",
         ),
         You("And who is it?"),
-        Them("I think it was the wyrm. I think that we have killed somebody who was working."),
+        Them(
+            "I think it was the wyrm, before the orcs put a collar on it. I think that we have killed somebody who was working.",
+        ),
     ],
     accept: "Then let us find out what the work was.",
     stages: &[
@@ -28,7 +30,7 @@ pub const WHAT_THE_WYRM_WAS_FOR: Quest = Quest {
                     "Examine the South Stone",
                     Clue::Ashes,
                     At(SouthStone, (2, -2)),
-                    "The ash of centuries lies at its foot, and it is still warm in the middle. Wyrm fire. It came here, again and again, and burnt something. Among the ashes lie buckles, rings and teeth.",
+                    "The ash of centuries lies at its foot, and it is still warm in the middle. Wyrm fire. It came here, again and again, with the collar on its neck and without, and burnt something. Among the ashes lie buckles, rings and teeth.",
                 ),
                 look(
                     "Examine the East Stone",
@@ -66,7 +68,7 @@ pub const WHAT_THE_WYRM_WAS_FOR: Quest = Quest {
                     ),
                     You("The wyrm."),
                     Them(
-                        "It burnt whoever got up. Every night, for a thousand years. It took a sheep now and then, and we wrote songs about how wicked it was. I asked you to do it. I want you to remember that it was I who asked.",
+                        "It burnt whoever got up. Every night, for a thousand years. It took a sheep now and then, and we wrote songs about how wicked it was. Then somebody put iron round its neck, and by day it had to burn villages, and at night it still came here. I asked you to do it. I want you to remember that it was I who asked.",
                     ),
                 ],
                 SlabRubbing,

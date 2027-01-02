@@ -408,6 +408,101 @@ impl PlaceId {
                 (BanditArcher, (-3, 5)),
                 (BanditArcher, (3, 5)),
             ],
+            // The closest camp to where a hero sets out is a small one.
+            Self::BonefireCamp => &[(Orc, (-5, 0)), (Orc, (5, 0)), (OrcArcher, (0, 2))],
+            Self::KeelhaulCamp | Self::GrimhookCamp => &[
+                (Orc, (-5, 0)),
+                (Orc, (5, 0)),
+                (Orc, (0, 2)),
+                (OrcArcher, (-3, 5)),
+                (OrcShaman, (3, 5)),
+            ],
+            Self::SplitkeelCamp | Self::BlacksailCamp => &[
+                (Orc, (-5, 0)),
+                (OrcBerserker, (5, 0)),
+                (Orc, (0, 2)),
+                (OrcArcher, (-3, 5)),
+                (OrcArcher, (3, 5)),
+            ],
+            Self::BrokenOars | Self::BloodwaterCamp | Self::Stumpfield | Self::Skullwatch => &[
+                (Orc, (-5, 0)),
+                (OrcBerserker, (5, 0)),
+                (Orc, (0, 2)),
+                (Orc, (0, -6)),
+                (OrcArcher, (-3, 5)),
+                (OrcShaman, (3, 5)),
+            ],
+            Self::Slipways => &[
+                (Orc, (-3, 0)),
+                (Orc, (3, 0)),
+                (OrcBerserker, (0, 2)),
+                (OrcArcher, (-2, -6)),
+                (OrcArcher, (2, -6)),
+                (OrcShaman, (0, 5)),
+            ],
+            Self::ThrallPits => &[
+                (OrcBerserker, (-5, 0)),
+                (OrcBerserker, (5, 0)),
+                (Orc, (0, 2)),
+                (OrcArcher, (-3, 5)),
+                (OrcArcher, (3, 5)),
+            ],
+            Self::NineHammers => &[
+                (OrcShaman, (-5, 0)),
+                (OrcShaman, (5, 0)),
+                (OrcBerserker, (0, 2)),
+                (Orc, (-2, -6)),
+                (Orc, (2, -6)),
+                (OrcArcher, (3, 5)),
+            ],
+            Self::OarbreakHold => &[
+                (Warlord, (0, 5)),
+                (OrcBerserker, (-4, 1)),
+                (OrcBerserker, (4, 1)),
+                (Orc, (-6, -7)),
+                (Orc, (6, -7)),
+                (OrcArcher, (-8, 2)),
+                (OrcArcher, (8, 2)),
+                (OrcShaman, (-3, 6)),
+            ],
+            Self::DirewolfRun => &[
+                (Wolf, (-3, 1)),
+                (Wolf, (3, 1)),
+                (Wolf, (0, -3)),
+                (Wolf, (2, 3)),
+                (Wolf, (-2, -2)),
+                (OrcBerserker, (0, 2)),
+            ],
+            Self::FortFarewell => &[
+                (Wight, (-4, -2)),
+                (Wight, (4, -2)),
+                (Wight, (-3, 4)),
+                (Wight, (3, 4)),
+                (Wight, (0, 1)),
+            ],
+            Self::TheUnburied | Self::ChiefsCairn => &[
+                (Wight, (-5, -1)),
+                (Wight, (5, -1)),
+                (Wight, (-3, -5)),
+                (Wight, (3, -5)),
+                (Wight, (0, 2)),
+            ],
+            Self::Grubdeep => &[
+                (Spider, (1, 0)),
+                (Spider, (2, 1)),
+                (Spider, (2, -1)),
+                (Bear, (3, 0)),
+                (Spider, (4, 0)),
+                (Bear, (5, 2)),
+            ],
+            Self::OldThroat => &[
+                (Wolf, (1, 0)),
+                (Wight, (2, 0)),
+                (Wight, (3, 1)),
+                (OrcShaman, (4, 0)),
+                (Wight, (5, -2)),
+                (OrcShaman, (5, 2)),
+            ],
             _ => &[],
         }
     }
@@ -422,7 +517,8 @@ impl PlaceId {
             | Self::SunkenGraves
             | Self::HollowrootCave
             | Self::BlackrootBurrow
-            | Self::GnarledHollow => Some(Common),
+            | Self::GnarledHollow
+            | Self::BonefireCamp => Some(Common),
             Self::TrollPass
             | Self::DrownedChapel
             | Self::RavenKeep
@@ -442,7 +538,16 @@ impl PlaceId {
             | Self::ListeningCave
             | Self::GlassReef
             | Self::CorsairsCove
-            | Self::GraveRobbersCamp => Some(Fine),
+            | Self::GraveRobbersCamp
+            | Self::KeelhaulCamp
+            | Self::SplitkeelCamp
+            | Self::BlacksailCamp
+            | Self::GrimhookCamp
+            | Self::BrokenOars
+            | Self::BloodwaterCamp
+            | Self::Stumpfield
+            | Self::Grubdeep
+            | Self::TheUnburied => Some(Fine),
             Self::WyrmsPeak
             | Self::CinderMaw
             | Self::TempleOfTheBuriedSun
@@ -453,7 +558,13 @@ impl PlaceId {
             | Self::SeaKingsBarrow
             | Self::Undertow
             | Self::SunkenCistern
-            | Self::HallOfTheSeaKings => Some(Legendary),
+            | Self::HallOfTheSeaKings
+            | Self::Slipways
+            | Self::NineHammers
+            | Self::OarbreakHold
+            | Self::FortFarewell
+            | Self::OldThroat
+            | Self::ChiefsCairn => Some(Legendary),
             _ => None,
         };
         let ore = match weapon {
@@ -530,6 +641,25 @@ impl PlaceId {
             Self::CorsairsCove => chest(240, 3, 1, false),
             Self::HallOfTheSeaKings => chest(360, 3, 3, false),
             Self::GraveRobbersCamp => chest(230, 2, 1, false),
+            Self::BonefireCamp => chest(90, 2, 0, false),
+            Self::KeelhaulCamp => chest(180, 2, 1, false),
+            Self::SplitkeelCamp => chest(180, 2, 1, false),
+            Self::BlacksailCamp => chest(190, 3, 1, false),
+            Self::GrimhookCamp => chest(190, 2, 2, false),
+            Self::BrokenOars => chest(240, 3, 1, false),
+            Self::BloodwaterCamp => chest(240, 3, 1, false),
+            Self::Slipways => chest(300, 3, 2, false),
+            Self::Stumpfield => chest(250, 3, 1, false),
+            Self::Grubdeep => chest(270, 3, 2, false),
+            Self::TheUnburied => chest(260, 2, 2, false),
+            Self::ThrallPits => chest(280, 3, 2, false),
+            Self::NineHammers => chest(320, 3, 3, false),
+            Self::OarbreakHold => chest(1000, 4, 4, false),
+            Self::Skullwatch => chest(260, 3, 1, false),
+            Self::DirewolfRun => chest(220, 2, 1, false),
+            Self::FortFarewell => chest(300, 3, 2, false),
+            Self::OldThroat => chest(360, 3, 3, false),
+            Self::ChiefsCairn => chest(340, 3, 3, false),
             // Something for those who look around.
             _ if self.info().kind == Glade => chest(40, 1, 0, false),
             _ => None,

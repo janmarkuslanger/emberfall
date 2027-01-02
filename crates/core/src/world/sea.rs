@@ -17,6 +17,9 @@ const QUAY: i32 = 8;
 /// Half the width of a channel at the quay, and what every tile on the way out adds to it.
 const CHANNEL: f32 = 7.0;
 const WIDENS: f32 = 0.035;
+/// The waters between the old country and the orcs, by how far east they are. No cape of either
+/// reaches them.
+const STRAIT: i32 = 3560;
 /// Tiles around an island where the map does not pretend that there is nothing but water.
 const HAZE: f32 = 40.0;
 
@@ -29,7 +32,7 @@ pub struct Harbour {
     out: (i32, i32),
 }
 
-pub const HARBOURS: [Harbour; 4] = [
+pub const HARBOURS: [Harbour; 6] = [
     Harbour {
         place: PlaceId::SaltmereQuay,
         side: 1,
@@ -49,6 +52,17 @@ pub const HARBOURS: [Harbour; 4] = [
         place: PlaceId::IcebreakLanding,
         side: -1,
         out: (-150, 2710),
+    },
+    Harbour {
+        place: PlaceId::Eastwatch,
+        side: 1,
+        out: (3010, 1110),
+    },
+    // On the other side, so that nobody who falls there is stuck.
+    Harbour {
+        place: PlaceId::Landfall,
+        side: -1,
+        out: (3090, 1330),
     },
 ];
 
@@ -85,6 +99,42 @@ pub const ISLANDS: [Island; 4] = [
         harbour: PlaceId::IcebreakLanding,
     },
 ];
+
+/// The land that a tile belongs to. Only boats go from one to another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shore {
+    Mainland,
+    /// One of the islands, by its number.
+    Island(usize),
+    /// Where the orcs come from.
+    Orcland,
+}
+
+impl Shore {
+    pub fn of(tile: (i32, i32)) -> Self {
+        if is_past_the_strait(tile.0) {
+            return Self::Orcland;
+        }
+        let island = ISLANDS
+            .iter()
+            .position(|island| island.is_around(tile, 0.0));
+        island.map_or(Self::Mainland, Self::Island)
+    }
+
+    /// The harbour on the mainland whose boat leads there.
+    pub fn harbour(self) -> Option<&'static Harbour> {
+        match self {
+            Self::Mainland => None,
+            Self::Island(number) => Harbour::of(ISLANDS[number].harbour),
+            Self::Orcland => Harbour::of(PlaceId::Eastwatch),
+        }
+    }
+}
+
+/// Whether a tile lies on the side of the orcs, by how far east it is.
+pub(super) fn is_past_the_strait(x: i32) -> bool {
+    x > STRAIT
+}
 
 /// How far capes reach out beyond the reach of an island, as a share of it.
 const ISLAND_CAPES: f32 = 1.15;

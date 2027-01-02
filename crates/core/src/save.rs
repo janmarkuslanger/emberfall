@@ -9,12 +9,13 @@ use crate::daytime::DAY_LENGTH;
 use crate::places::PlaceId;
 use crate::world::{AreaId, HEARTH, SEA, TILE, tile_at};
 
-pub const VERSION: u32 = 9;
+pub const VERSION: u32 = 10;
 /// Version 4 added stages and items to the journal; what older files lack is filled in. Version 5
 /// has a larger world, so positions in older files are moved. Version 6 begins with a prologue, which
 /// heroes from older files have behind them. Version 7 has the sea around the land, which moves
 /// everything outdoors once more. Version 8 has longer days. Version 9 knows which cities
-/// the hero has entered.
+/// the hero has entered. Version 10 has a country overseas; the map has grown to the east, where
+/// that moves nothing.
 const OLDEST: u32 = 3;
 
 const DAY_LENGTH_BEFORE_8: f32 = 600.0;

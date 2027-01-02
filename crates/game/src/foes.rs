@@ -99,6 +99,12 @@ impl Foe {
         self.health = self.stats().health;
     }
 
+    /// Makes it at least this much stronger than others of its kind.
+    pub fn grow_to(&mut self, peril: f32) {
+        self.peril = self.peril.max(peril);
+        self.health = self.stats().health;
+    }
+
     pub fn stats(&self) -> emberfall_core::foe::Foe {
         let stats = self.kind.stats();
         emberfall_core::foe::Foe {
@@ -155,8 +161,14 @@ fn weapon_of(foe: FoeKind) -> Option<WeaponId> {
         FoeKind::Bandit => WeaponId::IronSword,
         FoeKind::BanditArcher => WeaponId::CrookedBow,
         FoeKind::Wight => WeaponId::RustySword,
-        FoeKind::BanditChief | FoeKind::BarrowKing | FoeKind::CinderLord => WeaponId::Greatsword,
-        FoeKind::FenWitch => WeaponId::CrackedStaff,
+        FoeKind::BanditChief
+        | FoeKind::BarrowKing
+        | FoeKind::CinderLord
+        | FoeKind::OrcBerserker
+        | FoeKind::Warlord => WeaponId::Greatsword,
+        FoeKind::Orc => WeaponId::RustySword,
+        FoeKind::OrcArcher => WeaponId::CrookedBow,
+        FoeKind::FenWitch | FoeKind::OrcShaman => WeaponId::CrackedStaff,
         FoeKind::TurnedBlade => WeaponId::SteelSword,
         FoeKind::TurnedArcher => WeaponId::HuntingBow,
         FoeKind::TurnedMage => WeaponId::EmberStaff,
@@ -177,7 +189,10 @@ pub fn scale_of(foe: FoeKind) -> f32 {
         FoeKind::BanditChief => 1.25,
         FoeKind::BarrowKing => 1.4,
         FoeKind::CinderLord => 1.6,
-        FoeKind::FenWitch => 1.15,
+        FoeKind::FenWitch | FoeKind::Orc => 1.15,
+        FoeKind::OrcArcher | FoeKind::OrcShaman => 1.1,
+        FoeKind::OrcBerserker => 1.3,
+        FoeKind::Warlord => 1.7,
         _ => 1.0,
     }
 }

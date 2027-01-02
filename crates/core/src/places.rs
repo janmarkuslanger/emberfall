@@ -9,7 +9,7 @@ use crate::catalogue::catalogue;
 use crate::foe::FoeKind;
 use crate::hero::Attribute;
 use crate::weapon::Tier;
-use crate::world::{Island, SEA};
+use crate::world::{SEA, Shore};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlaceKind {
@@ -24,6 +24,12 @@ pub enum PlaceKind {
     Farm,
     Den,
     Camp,
+    /// Huts of orcs around a fire. They have come to stay.
+    Warcamp,
+    /// Where the orcs build what they come in.
+    Shipyard,
+    /// The seat of their warlord.
+    Stronghold,
     Barrow,
     Ruin,
     Lair,
@@ -225,6 +231,31 @@ catalogue! {
         HallOfTheSeaKings => place("Hall of the Sea Kings", Cave, (-262, 2873), 6),
         StoneShips => place("The Stone Ships", Glade, (-314, 2772), 6),
         GraveRobbersCamp => place("Grave Robbers' Camp", Camp, (-222, 2744), 9),
+        // Where the orcs have got to on this side of the sea.
+        BonefireCamp => place("Bonefire Camp", Warcamp, (1290, 870), 9),
+        KeelhaulCamp => place("Keelhaul Camp", Warcamp, (2480, 860), 9),
+        SplitkeelCamp => place("Splitkeel Camp", Warcamp, (2520, 1560), 9),
+        BlacksailCamp => place("Blacksail Camp", Warcamp, (2480, 430), 9),
+        GrimhookCamp => place("Grimhook Camp", Warcamp, (2540, 1990), 9),
+        Eastwatch => place("Eastwatch", Harbour, (2540, 1110), 7),
+        // And where they come from.
+        Landfall => place("Landfall", Harbour, (3470, 1330), 7),
+        Lastanchor => place("Lastanchor", Village, (3560, 1240), 12),
+        BrokenOars => place("The Broken Oars", Warcamp, (3500, 1720), 9),
+        BloodwaterCamp => place("Bloodwater Camp", Warcamp, (3480, 860), 9),
+        Slipways => place("The Slipways", Shipyard, (3540, 480), 11),
+        Stumpfield => place("Stumpfield", Warcamp, (3900, 420), 9),
+        LastTree => place("The Last Tree", Glade, (4200, 300), 6),
+        Grubdeep => place("Grubdeep", Cave, (4020, 640), 6),
+        TheUnburied => place("The Unburied", Barrow, (4330, 560), 9),
+        ThrallPits => place("The Thrall Pits", Warcamp, (4300, 1000), 9),
+        NineHammers => place("Nine Hammers", Warcamp, (3860, 1060), 9),
+        OarbreakHold => place("Oarbreak Hold", Stronghold, (4060, 1380), 14),
+        Skullwatch => place("Skullwatch", Warcamp, (4420, 1480), 9),
+        DirewolfRun => place("Direwolf Run", Den, (3760, 1900), 7),
+        FortFarewell => place("Fort Farewell", Ruin, (4240, 1800), 9),
+        OldThroat => place("The Old Throat", Cave, (4080, 2220), 6),
+        ChiefsCairn => place("Cairn of the Chiefs", Barrow, (3700, 2280), 9),
     }
 }
 
@@ -265,11 +296,11 @@ impl PlaceId {
 
     /// The closest place to another where a kind of foe lives, without a boat if there is one.
     pub fn lair_near(foe: FoeKind, home: Self) -> Option<Self> {
-        let island = |place: Self| Island::at(place.info().tile).map(Island::middle);
+        let shore = |place: Self| Shore::of(place.info().tile);
         let (x, y) = home.info().tile;
         Self::lairs_of(foe).min_by_key(|place| {
             let (to_x, to_y) = place.info().tile;
-            let is_overseas = island(*place) != island(home);
+            let is_overseas = shore(*place) != shore(home);
             (is_overseas, (to_x - x).pow(2) + (to_y - y).pow(2))
         })
     }

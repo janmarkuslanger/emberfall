@@ -19,6 +19,12 @@ pub enum FoeKind {
     CinderLord,
     Bear,
     Scorpion,
+    // The army from overseas.
+    Orc,
+    OrcArcher,
+    OrcShaman,
+    OrcBerserker,
+    Warlord,
     /// People who turned on the hero. They keep their own name and face.
     TurnedBlade,
     TurnedArcher,
@@ -64,7 +70,7 @@ pub struct Foe {
 }
 
 impl FoeKind {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 23] = [
         Self::Wolf,
         Self::Bandit,
         Self::BanditArcher,
@@ -80,6 +86,11 @@ impl FoeKind {
         Self::CinderLord,
         Self::Bear,
         Self::Scorpion,
+        Self::Orc,
+        Self::OrcArcher,
+        Self::OrcShaman,
+        Self::OrcBerserker,
+        Self::Warlord,
         Self::TurnedBlade,
         Self::TurnedArcher,
         Self::TurnedMage,
@@ -229,6 +240,74 @@ impl FoeKind {
                 xp: 32,
                 ..melee
             },
+            Self::Orc => Foe {
+                name: "Orc Raider",
+                health: 76.0,
+                damage: 12.0,
+                speed: 64.0,
+                sight: 130.0,
+                reach: 23.0,
+                interval: 1.3,
+                radius: 8.0,
+                xp: 28,
+                gold: 11,
+                ..melee
+            },
+            Self::OrcArcher => Foe {
+                name: "Orc Bowman",
+                health: 54.0,
+                damage: 11.0,
+                speed: 58.0,
+                sight: 155.0,
+                reach: 130.0,
+                interval: 1.9,
+                radius: 8.0,
+                xp: 28,
+                gold: 11,
+                tactic: Tactic::Ranged,
+                ..melee
+            },
+            Self::OrcShaman => Foe {
+                name: "Orc Shaman",
+                health: 72.0,
+                damage: 14.0,
+                speed: 54.0,
+                sight: 155.0,
+                reach: 125.0,
+                interval: 2.0,
+                radius: 8.0,
+                xp: 42,
+                gold: 18,
+                tactic: Tactic::Caster(Element::Fire),
+                ..melee
+            },
+            Self::OrcBerserker => Foe {
+                name: "Orc Berserker",
+                health: 150.0,
+                damage: 17.0,
+                speed: 82.0,
+                sight: 130.0,
+                reach: 26.0,
+                interval: 1.4,
+                radius: 9.0,
+                xp: 60,
+                gold: 20,
+                ..melee
+            },
+            // Whoever gets to him has come a long way, and has become strong on it.
+            Self::Warlord => Foe {
+                name: "Ghorrak Oarbreaker",
+                health: 6200.0,
+                damage: 56.0,
+                speed: 78.0,
+                sight: 190.0,
+                reach: 34.0,
+                interval: 1.3,
+                radius: 12.0,
+                xp: 2400,
+                gold: 1200,
+                ..melee
+            },
             Self::Drowned => Foe {
                 name: "Drowned One",
                 health: 95.0,
@@ -320,6 +399,11 @@ impl FoeKind {
             | Self::BanditArcher
             | Self::BanditChief
             | Self::FenWitch
+            | Self::Orc
+            | Self::OrcArcher
+            | Self::OrcShaman
+            | Self::OrcBerserker
+            | Self::Warlord
             | Self::TurnedBlade
             | Self::TurnedArcher
             | Self::TurnedMage => Nature::Person,
@@ -341,6 +425,7 @@ impl FoeKind {
                 | Self::Dragon
                 | Self::FenWitch
                 | Self::CinderLord
+                | Self::Warlord
         )
     }
 }

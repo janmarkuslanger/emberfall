@@ -277,8 +277,10 @@ fn the_main_story_always_says_where_it_goes_on_until_it_ends() {
         journal.skip(quest);
     }
     assert_eq!(told[0], QuestId::TheNightItFlewOver);
-    assert_eq!(told.last(), Some(&QuestId::TheFirstMourner));
+    assert_eq!(told.last(), Some(&QuestId::TheOarbreaker));
     assert!(told.contains(&QuestId::TheBlackWyrm));
+    // What the dead want is a story of its own.
+    assert!(!told.contains(&QuestId::TheFirstMourner));
     let levels: Vec<_> = told.iter().map(|quest| quest.info().level).collect();
     assert!(levels.is_sorted(), "{told:?}");
     let main = QuestId::ALL.into_iter().filter(|q| q.is_main_story());
@@ -325,9 +327,9 @@ fn unique_foes_have_exactly_one_lair() {
 fn every_city_has_many_quests_of_many_kinds() {
     use crate::places::{PlaceId, PlaceKind};
 
-    assert_eq!(QuestId::ALL.len(), 223);
+    assert_eq!(QuestId::ALL.len(), 234);
     let titles: BTreeSet<_> = QuestId::ALL.iter().map(|q| q.info().title).collect();
-    assert_eq!(titles.len(), 223, "two quests share a title");
+    assert_eq!(titles.len(), 234, "two quests share a title");
     let cities = PlaceId::ALL.into_iter();
     for city in cities.filter(|place| place.info().kind == PlaceKind::City) {
         let of_city = QuestId::ALL
@@ -598,6 +600,32 @@ fn islands_have_quests_of_their_own_and_quests_that_cross_the_sea() {
         }
     }
     assert!(crossing >= 5, "only {crossing}");
+}
+
+#[test]
+fn the_land_of_the_orcs_is_only_entered_late_and_has_more_to_tell_than_the_war() {
+    use crate::world::Shore;
+
+    let leads_overseas = |quest: &QuestId| {
+        let stages = quest.info().stages.iter();
+        let mut goals = stages
+            .flat_map(|stage| stage.tasks)
+            .filter_map(Task::goal)
+            .map(|goal| goal.place);
+        goals.any(|place| Shore::of(place.info().tile) == Shore::Orcland)
+    };
+    let overseas: Vec<_> = QuestId::ALL.into_iter().filter(leads_overseas).collect();
+    for quest in &overseas {
+        assert!(quest.info().level >= 18, "{quest:?}");
+        let is_told_the_way =
+            *quest == QuestId::TheOtherShore || required(*quest).contains(&QuestId::TheOtherShore);
+        assert!(is_told_the_way, "{quest:?}");
+    }
+    let main = overseas
+        .iter()
+        .filter(|quest| quest.is_main_story())
+        .count();
+    assert!(main >= 4 && overseas.len() >= main + 3, "{overseas:?}");
 }
 
 #[test]

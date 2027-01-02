@@ -32,10 +32,11 @@ pub enum Trophy {
     BearClaw,
     TrollTusk,
     WyrmScale,
+    OrcTusk,
 }
 
 impl Trophy {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::WolfPelt,
         Self::SpiderSilk,
         Self::VenomGland,
@@ -43,6 +44,7 @@ impl Trophy {
         Self::BearClaw,
         Self::TrollTusk,
         Self::WyrmScale,
+        Self::OrcTusk,
     ];
 
     pub fn name(self) -> &'static str {
@@ -54,6 +56,7 @@ impl Trophy {
             Self::BearClaw => "Bear claw",
             Self::TrollTusk => "Troll tusk",
             Self::WyrmScale => "Wyrm scale",
+            Self::OrcTusk => "Orc tusk",
         }
     }
 
@@ -77,6 +80,7 @@ impl Trophy {
             Self::BearClaw => 8,
             Self::TrollTusk => 60,
             Self::WyrmScale => 90,
+            Self::OrcTusk => 7,
         }
     }
 
@@ -89,6 +93,8 @@ impl Trophy {
             FoeKind::Bear => &[(Self::BearClaw, 1.0)],
             FoeKind::FrostTroll => &[(Self::TrollTusk, 1.0)],
             FoeKind::Dragon => &[(Self::WyrmScale, 1.0)],
+            FoeKind::Orc | FoeKind::OrcArcher | FoeKind::OrcShaman => &[(Self::OrcTusk, 0.5)],
+            FoeKind::OrcBerserker | FoeKind::Warlord => &[(Self::OrcTusk, 1.0)],
             _ => &[],
         }
     }

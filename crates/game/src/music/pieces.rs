@@ -14,6 +14,8 @@ pub enum Mood {
     Desert,
     Coast,
     Ash,
+    /// The land of the orcs.
+    War,
     Ruins,
     Depths,
     Settlement,
@@ -23,7 +25,7 @@ pub enum Mood {
 }
 
 impl Mood {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         // Composed first, because it is the first to be needed.
         Self::Awakening,
         Self::Wilds,
@@ -33,6 +35,7 @@ impl Mood {
         Self::Desert,
         Self::Coast,
         Self::Ash,
+        Self::War,
         Self::Ruins,
         Self::Depths,
         Self::Settlement,
@@ -53,6 +56,7 @@ pub fn compose(mood: Mood) -> Vec<f32> {
         Mood::Desert => desert(),
         Mood::Coast => coast(),
         Mood::Ash => ash(),
+        Mood::War => war(),
         Mood::Ruins => ruins(),
         Mood::Depths => depths(),
         Mood::Settlement => settlement(),
@@ -62,71 +66,102 @@ pub fn compose(mood: Mood) -> Vec<f32> {
     }
 }
 
-/// Something old that turns over in its sleep: voices without words above a drone, a tritone that
-/// is never resolved, a bell far away. The times follow the story that is told to it: the wyrm
-/// passes at 5.5 seconds, the hero wakes at 12.5, and sees a light at 24.
+/// Somebody who wakes and does not know why: voices without words above a drone, a tritone that is
+/// never resolved, a heart that begins again. The times follow the story that is told to it: the
+/// hero wakes at 5.5 seconds, sees a fire at 17, and hears the bell of the village at 23.5.
 fn awakening() -> Vec<f32> {
     let mut piece = Loop::new(36.0);
     for start in [0.0, 12.0, 24.0] {
         piece.pad(start, 12.0, 26, 0.42);
         piece.pad(start, 12.0, 33, 0.16);
     }
-    // D, E flat above it, the tritone, and a chord that only sounds like hope.
+    // D, E flat above it, the tritone, and at the fire a chord that wants to go somewhere.
     for (at, seconds, notes) in [
         (0.0, 5.5, [50, 57, 62]),
-        (5.5, 7.0, [51, 56, 63]),
-        (12.5, 6.0, [50, 56, 65]),
-        (18.5, 5.5, [49, 56, 64]),
-        (24.0, 9.5, [50, 57, 66]),
+        (5.5, 6.5, [51, 56, 63]),
+        (12.0, 5.0, [50, 56, 65]),
+        (17.0, 6.5, [49, 56, 64]),
+        (23.5, 9.0, [50, 57, 65]),
     ] {
         for note in notes {
             piece.choir(at, seconds, note, 0.13);
         }
     }
-    // Its wings.
-    for beat in 0..5 {
-        let at = 6.0 + beat as f32 * 1.33;
-        piece.drum(at, 0.55 - (beat as f32 - 2.0).abs() * 0.12);
-        piece.bow(at, 1.2, 26, 0.10);
-    }
     // A heart that begins again, hesitantly.
     for (at, volume) in [
-        (13.2, 0.25),
-        (15.2, 0.32),
-        (16.8, 0.38),
-        (18.2, 0.42),
-        (19.5, 0.42),
-        (20.8, 0.42),
-        (22.1, 0.40),
-        (23.4, 0.36),
-        (24.7, 0.30),
-        (26.0, 0.22),
+        (6.6, 0.25),
+        (8.4, 0.32),
+        (9.9, 0.38),
+        (11.3, 0.42),
+        (12.6, 0.42),
+        (13.9, 0.40),
+        (15.2, 0.36),
+        (16.5, 0.26),
     ] {
         piece.drum(at, volume);
         piece.drum(at + 0.26, volume * 0.6);
     }
-    for (at, note) in [
-        (1.2, 62),
-        (4.0, 63),
-        (12.5, 50),
-        (17.0, 68),
-        (20.4, 63),
-        (24.0, 62),
-        (27.2, 69),
-        (30.0, 66),
-    ] {
+    // Wings, far away, and the drums of those who march under them.
+    for beat in 0..5 {
+        piece.bow(17.8 + beat as f32 * 1.33, 1.2, 26, 0.09);
+    }
+    for beat in 0..9 {
+        let volume = 0.42 - beat as f32 * 0.035;
+        piece.drum(17.4 + beat as f32 * 1.1, volume);
+        piece.drum(17.4 + beat as f32 * 1.1 + 0.37, volume * 0.5);
+    }
+    for (at, note) in [(1.2, 62), (4.0, 63), (10.8, 68), (15.0, 63)] {
         piece.bell(at, note, 0.15);
     }
-    for (at, seconds, note) in [
-        (18.9, 2.4, 68),
-        (21.3, 2.6, 67),
-        (24.6, 4.0, 69),
-        (28.8, 3.6, 66),
-    ] {
+    // Tomas rings it until the rope breaks.
+    for stroke in 0..7 {
+        piece.bell(23.6 + stroke as f32 * 0.9, 69, 0.17);
+    }
+    for (at, seconds, note) in [(12.4, 2.4, 68), (15.0, 2.6, 67), (30.4, 3.6, 65)] {
         piece.flute(at, seconds, note, 0.05);
     }
     piece.wind(2.2, 3);
     piece.finish(1.2, 0.13)
+}
+
+/// Overseas: drums in five that never stop, a horn of low strings, and nothing that answers.
+fn war() -> Vec<f32> {
+    const BEAT: f32 = 60.0 / 76.0;
+    const BAR: f32 = 5.0 * BEAT;
+    const ROOTS: [i32; 12] = [31, 31, 32, 31, 31, 34, 32, 31, 27, 27, 32, 31];
+    let mut piece = Loop::new(ROOTS.len() as f32 * BAR);
+    for (bar, root) in ROOTS.into_iter().enumerate() {
+        let start = bar as f32 * BAR;
+        piece.pad(start, BAR, root, 0.34);
+        piece.pad(start, BAR, root + 7, 0.14);
+        piece.choir(start, BAR, root + 24, 0.07);
+        for (beat, volume) in [(0.0, 0.8), (1.5, 0.45), (2.0, 0.6), (3.0, 0.7), (4.5, 0.35)] {
+            piece.drum(start + beat * BEAT, volume);
+        }
+    }
+    // The horn, in bars and beats.
+    for (bar, beat, length, note) in [
+        (1, 0.0, 3.0, 43),
+        (1, 3.0, 2.0, 44),
+        (2, 0.0, 5.0, 46),
+        (5, 0.0, 3.0, 50),
+        (5, 3.0, 2.0, 46),
+        (6, 0.0, 5.0, 44),
+        (9, 0.0, 3.0, 51),
+        (9, 3.0, 2.0, 50),
+        (10, 0.0, 2.5, 44),
+        (10, 2.5, 2.5, 41),
+        (11, 0.0, 4.0, 43),
+    ] {
+        let at = (bar as f32 * 5.0 + beat) * BEAT;
+        piece.bow(at, length * BEAT, note, 0.20);
+        piece.bow(at + 0.03, length * BEAT, note + 12, 0.07);
+    }
+    for (bar, note) in [(3, 67), (7, 68), (8, 63)] {
+        piece.bell(bar as f32 * BAR, note, 0.07);
+    }
+    piece.wind(1.0, 5);
+    piece.finish(0.8, 0.13)
 }
 
 /// D minor, slow and empty: a low drone, drifting chords, wind and a few lonely notes.

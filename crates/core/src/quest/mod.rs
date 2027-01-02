@@ -483,7 +483,7 @@ impl Quest {
 }
 
 use tales::{
-    aldermark, cities, country, finds, frosthold, guilds, islands, late, saltmere, traitors,
+    aldermark, cities, country, finds, frosthold, guilds, islands, late, orcs, saltmere, traitors,
     waylight, wilds, wyrm,
 };
 
@@ -727,6 +727,18 @@ catalogue! {
         NineHundredStepsDown => guilds::wayfinders::NINE_HUNDRED_STEPS_DOWN,
         TheRivalMap => guilds::wayfinders::THE_RIVAL_MAP,
         TheEdgeOfThePaper => guilds::wayfinders::THE_EDGE_OF_THE_PAPER,
+        // The war with the orcs.
+        IronInTheSurf => orcs::IRON_IN_THE_SURF,
+        NineteenBoats => orcs::NINETEEN_BOATS,
+        TheOrcWhoKnocked => orcs::THE_ORC_WHO_KNOCKED,
+        TomasRingsTwice => orcs::TOMAS_RINGS_TWICE,
+        TheOtherShore => orcs::THE_OTHER_SHORE,
+        NothingThatFloats => orcs::NOTHING_THAT_FLOATS,
+        TheHandsInThePits => orcs::THE_HANDS_IN_THE_PITS,
+        TheOarbreaker => orcs::THE_OARBREAKER,
+        OneAcorn => orcs::ONE_ACORN,
+        SignedFarewell => orcs::SIGNED_FAREWELL,
+        WhatTheThroatSays => orcs::WHAT_THE_THROAT_SAYS,
     }
 }
 
@@ -743,13 +755,13 @@ impl QuestId {
         }
     }
 
-    /// Whether the quest is part of the story that runs from the night the wyrm flew over to the
-    /// end of what its death set free.
+    /// Whether the quest is part of the story that runs from the night the orcs came to Hearthvale to
+    /// the end of their warlord.
     pub fn is_main_story(self) -> bool {
         fn leads_to(quest: QuestId, goal: QuestId) -> bool {
             quest == goal || goal.info().requires.iter().any(|q| leads_to(quest, *q))
         }
-        leads_to(self, Self::TheFirstMourner)
+        leads_to(self, Self::TheOarbreaker)
     }
 
     /// How many times as much those foes endure on top of that. By then, heroes carry weapons that
