@@ -86,6 +86,12 @@ impl Journal {
         self.state(quest) == Some(QuestState::Done)
     }
 
+    /// How many quests have come to an end.
+    pub fn finished(&self) -> usize {
+        let states = self.quests.values();
+        states.filter(|state| **state == QuestState::Done).count()
+    }
+
     pub fn is_slain(&self, unique: FoeKind) -> bool {
         self.slain.contains(&unique)
     }

@@ -230,17 +230,21 @@ of country, cities, villages, houses, caves and ruins have music of their own. F
 they notice you, and in a fight somebody shouts now and then. All sounds are made in code, like the music.
 
 **Settings** in the title or pause menu sets the volume of music and sounds and turns full screen, the
-small map and the quest list on and off. The choice is kept in `settings.json` beside the saves and
+small map, the quest list and autosave on and off. The choice is kept in `settings.json` beside the saves and
 applies to every hero.
 
 Menus work with the mouse, with the arrow keys and Enter, or with the keys for walking and E, so the
-left hand can stay on WASD. After creating a hero, the game does not save on its own;
-closing the window discards progress since the last save.
+left hand can stay on WASD.
 
 ## Heroes and saves
 
 The title screen has six slots, each with a hero and a world of their own, so several runs can
 exist side by side. A new hero is saved on creation; deleting one asks first.
+
+The game saves on its own when the hero arrives somewhere (through a door, after sleeping), when a
+quest ends, once a minute and on quitting. It waits while something is after the hero, except on
+quitting, and never saves a fallen one. This writes to the same slot as saving by hand. Who wants to
+go back to their own saves can turn **Autosave** off in the settings.
 
 Every slot is a versioned JSON file, `hero-1.json` to `hero-6.json`, in
 `~/Library/Application Support/emberfall` on macOS, `$XDG_DATA_HOME/emberfall` (or
