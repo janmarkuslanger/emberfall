@@ -41,7 +41,7 @@ a { color: inherit; text-underline-offset: .2em; }
 .music { position: fixed; z-index: 8; right: 16px; bottom: 16px; gap: 12px; padding: 8px 18px; background: var(--night); }
 .music .struck { display: none; fill: var(--ember); }
 .music.silent .struck { display: inline; }
-[hidden] { display: none; }
+[hidden] { display: none !important; }
 
 /* The ragged borders between the lands of the game. */
 .people, .quests, .download { position: relative; }
@@ -83,7 +83,7 @@ h1 { margin-left: -.03em; color: var(--gold); font-family: var(--logo); font-wei
 .far::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0b0d13, #0b0d1300 25%, #0b0d1300 75%, #0b0d13), linear-gradient(90deg, #0b0d1399, #0b0d1300 40%); }
 .far p { position: absolute; z-index: 1; inset: 0; display: grid; align-content: center; padding: 0 var(--gutter); font-size: clamp(20px, 2vw, 26px); line-height: 1.3; text-wrap: balance; text-shadow: 0 1px 3px #000, 0 0 12px #000; }
 
-.day { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: 32px 5vw; align-items: center; padding: clamp(64px, 8vw, 120px) var(--gutter) 130px; }
+.day { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 32px 5vw; align-items: center; padding: clamp(64px, 8vw, 120px) var(--gutter) 130px; }
 .telling { display: grid; gap: 24px; }
 .hour { display: grid; gap: 8px; min-height: 150px; align-content: start; font-size: 21px; font-style: italic; line-height: 1.4; }
 .hour b { color: var(--gold); font: 500 64px/1 var(--display); }
@@ -160,7 +160,7 @@ li:nth-child(3n) > .face { animation-delay: -2.2s; }
 .cry { margin-bottom: 14px; color: #ff9a5c; font: 500 clamp(40px, 5.2vw, 76px)/1 var(--display); text-wrap: balance; }
 .alarm p:last-child { max-width: 32em; font-size: 20px; }
 .tally { display: grid; padding-top: .3em; color: var(--steel); font-size: 21px; font-variant-numeric: tabular-nums lining-nums; }
-.march { position: absolute; z-index: 1; left: 0; bottom: 48px; display: flex; gap: 28px; align-items: end; animation: march 26s linear infinite paused; }
+.march { position: absolute; z-index: 1; left: 0; bottom: 48px; display: flex; gap: 28px; align-items: end; animation: march 26s linear -4s infinite paused; }
 .march i { flex: none; width: 184px; height: 160px; background: url(media/orc.png) 0 0 / 200% 100%; image-rendering: pixelated; animation: step .5s steps(2) infinite paused; }
 .march i:nth-child(2n) { margin-bottom: -18px; animation-delay: -.2s; }
 .march i:nth-child(3n) { margin-bottom: 8px; animation-delay: -.35s; }
@@ -225,11 +225,16 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12
 footer a { display: inline-block; margin-right: 20px; padding: 6px 0; }
 
 @media (max-width: 900px) {
-  .intro, .download, .day { grid-template-columns: minmax(0, 1fr); }
+  .intro, .download, .day, .orders { grid-template-columns: minmax(0, 1fr); }
   .known { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lands { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .voices, .classes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .front { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 4vw; }
   .classes { background-size: 140% 340px; }
+  .talk { grid-template-columns: 130px minmax(0, 1fr) 130px; gap: 24px 20px; }
+  .speaker .face { width: 130px; }
+  .lord { grid-template-columns: 200px minmax(0, 1fr); }
+  .lord .face { width: 200px; }
 }
 @media (max-width: 600px) {
   .music { padding: 8px 12px; }
@@ -248,12 +253,21 @@ footer a { display: inline-block; margin-right: 20px; padding: 6px 0; }
   .classes li { grid-template-rows: 200px auto auto; }
   .classes img { width: 112px; }
   .classes h3 { font-size: 32px; }
-  .talk { padding: 0; }
-  .talk img { aspect-ratio: 1 / 1.02; object-fit: cover; }
-  .talk figcaption { padding: 0 var(--gutter); }
+  .front { grid-template-columns: minmax(0, 1fr); }
+  /* The two of them stand side by side, and the words come below. */
+  .talk { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .talk .words { grid-row: 2; grid-column: 1 / 3; min-height: 380px; padding: 20px; }
+  .raid { grid-template-columns: minmax(0, 1fr); padding-bottom: 210px; }
+  .tally { grid-auto-flow: column; justify-content: start; gap: 20px; padding: 0; }
+  .march { gap: 16px; }
+  .march i { width: 138px; height: 120px; }
+  .march .orc-berserker { width: 184px; height: 160px; }
+  .lord { grid-template-columns: minmax(0, 1fr); padding-top: 34vh; }
   .stage figcaption { min-height: 176px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .stage img, .turning img { transition: none; }
+  .stage img { transition: none; }
+  .march, .march i, .face, .speaks .face { animation: none; }
+  .march { left: var(--gutter); }
 }
