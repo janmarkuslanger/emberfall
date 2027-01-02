@@ -15,7 +15,7 @@ pub use synth::{SAMPLE_RATE, to_wav};
 
 use crate::foes::Foe;
 use crate::settings::Settings;
-use crate::{Land, Session};
+use crate::{Land, Scene, Session};
 
 const LOUDNESS: f32 = 0.55;
 /// Seconds to fade from one piece to another.
@@ -86,17 +86,21 @@ struct Programme {
 fn blend(
     time: Res<Time>,
     settings: Res<Settings>,
+    scene: Res<State<Scene>>,
     session: Option<Res<Session>>,
     land: Option<Res<Land>>,
     foes: Query<(&Foe, &Transform)>,
     mut fighting: Local<f32>,
     mut programme: Local<Programme>,
-    mut pieces: Query<(&mut Piece, &mut AudioSink)>,
+    mut pieces: Query<(Entity, &mut Piece, &mut AudioSink)>,
+    mut commands: Commands,
 ) {
     let dt = time.delta_secs();
     *fighting -= dt;
     let mut mood = Mood::Wilds;
-    if let (Some(session), Some(land)) = (session, land) {
+    if *scene.get() == Scene::Awakening {
+        mood = Mood::Awakening;
+    } else if let (Some(session), Some(land)) = (session, land) {
         let hero = Vec2::from(session.position);
         let hunted = foes
             .iter()
@@ -116,12 +120,14 @@ fn blend(
         programme.waited = 0.0;
     } else {
         programme.waited += dt;
-        // Nobody waits for the music when a fight breaks out.
-        if programme.waited > ARRIVAL || mood == Mood::Battle || programme.playing.is_none() {
+        // Nobody waits for the music when a fight breaks out or a story begins.
+        let is_urgent = [Some(mood), programme.playing].contains(&Some(Mood::Awakening))
+            || mood == Mood::Battle;
+        if programme.waited > ARRIVAL || is_urgent || programme.playing.is_none() {
             programme.playing = Some(mood);
         }
     }
-    for (mut piece, mut sink) in &mut pieces {
+    for (entity, mut piece, mut sink) in &mut pieces {
         let is_wanted = programme.playing == Some(piece.mood);
         let wanted = if is_wanted {
             LOUDNESS * settings.music.share()
@@ -129,7 +135,14 @@ fn blend(
             0.0
         };
         let step = LOUDNESS * dt / FADE;
+        let was_heard = piece.volume > 0.0;
         piece.volume += (wanted - piece.volume).clamp(-step, step);
+        // The next story is told in time with its music again. A loop cannot be wound back, but
+        // without its sink it gets a new one that starts at the beginning.
+        if piece.mood == Mood::Awakening && was_heard && piece.volume <= 0.0 {
+            commands.entity(entity).remove::<AudioSink>();
+            continue;
+        }
         sink.set_volume(Volume::Linear(piece.volume));
         // What nobody hears does not have to be played.
         if piece.volume > 0.0 {
@@ -205,7 +218,10 @@ mod tests {
         let heard: std::collections::HashSet<_> =
             tiles.map(|tile| mood_at(&outdoors, tile)).collect();
         for mood in Mood::ALL {
-            let is_elsewhere = matches!(mood, Mood::Depths | Mood::Hearth | Mood::Battle);
+            let is_elsewhere = matches!(
+                mood,
+                Mood::Depths | Mood::Hearth | Mood::Battle | Mood::Awakening
+            );
             assert!(is_elsewhere || heard.contains(&mood), "{mood:?}");
         }
     }

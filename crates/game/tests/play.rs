@@ -143,10 +143,30 @@ impl Game {
         // On to the next row: begin.
         self.press(KeyCode::ArrowDown);
         self.press(KeyCode::Enter);
+        assert_eq!(self.scene(), Scene::Awakening);
+        self.hear_the_story();
         assert_eq!(self.scene(), Scene::World);
         assert_eq!(self.session().hero.class, class);
         assert_eq!(self.session().hero.name, "Liv");
         assert_eq!(self.page(), None);
+    }
+
+    /// Waits until the hero has come back from the dead, in larger steps than usual.
+    fn hear_the_story(&mut self) {
+        let step = |game: &mut Self, milliseconds| {
+            let step = Duration::from_millis(milliseconds);
+            let strategy = TimeUpdateStrategy::ManualDuration(step);
+            game.app.world_mut().insert_resource(strategy);
+        };
+        step(self, 200);
+        for _ in 0..200 {
+            self.wait(1);
+            if self.scene() != Scene::Awakening {
+                break;
+            }
+        }
+        step(self, 16);
+        self.wait(3);
     }
 
     fn page(&self) -> Option<Page> {
@@ -224,7 +244,7 @@ fn a_quest_can_be_played_from_offer_to_reward_and_survives_a_reload() {
     assert_eq!(game.page(), Some(Page::Talk(PersonId::Maren)));
     game.press(KeyCode::Enter);
     assert_eq!(game.page(), Some(Page::Offer(QuestId::WolvesAtTheGate, 0)));
-    game.press(KeyCode::Enter);
+    finish_reading(&mut game);
     assert_eq!(game.page(), None);
     assert_eq!(game.session().tracked, Some(QuestId::WolvesAtTheGate));
 
@@ -235,8 +255,9 @@ fn a_quest_can_be_played_from_offer_to_reward_and_survives_a_reload() {
     let gold = game.session().hero.gold;
     game.press(KeyCode::KeyE);
     game.press(KeyCode::Enter);
-    assert!(matches!(game.page(), Some(Page::Said(..))));
-    game.press(KeyCode::Enter);
+    while matches!(game.page(), Some(Page::Said(..))) {
+        game.press(KeyCode::Enter);
+    }
     assert_eq!(game.page(), Some(Page::Reward(QuestId::WolvesAtTheGate)));
     assert_eq!(game.session().hero.gold, gold + 50);
     game.press(KeyCode::Escape);
@@ -605,7 +626,7 @@ fn a_changed_key_works_at_once_and_after_a_restart() {
     (0..3).for_each(|_| game.press(KeyCode::ArrowDown));
     game.press(KeyCode::Enter);
     assert_eq!(game.page(), Some(Page::Settings));
-    (0..3).for_each(|_| game.press(KeyCode::ArrowDown));
+    (0..5).for_each(|_| game.press(KeyCode::ArrowDown));
     game.press(KeyCode::Enter);
     assert_eq!(game.page(), Some(Page::Keys));
     (0..5).for_each(|_| game.press(KeyCode::ArrowDown));
@@ -921,6 +942,65 @@ fn examine(game: &mut Game, spot: Spot) {
 }
 
 #[test]
+fn the_story_of_a_new_hero_cannot_be_skipped_and_is_told_only_once() {
+    let mut game = Game::start("awakening");
+    game.press(KeyCode::Enter);
+    game.type_text("Liv");
+    (0..3).for_each(|_| game.press(KeyCode::ArrowDown));
+    game.press(KeyCode::Enter);
+    for key in [
+        KeyCode::Enter,
+        KeyCode::Escape,
+        KeyCode::KeyE,
+        KeyCode::KeyI,
+    ] {
+        game.press(key);
+        game.mouse(ButtonState::Pressed);
+        game.mouse(ButtonState::Released);
+        assert_eq!((game.scene(), game.page()), (Scene::Awakening, None));
+    }
+    // It is still told after twenty seconds, and over soon after.
+    game.wait(20 * 60);
+    assert_eq!(game.scene(), Scene::Awakening);
+    game.wait(12 * 60);
+    assert_eq!(game.scene(), Scene::World);
+
+    // The slot, then to go on with it.
+    let mut game = Game::start_with(game.saves.clone());
+    game.press(KeyCode::Enter);
+    game.press(KeyCode::Enter);
+    game.wait(3);
+    assert_eq!(game.scene(), Scene::World);
+}
+
+#[test]
+fn other_quests_are_listed_until_the_list_is_put_away() {
+    let mut game = Game::start("list");
+    game.begin();
+    let shown = |game: &mut Game| {
+        game.wait(2);
+        let world = game.app.world_mut();
+        let mut texts = world.query::<(&Text, &Visibility)>();
+        texts
+            .iter(world)
+            .any(|(text, seen)| text.0.starts_with("Other quests") && *seen != Visibility::Hidden)
+    };
+    let mut session = game.app.world_mut().resource_mut::<Session>();
+    assert!(session.accept(QuestId::LetterToTheNorth));
+    assert!(
+        !shown(&mut game),
+        "the only quest is the one that is followed"
+    );
+    let mut session = game.app.world_mut().resource_mut::<Session>();
+    assert!(session.accept(QuestId::WolvesAtTheGate));
+    assert!(shown(&mut game));
+    game.press(KeyCode::KeyT);
+    assert!(!shown(&mut game));
+    game.press(KeyCode::KeyT);
+    assert!(shown(&mut game));
+}
+
+#[test]
 fn a_murder_in_the_city_can_be_solved() {
     let quest = QuestId::BloodOnTheCobbles;
     let mut game = Game::start("murder");
@@ -931,8 +1011,10 @@ fn a_murder_in_the_city_can_be_solved() {
     // The sergeant does not wait to be spoken to.
     game.wait(80);
     assert_eq!(game.page(), Some(Page::Offer(quest, 0)));
-    game.press(KeyCode::Enter);
-    assert_eq!(game.page(), Some(Page::Offer(quest, 4)));
+    for line in 1..quest.info().offer.len() {
+        game.press(KeyCode::Enter);
+        assert_eq!(game.page(), Some(Page::Offer(quest, line)));
+    }
     game.press(KeyCode::Enter);
     assert_eq!(game.session().journal.stage(quest), Some(0));
 
@@ -1428,7 +1510,7 @@ fn a_messenger_runs_after_the_hero_once() {
     walk_until(&mut game, |game| game.page().is_some());
     assert_eq!(game.page(), Some(Page::Runner(quest, 0, 0)));
     assert_eq!(game.session().journal.encounters().count(), 0);
-    game.press(KeyCode::Enter);
+    finish_reading(&mut game);
     assert_eq!(game.page(), None);
 }
 

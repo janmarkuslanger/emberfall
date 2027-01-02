@@ -55,6 +55,8 @@ pub struct Settings {
     pub fullscreen: bool,
     /// Whether the small map is shown in the corner.
     pub minimap: bool,
+    /// Whether the quests that are not followed are listed below the one that is.
+    pub quest_list: bool,
 }
 
 impl Default for Settings {
@@ -64,6 +66,7 @@ impl Default for Settings {
             sounds: Volume(4),
             fullscreen: false,
             minimap: true,
+            quest_list: true,
         }
     }
 }

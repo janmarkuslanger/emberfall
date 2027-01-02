@@ -22,7 +22,8 @@ their own as well: six chambers in the rock, and the deeper, the worse.
 
 The map (M) is empty at first. It fills in as far as you have travelled, and places appear once you
 have found them or a quest has told you about them. It shows the surroundings or the whole world.
-A small map in the corner shows what is close by and which way your goal lies; N puts it away.
+A small map in the corner shows what is close by, and your goal blinks on it, or at its edge if it is
+far away; N puts the map away.
 
 Farms have horses, and orchards with apples to pick; apple trees also grow wild in the meadows. Apples
 heal a little, and horses like them.
@@ -51,6 +52,8 @@ investigations: question witnesses, search huts, woods and caves, read what you 
 it ends. Decisions lead to different endings, and some of them change who is still around
 afterwards.
 
+- Every new hero comes back from the dead. How that happened is told once, in half a minute, before the
+  game begins; it cannot be skipped.
 - The main story begins in Hearthvale, on the morning after something huge flew over it, and runs
   on to level 30. Its first quest teaches the game and shows the keys on the way. The
   quest log and the display in the top right corner say with whom the story goes on.
@@ -66,7 +69,10 @@ afterwards.
 - The quest log only holds what you have seen. Who is to blame is for you to say, and you can be wrong.
 - Some people travel and fight with you for a while, and on the road you may be followed.
 - The display in the top right corner lists the open tasks of the quest you follow and the way to the
-  closest one. Things to examine give off a faint light.
+  closest one. Below it are the other quests you have accepted; T puts that list away. Things to examine
+  give off a faint light.
+- Conversations go line by line, with the faces of both speakers.
+- If you get no closer to your goal for a few minutes, your hero remembers what there was to do.
 - The quest log (L) tells the story of each quest so far and lists its tasks.
 - The pack (I) has slots for weapons, potions and quest items. Choose a letter to read it; letters are
   kept after the quest is over.
@@ -187,6 +193,7 @@ Trails that leave the roads show as gaps between the trees. They lead to places 
 | I / L / M        | Pack / quest log / map     |
 | K                | Skills                     |
 | N                | Small map on or off        |
+| T                | List of other quests on or off |
 | F                | Throw the rope, once you know how to tame beasts |
 | P                | Save                       |
 | Esc              | Pause, close               |
@@ -201,8 +208,9 @@ Bows, magic and mages aim at the nearest foe in sight, marked by a ring on the g
 of country, cities, villages, houses, caves and ruins have music of their own. Foes call out when
 they notice you, and in a fight somebody shouts now and then. All sounds are made in code, like the music.
 
-**Settings** in the title or pause menu sets the volume of music and sounds and turns full screen on
-and off. The choice is kept in `settings.json` beside the saves and applies to every hero.
+**Settings** in the title or pause menu sets the volume of music and sounds and turns full screen, the
+small map and the quest list on and off. The choice is kept in `settings.json` beside the saves and
+applies to every hero.
 
 Menus work with the mouse, with the arrow keys and Enter, or with the keys for walking and E, so the
 left hand can stay on WASD. After creating a hero, the game does not save on its own;

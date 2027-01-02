@@ -174,9 +174,9 @@ fn announce(
     land: Res<Land>,
     session: Res<Session>,
     mut announced: ResMut<Announced>,
-    mut title: Single<(&mut Text, &mut TextColor), With<Title>>,
+    mut title: Single<(&mut Text, &mut TextColor, &mut TextShadow), With<Title>>,
 ) {
-    let (text, colour) = &mut *title;
+    let (text, colour, shadow) = &mut *title;
     announced.shown += time.delta_secs();
     match land_at(&land, session.position) {
         Some((name, note)) if name != announced.name => {
@@ -201,4 +201,6 @@ fn announce(
         }
     }
     colour.set_if_neq(TextColor(Color::srgba(0.95, 0.84, 0.56, opacity)));
+    // It does not fade along by itself.
+    shadow.color = TextShadow::default().color.with_alpha(0.75 * opacity);
 }

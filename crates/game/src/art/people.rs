@@ -8,7 +8,7 @@ use emberfall_core::people::PersonId;
 use super::canvas::{Canvas, Rgb, shade};
 
 #[derive(Clone, Copy, PartialEq)]
-enum Headgear {
+pub(super) enum Headgear {
     None,
     Hood,
     WizardHat,
@@ -19,18 +19,18 @@ enum Headgear {
 
 #[derive(Clone, Copy)]
 pub struct Look {
-    skin: Rgb,
-    hair: Rgb,
-    eyes: Rgb,
-    gender: Gender,
-    elf: bool,
-    beard: bool,
-    robe: bool,
-    cloth: Rgb,
-    trim: Rgb,
-    headgear: Headgear,
+    pub(super) skin: Rgb,
+    pub(super) hair: Rgb,
+    pub(super) eyes: Rgb,
+    pub(super) gender: Gender,
+    pub(super) elf: bool,
+    pub(super) beard: bool,
+    pub(super) robe: bool,
+    pub(super) cloth: Rgb,
+    pub(super) trim: Rgb,
+    pub(super) headgear: Headgear,
     /// The colour of a fur over the shoulders.
-    fur: Option<Rgb>,
+    pub(super) fur: Option<Rgb>,
 }
 
 const LEATHER: Rgb = [92, 64, 44];

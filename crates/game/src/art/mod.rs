@@ -6,6 +6,7 @@ mod creatures;
 mod furniture;
 mod items;
 mod people;
+mod portraits;
 mod scenery;
 mod skills;
 
@@ -24,6 +25,7 @@ use emberfall_core::world::PropKind;
 pub use buildings::Finish;
 pub use canvas::{Canvas, Rgb, shade};
 pub use people::Look;
+pub use portraits::{Expression, HEIGHT as PORTRAIT_HEIGHT, WIDTH as PORTRAIT_WIDTH, portrait};
 pub use scenery::{BOW_GRIP, DRAWN_BOW_GRIP, element_colour};
 
 /// Poses of a walking figure: standing and two strides, seen from the front and then the back.

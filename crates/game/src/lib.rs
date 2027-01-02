@@ -4,6 +4,7 @@
 mod actor;
 mod ambience;
 mod art;
+mod awakening;
 mod boat;
 mod combat;
 mod controls;
@@ -49,6 +50,8 @@ pub use storage::{Saves, Slot};
 pub enum Scene {
     #[default]
     Title,
+    /// The story of how a new hero comes back.
+    Awakening,
     /// Lasts a moment: clears the previous world and generates the next one.
     Loading,
     World,
@@ -104,7 +107,7 @@ impl Plugin for EmberfallPlugin {
             .add_systems(OnEnter(Scene::Loading), load_world)
             .add_plugins((
                 actor::plugin,
-                ambience::plugin,
+                (ambience::plugin, awakening::plugin),
                 combat::plugin,
                 folk::plugin,
                 foes::plugin,

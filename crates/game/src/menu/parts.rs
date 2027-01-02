@@ -2,16 +2,16 @@
 
 use bevy::prelude::*;
 
-use super::pages::{Row, SLOTS_IN_A_ROW, Slotted, Speaker, Speech, Thing};
+use super::pages::{Row, SLOTS_IN_A_ROW, Slotted, Thing};
 use crate::art::{Art, Look, Poses};
 
 const SLOT_SIZE: f32 = 52.0;
 pub(super) const PALE: Color = Color::srgb(0.88, 0.88, 0.84);
-const DIM: Color = Color::srgb(0.56, 0.57, 0.6);
+pub(super) const DIM: Color = Color::srgb(0.56, 0.57, 0.6);
 pub(super) const GOLD: Color = Color::srgb(0.93, 0.79, 0.47);
 /// What makes the picture of something the hero does not have look far away.
 const FAINT: Color = Color::srgba(0.45, 0.47, 0.55, 0.4);
-const BLUE: Color = Color::srgb(0.55, 0.75, 0.95);
+pub(super) const BLUE: Color = Color::srgb(0.55, 0.75, 0.95);
 
 /// A selectable line and its position among the rows of the page.
 #[derive(Component)]
@@ -194,69 +194,4 @@ pub(super) fn hero_picture(
             ..default()
         },
     ));
-}
-
-/// Others speak from the left, the hero from the right.
-pub(super) fn speech_bubble(
-    panel: &mut ChildSpawnerCommands,
-    speech: &Speech,
-    art: &Art,
-    images: &mut Assets<Image>,
-) {
-    let (face, colour, direction, justify) = match speech.speaker {
-        Speaker::Person(person) => (
-            art.people[&person].pose(false, 0),
-            GOLD,
-            FlexDirection::Row,
-            Justify::Left,
-        ),
-        Speaker::Hero(gender, race, class) => (
-            Poses::of(&Look::hero(gender, race, class), images).pose(false, 0),
-            BLUE,
-            FlexDirection::RowReverse,
-            Justify::Right,
-        ),
-    };
-    panel
-        .spawn(Node {
-            width: percent(100),
-            flex_direction: direction,
-            align_items: AlignItems::FlexStart,
-            column_gap: px(14),
-            margin: UiRect::bottom(px(12)),
-            ..default()
-        })
-        .with_children(|line| {
-            line.spawn((
-                ImageNode {
-                    image: face,
-                    // Head and shoulders.
-                    rect: Some(Rect::new(0.0, 0.0, 18.0, 16.0)),
-                    ..default()
-                },
-                Node {
-                    width: px(18 * 4),
-                    height: px(16 * 4),
-                    flex_shrink: 0.0,
-                    border: UiRect::all(px(1)),
-                    ..default()
-                },
-                BackgroundColor(Color::srgb(0.1, 0.11, 0.15)),
-                BorderColor::from(colour),
-            ));
-            line.spawn(Node {
-                flex_direction: FlexDirection::Column,
-                flex_grow: 1.0,
-                flex_basis: px(0),
-                row_gap: px(4),
-                ..default()
-            })
-            .with_children(|column| {
-                for (content, size, colour) in
-                    [(&speech.name, 16.0, colour), (&speech.text, 15.0, PALE)]
-                {
-                    column.spawn(text(content, size, colour, justify));
-                }
-            });
-        });
 }

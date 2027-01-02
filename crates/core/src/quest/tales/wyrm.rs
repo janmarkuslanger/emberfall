@@ -16,11 +16,13 @@ pub const THE_NIGHT_IT_FLEW_OVER: Quest = Quest {
     level: 1,
     offer: &[
         Them(
-            "You there, with the lantern! You came down the north road last night. Then you must have seen it, too.",
+            "You there, with the lantern! There is earth in your hair. If you came down the north road last night, you must have seen it, too.",
         ),
-        You("Something flew over me. It was so large that the stars went out."),
+        You(
+            "Something flew over my grave. It was so large that the stars went out. Then I woke up.",
+        ),
         Them(
-            "Then I am not going mad. It passed over our roofs without a sound. Now there is smoke behind the south field, and nobody here dares to look. Tomas had the watch. Will you ask him what he saw?",
+            "Over your grave. Well, then one of us is mad, and I saw it as well. It passed over our roofs without a sound. Now there is smoke behind the south field, and nobody here dares to look. Tomas had the watch. Will you ask him what he saw?",
         ),
     ],
     accept: "I will ask him.",
@@ -61,11 +63,11 @@ pub const THE_NIGHT_IT_FLEW_OVER: Quest = Quest {
                 &[
                     You("This was lying in the ashes."),
                     Them(
-                        "Put it away. No. Show me again. My grandmother had a name for what wears these: Vharnoth. She said that it sleeps under the peak above Frosthold, and that it will sleep for as long as the stones are silent. I thought that she only wanted us in bed.",
+                        "Put it away. No. Show me again. My grandmother had a name for what wears these: Vharnoth. She said that it sleeps under the peak above Frosthold for as long as the stones are silent, and that its shadow wakes the dead. I thought that she only wanted us in bed.",
                     ),
-                    You("And if it is awake?"),
+                    You("Its shadow fell on me."),
                     Them(
-                        "Then somebody must find out how it was put to sleep the last time. Liora in Pinehollow can read the old stones. I will send her the scale with the morning cart. Go and see her. Tomas is writing to the Thane in Frosthold. And I, I have wolves at my gate, now that the fire has driven them out of the hills.",
+                        "Then it is awake, and somebody must find out how it was put to sleep the last time. Liora in Pinehollow can read the old stones. I will send her the scale with the morning cart. Go and see her. Tomas is writing to the Thane in Frosthold. And I, I have wolves at my gate, now that the fire has driven them out of the hills.",
                     ),
                 ],
                 BlackScale,
