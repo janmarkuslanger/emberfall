@@ -480,11 +480,8 @@ mod tests {
     fn exactly_what_is_followed_has_a_golden_point_and_the_log_opens_there() {
         let mut adventure = adventure();
         adventure.skip_prologue();
-        let quests = [QuestId::FrostBlooms, QuestId::LetterToTheNorth];
-        for quest in quests {
-            adventure.hero.level = 9;
-            assert!(adventure.accept(quest), "{quest:?}");
-        }
+        adventure.hero.level = 9;
+        assert!(adventure.accept(QuestId::FrostBlooms));
         let followed = |adventure: &Adventure| {
             let view = under_way(adventure);
             let marked = view.rows.iter().filter(|row| row.point == Some(true));
@@ -493,20 +490,25 @@ mod tests {
             assert!(view.body.to_lowercase().contains(&marked[0].to_lowercase()));
             marked
         };
-        for quest in quests {
-            adventure.tracked = Some(quest);
-            assert_eq!(followed(&adventure), [quest.info().title]);
-        }
+        adventure.tracked = Some(QuestId::FrostBlooms);
+        assert_eq!(followed(&adventure), ["Frost Blooms"]);
         // Back to the main story, which goes on with a conversation and no quest.
         let story = Some(Action::Follow(None));
-        assert!(
-            under_way(&adventure)
-                .rows
-                .iter()
-                .any(|row| row.action == story)
-        );
+        let offers_story = |adventure: &Adventure| {
+            let view = under_way(adventure);
+            view.rows.iter().any(|row| row.action == story)
+        };
+        assert!(offers_story(&adventure));
         adventure.tracked = None;
         assert_eq!(followed(&adventure), ["The main story"]);
+        // While a part of the story is under way, that is what can be followed.
+        let chapter = QuestId::LetterToTheNorth;
+        assert!(chapter.is_main_story() && adventure.accept(chapter));
+        assert!(!offers_story(&adventure));
+        adventure.tracked = Some(chapter);
+        assert_eq!(followed(&adventure), [chapter.info().title]);
+        adventure.tracked = Some(QuestId::FrostBlooms);
+        assert_eq!(followed(&adventure), ["Frost Blooms"]);
     }
 
     #[test]
