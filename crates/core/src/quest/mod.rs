@@ -758,7 +758,7 @@ impl QuestId {
     }
 
     /// Whether the quest is part of the story that runs from the night the orcs came to Hearthvale to
-    /// the end of their warlord.
+    /// the end of their warlord. The dead belong to it, because he would like them to row for him.
     pub fn is_main_story(self) -> bool {
         fn leads_to(quest: QuestId, goal: QuestId) -> bool {
             quest == goal || goal.info().requires.iter().any(|q| leads_to(quest, *q))

@@ -279,12 +279,47 @@ fn the_main_story_always_says_where_it_goes_on_until_it_ends() {
     assert_eq!(told[0], QuestId::TheNightItFlewOver);
     assert_eq!(told.last(), Some(&QuestId::TheOarbreaker));
     assert!(told.contains(&QuestId::TheBlackWyrm));
-    // What the dead want is a story of its own.
-    assert!(!told.contains(&QuestId::TheFirstMourner));
+    // What the dead want leads to the warlord, who would like them to row for him.
+    assert!(told.contains(&QuestId::WhatTheWyrmWasFor));
+    assert!(told.ends_with(&[
+        QuestId::TheHandsInThePits,
+        QuestId::ThoseWhoFetchThemHome,
+        QuestId::TheFirstMourner,
+        QuestId::TheOarbreaker,
+    ]));
     let levels: Vec<_> = told.iter().map(|quest| quest.info().level).collect();
     assert!(levels.is_sorted(), "{told:?}");
     let main = QuestId::ALL.into_iter().filter(|q| q.is_main_story());
     assert_eq!(told.len(), main.count());
+}
+
+#[test]
+fn nobody_faces_the_warlord_while_the_dead_may_still_row_for_him() {
+    let (pits, mourner) = (QuestId::TheHandsInThePits, QuestId::TheFirstMourner);
+    let warlord = QuestId::TheOarbreaker;
+    let after = |done: &[QuestId]| {
+        let mut journal = Journal::default();
+        journal.skip(QuestId::ThoseWhoFetchThemHome);
+        done.iter().for_each(|quest| journal.skip(*quest));
+        journal
+    };
+    assert!(!after(&[]).is_available(mourner, EXPERT));
+    assert!(after(&[pits]).is_available(mourner, EXPERT));
+    assert!(!after(&[pits]).is_available(warlord, EXPERT));
+    // Both stories stood apart once, so an older save may have seen the end of this one first.
+    assert!(!after(&[mourner]).is_available(warlord, EXPERT));
+    assert!(after(&[pits, mourner]).is_available(warlord, EXPERT));
+}
+
+#[test]
+fn the_story_is_over_with_the_warlord_whatever_an_older_save_has_left_out() {
+    let mut journal = Journal::default();
+    journal.skip(QuestId::TheHandsInThePits);
+    journal.skip(QuestId::TheOarbreaker);
+    assert_eq!(journal.next_chapter(), None);
+    // What is left can still be played.
+    journal.skip(QuestId::ThoseWhoFetchThemHome);
+    assert!(journal.is_available(QuestId::TheFirstMourner, EXPERT));
 }
 
 #[test]

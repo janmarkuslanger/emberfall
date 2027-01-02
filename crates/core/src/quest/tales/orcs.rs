@@ -1,4 +1,5 @@
 //! The war with the orcs: from the iron on the wyrm's neck to the hall of the warlord overseas.
+//! Before its last part, the story goes through "The First Mourner" in `late`.
 
 use super::prelude::*;
 
@@ -622,6 +623,14 @@ pub const THE_HANDS_IN_THE_PITS: Quest = Quest {
                     Them(
                         "Nobody is sleeping. They are sitting in the grass, looking at their feet. Reinmar was the one with the door, did he tell you that? I have thought for two years that he was dead. He says that he had simply been busy.",
                     ),
+                    You("Ghorrak has nobody left to do his work."),
+                    Them(
+                        "That is what I do not like. They had stopped feeding the back row. Reinmar asked who was going to do the digging, and the overseer laughed. The new ones do not eat, he said. They do not sleep. And one can give them an oar, because they have no home to row to.",
+                    ),
+                    You("He wants the dead."),
+                    Them(
+                        "More than two hundred of his ships lie on your beaches, and he does not dare to have anybody row them back. With the dead, he could fetch all forty clans in one night. If there is somebody on your side who can call them, Ghorrak must not get him. His hall can wait for that long.",
+                    ),
                 ],
             )],
         ),
@@ -648,11 +657,11 @@ pub const THE_OARBREAKER: Quest = Quest {
     title: "The Oarbreaker",
     genre: Genre::Bounty,
     giver: Hildegund,
-    requires: &[QuestId::TheHandsInThePits],
-    level: 28,
+    requires: &[QuestId::TheHandsInThePits, QuestId::TheFirstMourner],
+    level: 30,
     offer: &[
         Them(
-            "He has no ships, no iron and nobody to do his work. And what does he do? He has the drums beaten. He is calling in every clan there is, and then he will come. On foot, if he has to.",
+            "He has no ships, no iron and nobody to do his work. He stood on the cliff for three nights and waited for the dead to row in, and not even they have come. And what does he do? He has the drums beaten. He is calling in every clan there is, and then he will come. On foot, if he has to.",
         ),
         You("Then I will be there before them."),
         Them(
