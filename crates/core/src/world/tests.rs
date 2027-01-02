@@ -110,6 +110,13 @@ fn everything_outdoors_can_be_reached_on_foot() {
         let farms = farms.filter(|place| place.kind == PlaceKind::Farm).count();
         assert!(apples.count() > 3 * farms, "seed {seed}: too few apples");
         assert_eq!(map.horses.len(), 2 * farms, "seed {seed}");
+        // People have to go home somewhere, so no house may be missing.
+        for (building, ..) in PlaceId::ALL.into_iter().flat_map(BuildingId::all_in) {
+            let id = AreaId::Interior(building);
+            let is_there = map.portals.iter().any(|portal| portal.to == id);
+            let is_in_a_city = building.surroundings() != AreaId::Outdoors;
+            assert!(is_there || is_in_a_city, "seed {seed}: no {building:?}");
+        }
     }
 }
 
@@ -246,15 +253,62 @@ fn bodies_stop_at_walls_slide_along_them_and_never_tunnel() {
 }
 
 #[test]
+fn ways_on_foot_lead_around_walls_step_by_step() {
+    let mut map = outdoors(1);
+    let (x, y) = PlaceId::Hearthvale.info().tile;
+    for dy in -3..=3 {
+        map.place(PropKind::Boulder, (x + 2, y + dy));
+    }
+    let (from, to) = ((x, y), (x + 4, y));
+    let way = map.path(from, to).expect("a way around");
+    assert!(way.len() > 4 && way.last() == Some(&to));
+    let mut at = from;
+    for tile in way {
+        assert_eq!((tile.0 - at.0).abs() + (tile.1 - at.1).abs(), 1);
+        assert!(!map.is_solid(tile.0, tile.1));
+        at = tile;
+    }
+    assert_eq!(map.path(from, from), Some(vec![]));
+    assert_eq!(map.path((0, 0), from), None, "nobody crosses the sea");
+}
+
+#[test]
 fn nobody_roams_near_people_on_solid_ground_or_indoors() {
     let map = outdoors(3);
-    assert_eq!(map.roaming_foe(PlaceId::Hearthvale.info().tile, 0.1), None);
-    assert_eq!(map.roaming_foe((0, 0), 0.1), None);
+    for daytime in Daytime::ALL {
+        let village = PlaceId::Hearthvale.info().tile;
+        assert_eq!(map.roaming_foe(village, 0.1, daytime), None);
+        assert_eq!(map.roaming_foe((0, 0), 0.1, daytime), None);
+    }
     let city = AreaMap::generate(3, AreaId::City(PlaceId::Aldermark));
     let (width, height) = city.size();
     for tile in (0..height).flat_map(|y| (0..width).map(move |x| (x, y))) {
-        assert_eq!(city.roaming_foe(tile, 0.1), None);
+        assert_eq!(city.roaming_foe(tile, 0.1, Daytime::Night), None);
     }
+}
+
+#[test]
+fn bandits_sleep_by_night_and_the_dead_do_not() {
+    let map = outdoors(3);
+    let tiles = (0..SIZE).step_by(9);
+    let tiles: Vec<_> = tiles
+        .flat_map(|y| (0..SIZE).step_by(9).map(move |x| (x, y)))
+        .collect();
+    let count = |daytime, wanted: &[FoeKind]| {
+        let roaming = tiles.iter().enumerate().filter_map(|(i, tile)| {
+            let roll = (i % 20) as f32 / 20.0;
+            map.roaming_foe(*tile, roll, daytime)
+        });
+        roaming.filter(|foe| wanted.contains(foe)).count()
+    };
+    let bandits = [FoeKind::Bandit, FoeKind::BanditArcher];
+    assert!(count(Daytime::Day, &bandits) > 100);
+    assert_eq!(count(Daytime::Night, &bandits), 0);
+    let prowlers = [FoeKind::Wolf, FoeKind::Wight];
+    assert!(count(Daytime::Night, &prowlers) > count(Daytime::Day, &prowlers));
+    let dead = [FoeKind::Wight];
+    assert!(count(Daytime::Night, &dead) > count(Daytime::Day, &dead));
+    assert!(count(Daytime::Day, &prowlers) > 100);
 }
 
 #[test]

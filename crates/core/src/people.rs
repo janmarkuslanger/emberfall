@@ -3,6 +3,7 @@ mod elarion;
 mod finds;
 mod frosthold;
 mod greywater;
+mod habits;
 mod highspire;
 mod ironmoor;
 mod late;
@@ -10,7 +11,10 @@ mod qaresh;
 mod saltmere;
 mod traitors;
 
+pub use habits::{Berth, absence, spare_beds};
+
 use crate::catalogue::catalogue;
+use crate::daytime::Daytime;
 use crate::hero::{Attribute, Gender, Race};
 use crate::places::{PlaceId, PlaceKind};
 use crate::quest::{Journal, QuestId};
@@ -71,7 +75,28 @@ pub const HEALTH_POTION_PRICE: u32 = 18;
 pub const MANA_POTION_PRICE: u32 = 15;
 
 /// What people without a name have to say. `pick` chooses among the lines that fit the area.
-pub fn small_talk(area: AreaId, pick: usize) -> &'static str {
+pub fn small_talk(area: AreaId, pick: usize, daytime: Daytime) -> &'static str {
+    const NIGHT: [&str; 6] = [
+        "Everybody decent is asleep. I do not know what that makes the two of us.",
+        "Knock all you like. Until it is light there is the inn, and there is the cold.",
+        "I do not sleep. I have tried it. It was full of people.",
+        "Something howled by the gate just now. I have decided that it was a dog.",
+        "If you are looking for somebody, come back when it is light. They will not thank you now.",
+        "The wolves come closer by night, and so do the ones that are not wolves.",
+    ];
+    if daytime == Daytime::Night && !matches!(area, AreaId::Interior(_)) {
+        return NIGHT[pick / 7 % NIGHT.len()];
+    }
+    const EVENING: [&str; 5] = [
+        "I am on my way home. So should you be, if you have one.",
+        "Once it is dark, nobody here opens a door. Not even to me, and I live here.",
+        "The traders are packing up. They do not like to count coins by candle.",
+        "Ask at the inn if you need a bed. They never close. I think they have lost the key.",
+        "Whatever you want from people, want it before they go to bed.",
+    ];
+    if daytime == Daytime::Evening && pick % 3 == 1 {
+        return EVENING[pick / 3 % EVENING.len()];
+    }
     const CITY: [&str; 6] = [
         "Stay inside the walls after dark. That is all the wisdom I have.",
         "They say the roads are worse than last winter. They say that every winter.",

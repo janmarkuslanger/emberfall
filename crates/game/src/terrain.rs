@@ -4,13 +4,15 @@ use std::collections::{HashMap, HashSet};
 
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
+use emberfall_core::daytime::{Bedding, is_between, sunlight};
 use emberfall_core::noise::hash_unit;
 use emberfall_core::world::{CHUNK, Ground, HEARTH, Prop, PropKind, SIZE, TILE, tile_at};
 
 use crate::actor::standing_at;
 use crate::art::{Art, Canvas, Finish, Rgb, shade};
 use crate::folk::Interactable;
-use crate::light::Light;
+use crate::light::{LIGHTS_OUT, Light};
+use crate::routines::is_free_bed;
 use crate::{Country, Land, Play, Scene, Session};
 
 /// Chunks kept around the hero in every direction.
@@ -32,7 +34,10 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<LoadedChunks>()
         .init_resource::<Picked>()
         .add_systems(OnEnter(Scene::World), (unroll, stream_chunks).chain())
-        .add_systems(Update, stream_chunks.in_set(Play::Present));
+        .add_systems(
+            Update,
+            (stream_chunks, tend_lights).chain().in_set(Play::Present),
+        );
 }
 
 fn unroll(
@@ -120,11 +125,20 @@ fn spawn_chunk(
                 } else {
                     prop_image(land, art, prop)
                 };
+                let unlit = art.unlit.get(&image.id()).cloned();
                 let mut entity = parent.spawn((
-                    Sprite::from_image(image),
+                    Sprite::from_image(image.clone()),
                     Anchor::BOTTOM_CENTER,
                     prop_transform(prop),
                 ));
+                if let Some(unlit) = unlit {
+                    entity.insert(Windows {
+                        lit: image,
+                        unlit,
+                        sleeps: is_home(prop.kind),
+                        early: hash_unit(1, prop.tile.0, prop.tile.1) * 0.8,
+                    });
+                }
                 if let Some(light) = prop_light(prop.kind) {
                     entity.insert(light);
                 }
@@ -133,6 +147,9 @@ fn spawn_chunk(
                 }
                 if prop.kind == PropKind::AppleTree && !is_bare {
                     entity.insert(Interactable::AppleTree(prop.tile));
+                }
+                if let Some(bedding) = bedding(land, prop) {
+                    entity.insert(Interactable::Rest(bedding));
                 }
             }
         })
@@ -147,6 +164,41 @@ fn prop_image(land: &Land, art: &Art, prop: &Prop) -> Handle<Image> {
     local.unwrap_or(&art.props[&prop.kind]).clone()
 }
 
+/// Lights behind the windows of a building, or in a lamp.
+#[derive(Component)]
+struct Windows {
+    lit: Handle<Image>,
+    unlit: Handle<Image>,
+    /// Whether they go out when people go to bed.
+    sleeps: bool,
+    /// By how many hours this one is ahead of the others.
+    early: f32,
+}
+
+/// Where people live or work who sleep by night.
+fn is_home(kind: PropKind) -> bool {
+    matches!(
+        kind,
+        PropKind::House | PropKind::TownHouse | PropKind::Shop | PropKind::Smithy
+    )
+}
+
+/// Lights are lit at dusk, one after the other.
+fn tend_lights(session: Res<Session>, mut windows: Query<(&Windows, &mut Sprite)>) {
+    for (windows, mut sprite) in &mut windows {
+        let hour = session.hour() + windows.early;
+        let is_dark = sunlight(hour % 24.0) < 0.9;
+        let image = if is_dark && !(windows.sleeps && is_between(hour % 24.0, LIGHTS_OUT)) {
+            &windows.lit
+        } else {
+            &windows.unlit
+        };
+        if sprite.image != *image {
+            sprite.image = image.clone();
+        }
+    }
+}
+
 fn prop_transform(prop: &Prop) -> Transform {
     let (width, _) = prop.kind.footprint();
     let x = (prop.tile.0 as f32 + width as f32 / 2.0) * TILE;
@@ -158,12 +210,23 @@ fn prop_transform(prop: &Prop) -> Transform {
     }
 }
 
+/// Whether the hero can sleep on something, or next to it.
+fn bedding(land: &Land, prop: &Prop) -> Option<Bedding> {
+    match prop.kind {
+        PropKind::Campfire => Some(Bedding::Fire),
+        PropKind::Haystack => Some(Bedding::Hay),
+        PropKind::Bed => is_free_bed(land, prop.tile).then_some(Bedding::Bed),
+        _ => None,
+    }
+}
+
 fn prop_light(kind: PropKind) -> Option<Light> {
     const WARM: Rgb = [255, 176, 92];
     Some(match kind {
         PropKind::Campfire => Light::flickering(100.0, WARM),
         PropKind::Lamp => Light::steady(92.0, [255, 206, 130]),
         PropKind::Barn | PropKind::Warehouse => return None,
+        home if is_home(home) => Light::window(58.0, WARM),
         building if building.is_building() => Light::steady(58.0, WARM),
         PropKind::Hearth => Light::flickering(120.0, WARM),
         PropKind::Forge => Light::flickering(100.0, [255, 130, 60]),

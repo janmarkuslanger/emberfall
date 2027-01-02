@@ -15,7 +15,7 @@ const HOMES: [Plan; 3] = [
         "##########",
         "#H..S.b..#",
         "#........#",
-        "#......B.#",
+        "#B.....B.#",
         "#.R......#",
         "#......S.#",
         "#.t.T.t..#",
@@ -26,7 +26,7 @@ const HOMES: [Plan; 3] = [
         "############",
         "#..S..H..S.#",
         "#B.........#",
-        "#....R.....#",
+        "#....R....B#",
         "#..........#",
         "#.tT.t..C.x#",
         "#b......C.b#",
@@ -36,7 +36,7 @@ const HOMES: [Plan; 3] = [
         "#########",
         "#S.H..S.#",
         "#.......#",
-        "#......B#",
+        "#B.....B#",
         "#..R....#",
         "#.tT.t..#",
         "#b......#",
@@ -204,6 +204,32 @@ pub fn entry(building: BuildingId) -> (i32, i32) {
     marks(plan(building))
         .find(|(mark, _)| *mark == 'D')
         .map_or((MARGIN + 1, MARGIN + 1), |(_, (x, y))| (x, y + 1))
+}
+
+/// The tiles of the beds in a building.
+pub fn beds(building: BuildingId) -> Vec<(i32, i32)> {
+    let beds = marks(plan(building)).filter(|(mark, _)| *mark == 'B');
+    beds.map(|(_, tile)| tile).collect()
+}
+
+/// Where people can sleep on the floor of a building. Everybody takes two tiles there.
+pub fn floor_space(building: BuildingId) -> Vec<(i32, i32)> {
+    let plan = plan(building);
+    let (_, door) = entry(building);
+    let taken: HashSet<_> = marks(plan)
+        .filter_map(|(mark, tile)| Some(footprint(furniture(mark)?, tile)))
+        .flatten()
+        .collect();
+    marks(plan)
+        .filter(|(mark, (x, y))| *mark == '.' && y % 2 == 0 && x % 3 == 0)
+        .map(|(_, tile)| tile)
+        // Nobody lies in front of the door, or behind something.
+        .filter(|(_, y)| *y > door + 1)
+        .filter(|(x, y)| {
+            let mut around = [(0, 0), (1, 0), (0, -1), (1, -1)].into_iter();
+            around.all(|(dx, dy)| !taken.contains(&(x + dx, y + dy)))
+        })
+        .collect()
 }
 
 pub(super) fn generate(seed: u64, building: BuildingId) -> AreaMap {

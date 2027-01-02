@@ -2,8 +2,10 @@
 
 use bevy::camera::ScalingMode;
 use bevy::prelude::*;
-use emberfall_core::world::{TILE, Weather, tile_at};
+use emberfall_core::daytime::Daytime;
+use emberfall_core::world::{AreaId, TILE, Weather, tile_at};
 
+use crate::hud::Toasts;
 use crate::player::Player;
 use crate::{Land, Play, Scene, Session};
 
@@ -75,8 +77,20 @@ fn keep_inside(at: f32, half_view: f32, size: f32) -> f32 {
     }
 }
 
-fn pass_time(time: Res<Time>, mut session: ResMut<Session>) {
+fn pass_time(time: Res<Time>, mut session: ResMut<Session>, mut toasts: ResMut<Toasts>) {
+    let before = session.daytime();
     session.pass_time(time.delta_secs());
+    let now = session.daytime();
+    // Nobody sees the sky from the bottom of a cave.
+    if now == before || matches!(session.area, AreaId::Cave(_)) {
+        return;
+    }
+    match now {
+        Daytime::Morning => toasts.push("The sun rises"),
+        Daytime::Day => {}
+        Daytime::Evening => toasts.push("The sun goes down"),
+        Daytime::Night => toasts.push("Night falls"),
+    }
 }
 
 /// Snow falls in the north, ash in the Ashlands.

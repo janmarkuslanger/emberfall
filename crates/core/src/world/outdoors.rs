@@ -225,11 +225,10 @@ fn grow_wilds(map: &mut AreaMap, ways: &Mask) {
 
 fn furnish(map: &mut AreaMap, place: PlaceId, ways: &Mask) {
     let info = place.info();
-    // The buildings of a farm and the stone of a standing stone are the point of their places.
+    // People live in the buildings, and the stone of a standing stone is the point of its place.
     // Anything else gives way to a road that happens to enter there.
     let stands = |kind: PropKind| {
-        matches!(kind, PropKind::StandingStone | PropKind::CaveMouth)
-            || (matches!(info.kind, PlaceKind::Farm | PlaceKind::Cabin) && kind.is_building())
+        matches!(kind, PropKind::StandingStone | PropKind::CaveMouth) || kind.is_building()
     };
     let mut buildings = BuildingId::all_in(place).into_iter();
     for (kind, offset) in layout::furniture(info.kind) {

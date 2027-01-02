@@ -3,6 +3,7 @@
 use bevy::prelude::*;
 use emberfall_core::adventure::Progress;
 use emberfall_core::adventure::Spoil;
+use emberfall_core::daytime::clock_face;
 use emberfall_core::places::PlaceId;
 use emberfall_core::quest::{Event, Goal, QuestId};
 use emberfall_core::skill::SkillId;
@@ -83,6 +84,7 @@ enum Label {
     Mana,
     Status,
     Pack,
+    Clock,
     Quest,
     Prompt,
     Toasts,
@@ -226,6 +228,7 @@ fn spawn(mut commands: Commands) {
             },
         ))
         .with_children(|parent| {
+            parent.spawn((label(Label::Clock, 15.0, pale, Justify::Right), plate()));
             parent.spawn(minimap());
             parent.spawn((label(Label::Quest, 14.0, gold, Justify::Right), plate()));
         });
@@ -299,6 +302,10 @@ fn update_labels(
                 controls.label(Control::ManaPotion),
                 hero.mana_potions
             ),
+            Label::Clock => {
+                let daytime = session.daytime().label();
+                format!("{daytime}  {}", clock_face(session.hour()))
+            }
             Label::Quest => session
                 .tracked
                 .map(|quest| quest_marker(&session, quest))

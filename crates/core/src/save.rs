@@ -4,16 +4,19 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::adventure::{Adventure, DAY_LENGTH};
+use crate::adventure::Adventure;
+use crate::daytime::DAY_LENGTH;
 use crate::places::PlaceId;
 use crate::world::{AreaId, HEARTH, SEA, TILE, tile_at};
 
-pub const VERSION: u32 = 7;
+pub const VERSION: u32 = 8;
 /// Version 4 added stages and items to the journal; what older files lack is filled in. Version 5
 /// has a larger world, so positions in older files are moved. Version 6 begins with a prologue, which
 /// heroes from older files have behind them. Version 7 has the sea around the land, which moves
-/// everything outdoors once more.
+/// everything outdoors once more. Version 8 has longer days.
 const OLDEST: u32 = 3;
+
+const DAY_LENGTH_BEFORE_8: f32 = 600.0;
 
 #[derive(Serialize)]
 struct SaveFile<'a> {
@@ -84,6 +87,11 @@ pub fn from_json(text: &str) -> Result<Adventure, SaveError> {
     }
     if header.version < 6 {
         body.adventure.skip_prologue();
+    }
+    if header.version < 8 {
+        // It stays the same time of day.
+        body.adventure.clock *= DAY_LENGTH / DAY_LENGTH_BEFORE_8;
+        body.adventure.clock %= DAY_LENGTH;
     }
     body.adventure.catch_up();
     Ok(body.adventure)
@@ -298,6 +306,16 @@ mod tests {
             let there = (old.position.0 + moved, old.position.1 + moved);
             assert_eq!(loaded.position, there);
         }
+    }
+
+    #[test]
+    fn a_file_from_before_the_days_were_longer_keeps_its_time_of_day() {
+        let mut old = adventure();
+        old.clock = 300.0;
+        let text = to_json(&old).unwrap();
+        let mut file: serde_json::Value = serde_json::from_str(&text).unwrap();
+        file["version"] = 7.into();
+        assert_eq!(from_json(&file.to_string()).unwrap().hour(), 12.0);
     }
 
     #[test]

@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::boat::Fleet;
+use crate::daytime::DAY_LENGTH;
 use crate::foe::FoeKind;
 use crate::hero::{Attribute, BLESSING_POINTS, Hero};
 use crate::people::{HEALTH_POTION_PRICE, MANA_POTION_PRICE, PersonId, small_talk};
@@ -14,9 +15,6 @@ use crate::weapon::WeaponId;
 use crate::world::{
     AreaId, Portal, distance, nearest_village, outdoors_position, refuge, tile_at, tile_centre,
 };
-
-/// Length of a full day in seconds of play.
-pub const DAY_LENGTH: f32 = 600.0;
 
 /// How many tiles away people still hear of something.
 const NEWS_TRAVELS: f32 = 700.0;
@@ -280,7 +278,7 @@ impl Adventure {
     /// lies around in the country and begins a quest.
     pub fn hearsay(&self, pick: usize) -> String {
         let rumour = pick.is_multiple_of(3).then(|| self.rumour()).flatten();
-        rumour.unwrap_or_else(|| small_talk(self.area, pick).into())
+        rumour.unwrap_or_else(|| small_talk(self.area, pick, self.daytime()).into())
     }
 
     fn rumour(&self) -> Option<String> {
@@ -471,11 +469,17 @@ mod tests {
         let mut adventure = adventure(Class::Mage);
         adventure.area = AreaId::City(PlaceId::Highspire);
         // Nothing for somebody without experience.
-        assert_eq!(adventure.hearsay(0), small_talk(adventure.area, 0));
+        assert_eq!(
+            adventure.hearsay(0),
+            small_talk(adventure.area, 0, adventure.daytime())
+        );
         adventure.hero.level = 30;
         let rumour = adventure.hearsay(0);
-        assert_ne!(rumour, small_talk(adventure.area, 0));
-        assert_eq!(adventure.hearsay(1), small_talk(adventure.area, 1));
+        assert_ne!(rumour, small_talk(adventure.area, 0, adventure.daytime()));
+        assert_eq!(
+            adventure.hearsay(1),
+            small_talk(adventure.area, 1, adventure.daytime())
+        );
         // Once found, it is no longer news.
         let finds: Vec<_> = adventure
             .journal
@@ -485,6 +489,9 @@ mod tests {
         for quest in finds {
             assert!(adventure.accept(quest));
         }
-        assert_eq!(adventure.hearsay(0), small_talk(adventure.area, 0));
+        assert_eq!(
+            adventure.hearsay(0),
+            small_talk(adventure.area, 0, adventure.daytime())
+        );
     }
 }

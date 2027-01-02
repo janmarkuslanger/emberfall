@@ -15,13 +15,14 @@ mod sea;
 pub use area::{AreaId, BuildingId, Portal};
 pub use cave::chamber;
 pub use climate::{HEARTH, Region, is_open_sea};
-pub use interior::entry;
+pub use interior::{beds, entry, floor_space};
 pub use outdoors::wayside;
 pub use props::{Ground, Prop, PropKind};
 pub use sea::{HARBOURS, HULL, Harbour, ISLANDS};
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet, VecDeque};
 
+use crate::daytime::Daytime;
 use crate::foe::FoeKind;
 use crate::people::PersonId;
 use crate::places::{PlaceId, PlaceKind};
@@ -243,8 +244,9 @@ impl AreaMap {
         (bottom..=top).all(|ty| (left..=right).all(|tx| !self.is_solid(tx, ty)))
     }
 
-    /// The common foe that roams the given tile, if any. `roll` is uniform in `0.0..1.0`.
-    pub fn roaming_foe(&self, tile: (i32, i32), roll: f32) -> Option<FoeKind> {
+    /// The common foe that roams the given tile, if any. `roll` is uniform in `0.0..1.0`. People
+    /// sleep by night, and what is dead does not.
+    pub fn roaming_foe(&self, tile: (i32, i32), roll: f32, daytime: Daytime) -> Option<FoeKind> {
         if self.id != AreaId::Outdoors || self.is_solid(tile.0, tile.1) {
             return None;
         }
@@ -261,7 +263,22 @@ impl AreaMap {
             _ => rare,
         };
         use FoeKind::*;
-        Some(match self.ground(tile.0, tile.1) {
+        let ground = self.ground(tile.0, tile.1);
+        if daytime == Daytime::Night {
+            return Some(match ground {
+                Ground::Forest | Ground::Grass | Ground::Road => pick(Wolf, Wolf, Wight),
+                Ground::Gloom => pick(Spider, Wight, Wolf),
+                Ground::Amber => pick(Wolf, Bear, Wight),
+                Ground::Steppe => pick(Wolf, Wight, Bear),
+                Ground::Dune => pick(Scorpion, Scorpion, Wight),
+                Ground::Scree => pick(Wolf, Wight, Wight),
+                Ground::Mire => pick(Drowned, Drowned, Wight),
+                Ground::Ash => pick(EmberFiend, Wight, EmberFiend),
+                Ground::Tundra | Ground::Snow => pick(Wight, Wolf, Wight),
+                _ => return None,
+            });
+        }
+        Some(match ground {
             Ground::Forest | Ground::Grass | Ground::Road => pick(Wolf, Bandit, BanditArcher),
             Ground::Gloom => pick(Spider, Wolf, Wight),
             Ground::Amber => pick(Wolf, Spider, Bear),
@@ -311,6 +328,32 @@ impl AreaMap {
                 self.cells[i] = cell;
             }
         }
+    }
+
+    /// The shortest way on foot between two tiles that are not far apart, without the first one.
+    pub fn path(&self, from: (i32, i32), to: (i32, i32)) -> Option<Vec<(i32, i32)>> {
+        // Further than that, nobody goes for a bed.
+        const DETOUR: i32 = 24;
+        let (left, right) = (from.0.min(to.0) - DETOUR, from.0.max(to.0) + DETOUR);
+        let (bottom, top) = (from.1.min(to.1) - DETOUR, from.1.max(to.1) + DETOUR);
+        // Searching from the goal leaves the way already in the right order.
+        let mut next = HashMap::from([(to, to)]);
+        let mut open = VecDeque::from([to]);
+        while let Some((x, y)) = open.pop_front() {
+            if (x, y) == from {
+                let onward = |tile: &(i32, i32)| (*tile != to).then(|| next[tile]);
+                return Some(std::iter::successors(Some(from), onward).skip(1).collect());
+            }
+            for tile in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
+                let is_near = (left..=right).contains(&tile.0) && (bottom..=top).contains(&tile.1);
+                let is_open = tile == from || !self.is_solid(tile.0, tile.1);
+                if is_near && is_open && !next.contains_key(&tile) {
+                    next.insert(tile, (x, y));
+                    open.push_back(tile);
+                }
+            }
+        }
+        None
     }
 
     /// The closest tile to a wished one where something can be put without blocking a door.

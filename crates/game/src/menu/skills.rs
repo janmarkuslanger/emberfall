@@ -127,8 +127,22 @@ pub fn learned(teacher: PersonId, skill: SkillId) -> Page {
     Page::Notice(text, Some(Box::new(Page::Talk(teacher))))
 }
 
-pub fn stolen(person: PersonId, spoils: Option<&[Spoil]>) -> Page {
+/// Where the hero stands again after looking at something else.
+fn beside(person: PersonId, adventure: &Adventure) -> Page {
+    if adventure.is_asleep(person) {
+        Page::Asleep(person)
+    } else {
+        Page::Talk(person)
+    }
+}
+
+pub fn stolen(person: PersonId, spoils: Option<&[Spoil]>, adventure: &Adventure) -> Page {
     let text = match spoils {
+        None if adventure.is_asleep(person) => {
+            "They turn over in their sleep, right onto the purse. You stand there and count to a \
+                 hundred before you breathe again."
+                .into()
+        }
         None => {
             "Your fingers touch the purse, and a hand closes over it. You scratch your arm and \
                  talk about the weather."
@@ -142,7 +156,7 @@ pub fn stolen(person: PersonId, spoils: Option<&[Spoil]>) -> Page {
             )
         }
     };
-    Page::Notice(text, Some(Box::new(Page::Talk(person))))
+    Page::Notice(text, Some(Box::new(beside(person, adventure))))
 }
 
 #[cfg(test)]

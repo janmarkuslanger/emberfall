@@ -14,18 +14,19 @@ use bevy::time::TimeUpdateStrategy;
 use emberfall::{
     Control, EmberfallPlugin, Foe, Menu, Page, Player, Saves, Scene, Session, Slot, Strike,
 };
+use emberfall_core::daytime::{Bedding, Daytime, HOUR};
 use emberfall_core::foe::FoeKind;
 use emberfall_core::hero::Class;
 use emberfall_core::noise::Rng;
 use emberfall_core::people::PersonId;
-use emberfall_core::places::PlaceId;
+use emberfall_core::places::{PlaceId, PlaceKind};
 use emberfall_core::quest::{Deed, Goal, QuestId, QuestState, Source, Spot, Task};
 use emberfall_core::remains::Trophy;
 use emberfall_core::skill::SkillId;
 use emberfall_core::theft::{Pocket, STRONGBOXES};
 use emberfall_core::world::distance;
 use emberfall_core::world::{
-    AreaId, AreaMap, BuildingId, Ground, Harbour, PropKind, nearest_village, refuge,
+    AreaId, AreaMap, BuildingId, CHUNK, Ground, Harbour, PropKind, nearest_village, refuge,
     settlement_area, settlement_centre, tile_centre,
 };
 
@@ -360,6 +361,129 @@ fn the_world_stands_still_while_a_menu_is_open() {
     game.press(KeyCode::KeyI);
     game.wait(30);
     assert!(game.hero_position().y < before.y);
+}
+
+/// Goes on at another hour of the day, in the same place.
+fn skip_to_hour(game: &mut Game, hour: f32) {
+    let world = game.app.world_mut();
+    world.resource_mut::<Session>().clock = hour * HOUR;
+    world.resource_mut::<NextState<Scene>>().set(Scene::Loading);
+    game.wait(5);
+}
+
+#[test]
+fn people_go_to_bed_by_night_and_get_up_in_the_morning() {
+    let person = PersonId::Maren;
+    let mut game = Game::start("bedtime");
+    game.begin();
+    let (asleep_from, awake_from) = person.sleep().unwrap();
+    let (x, y) = tile_centre(person.tile());
+    // Shortly before bedtime she is where she always is.
+    skip_to_hour(&mut game, asleep_from as f32 - 0.02);
+    game.teleport((x, y - 12.0));
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), Some(Page::Talk(person)));
+    game.press(KeyCode::Escape);
+    // She takes her time to get home, but then she is gone.
+    game.wait(1500);
+    game.teleport((x, y - 12.0));
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), None);
+
+    let (area, bed) = person.sleeps_at().expect("a bed");
+    assert_ne!(area, AreaId::Outdoors);
+    let goal = Goal {
+        area,
+        tile: bed,
+        place: person.info().home,
+    };
+    travel_to(&mut game, goal);
+    skip_to_hour(&mut game, awake_from as f32 - 0.02);
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), Some(Page::Asleep(person)));
+    game.press(KeyCode::Escape);
+    // She gets up, and walks out of her own house.
+    game.wait(700);
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), None);
+    game.pass_door_to(AreaId::Outdoors);
+    game.teleport((x, y - 12.0));
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), Some(Page::Talk(person)));
+}
+
+#[test]
+fn doors_are_locked_by_night_unless_one_can_pick_them() {
+    let mut game = Game::start("doors");
+    game.begin();
+    let home = BuildingId::find(PlaceId::Hearthvale, PropKind::House).unwrap();
+    let home = AreaId::Interior(home);
+    skip_to_hour(&mut game, 23.0);
+    game.teleport(tile_centre(home.doorstep()));
+    game.press(KeyCode::KeyE);
+    game.wait(30);
+    assert_eq!(game.session().area, AreaId::Outdoors);
+    let mut session = game.app.world_mut().resource_mut::<Session>();
+    session.hero.skills.insert(SkillId::Lockpicking, 1);
+    game.pass_door_to(home);
+    // Nobody is locked in.
+    game.pass_door_to(AreaId::Outdoors);
+}
+
+#[test]
+fn a_bed_at_the_inn_brings_the_morning() {
+    let mut game = Game::start("inn");
+    game.begin();
+    travel_to(&mut game, goal_of(PersonId::Hedda));
+    skip_to_hour(&mut game, 23.0);
+    let mut session = game.app.world_mut().resource_mut::<Session>();
+    (session.hero.gold, session.hero.health) = (100, 1.0);
+    game.app
+        .world_mut()
+        .resource_mut::<Menu>()
+        .open(Page::Rest(Bedding::Inn));
+    game.wait(2);
+    game.press(KeyCode::Enter);
+    game.wait(5);
+    assert_eq!((game.scene(), game.page()), (Scene::World, None));
+    let hour = game.session().hour();
+    assert!((6.0..6.1).contains(&hour), "{hour}");
+    let hero = &game.session().hero;
+    assert!(hero.gold < 100 && hero.health > hero.max_health() * 0.9);
+}
+
+#[test]
+fn nobody_sleeps_by_a_fire_with_a_wolf_around() {
+    let mut game = Game::start("fire");
+    game.begin();
+    // Roads leave no room for a fire in some villages.
+    let map = map_of(game.session().seed, AreaId::Outdoors);
+    let settled = PlaceId::ALL.into_iter().filter(|place| {
+        let kind = place.info().kind;
+        matches!(kind, PlaceKind::Village | PlaceKind::Hamlet)
+    });
+    let (x, y) = settled
+        .flat_map(|place| {
+            let (x, y) = place.info().tile;
+            let chunk = (x / CHUNK, y / CHUNK);
+            let around = (-1..=1).flat_map(move |dx| (-1..=1).map(move |dy| (dx, dy)));
+            around.map(move |(dx, dy)| (chunk.0 + dx, chunk.1 + dy))
+        })
+        .flat_map(|chunk| map.props_in_chunk(chunk))
+        .find(|prop| prop.kind == PropKind::Campfire)
+        .expect("a fire")
+        .tile;
+    let fire = tile_centre((x, y - 1));
+    game.teleport(fire);
+    let at = Vec2::from(fire) - Vec2::Y * 60.0;
+    let wolf = Foe::new(FoeKind::Wolf, at, 1.0);
+    let place = Transform::from_translation(at.extend(0.0));
+    let wolf = game.app.world_mut().spawn((wolf, place)).id();
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), None);
+    game.app.world_mut().despawn(wolf);
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), Some(Page::Rest(Bedding::Fire)));
 }
 
 #[test]
@@ -909,6 +1033,8 @@ fn travel_to(game: &mut Game, goal: Goal) {
     session.area = goal.area;
     session.position = tile_centre(map.free_near(goal.tile));
     session.hero.health = 1.0e6;
+    // Everybody is up at that hour, and every door is open.
+    session.clock = 17.0 * HOUR;
     world.resource_mut::<NextState<Scene>>().set(Scene::Loading);
     game.wait(5);
     let world = game.app.world_mut();
@@ -1272,7 +1398,7 @@ fn walk_until(game: &mut Game, happened: impl Fn(&mut Game) -> bool) {
 fn open_country(game: &mut Game) -> (i32, i32) {
     let map = map_of(game.session().seed, AreaId::Outdoors);
     let is_free = |(x, y): (i32, i32)| {
-        map.roaming_foe((x, y), 0.5).is_some()
+        map.roaming_foe((x, y), 0.5, Daytime::Day).is_some()
             && (-1..=1).all(|dx| (-9..=9).all(|dy| !map.is_solid(x + dx, y + dy)))
             && PlaceId::ALL.into_iter().all(|place| {
                 let (px, py) = place.info().tile;

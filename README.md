@@ -37,6 +37,13 @@ you come back to its harbour without it, somebody has rowed it home. Companions 
 Four islands lie out there that only a boat leads to. The map leaves the waters around them dark until you
 have been there.
 
+## Day and night
+
+A day lasts half an hour, and the clock in the top right corner shows the time. People have a life of
+their own: they work, go home and sleep, and so do most of the things that want to kill you. Nobody
+tells you who is up when. Look at the windows, listen to the people in the street and remember where
+you have knocked in vain. If you have to wait for the morning, there are inns, hay and campfires.
+
 ## Quests
 
 There are more than 180 quests, and every city has its own. Some are short: kill, fetch, deliver. Others are
@@ -142,7 +149,7 @@ it is learned and with a golden frame while it can be deepened; choose one to se
 | Iron Skin   | Ironmoor              | 3     | Less damage taken                         |
 | Quick Step  | Ironmoor              | 2     | Dash again sooner                         |
 | Discipline  | Highspire             | 2     | Attributes grow faster                    |
-| Lockpicking | Hearthvale            | 1     | Opens strongboxes in cities and villages  |
+| Lockpicking | Hearthvale            | 1     | Opens strongboxes and locked doors        |
 | Sneaking    | Trapper's Cabin       | 3     | Foes notice you later                     |
 | Ambush      | Warden's Lodge        | 3     | More damage to foes that suspect nothing  |
 | Persuasion  | Kestrel Ford          | 3     | Quests pay more gold                      |
@@ -174,7 +181,7 @@ Trails that leave the roads show as gaps between the trees. They lead to places 
 | J or left mouse  | Attack (hold)              |
 | Mouse            | Aim blades                 |
 | Left Shift       | Dash, untouchable meanwhile |
-| E                | Talk, open, pick, search, enter and leave, board a boat |
+| E                | Talk, open, pick, search, sleep, enter and leave, board a boat |
 | 1-9              | Switch weapon              |
 | Q / R            | Health / mana potion       |
 | I / L / M        | Pack / quest log / map     |
