@@ -77,9 +77,9 @@ h1 { margin-left: -.03em; color: var(--gold); font-family: var(--logo); font-wei
 .lands button:hover img, .lands [aria-pressed=true] img { opacity: 1; }
 .lands [aria-pressed=true] img { box-shadow: 0 0 0 3px var(--gold); }
 .far { position: relative; display: flex; margin-top: 40px; }
-.far img { width: 20%; height: clamp(110px, 11vw, 190px); object-fit: cover; image-rendering: pixelated; }
-.far::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0b0d13, #0b0d1380 35%, #0b0d1380 65%, #0b0d13); }
-.far p { position: absolute; z-index: 1; inset: 0; display: grid; align-content: center; padding: 0 var(--gutter); font-size: clamp(20px, 2vw, 26px); line-height: 1.3; text-wrap: balance; }
+.far img { width: 20%; height: clamp(110px, 11vw, 190px); object-fit: cover; }
+.far::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0b0d13, #0b0d1300 25%, #0b0d1300 75%, #0b0d13), linear-gradient(90deg, #0b0d1399, #0b0d1300 40%); }
+.far p { position: absolute; z-index: 1; inset: 0; display: grid; align-content: center; padding: 0 var(--gutter); font-size: clamp(20px, 2vw, 26px); line-height: 1.3; text-wrap: balance; text-shadow: 0 1px 3px #000, 0 0 12px #000; }
 
 .day { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: 32px 5vw; align-items: center; padding: clamp(64px, 8vw, 120px) var(--gutter) 130px; }
 .telling { display: grid; gap: 24px; }
