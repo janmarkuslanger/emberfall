@@ -7,6 +7,7 @@ mod furniture;
 mod items;
 mod people;
 mod scenery;
+mod skills;
 
 use std::collections::HashMap;
 
@@ -16,6 +17,7 @@ use emberfall_core::items::Icon;
 use emberfall_core::people::PersonId;
 use emberfall_core::quest::Clue;
 use emberfall_core::remains::Trophy;
+use emberfall_core::skill::SkillId;
 use emberfall_core::weapon::{Element, WeaponId, WeaponKind};
 use emberfall_core::world::PropKind;
 
@@ -111,6 +113,16 @@ pub struct Art {
     pub clues: HashMap<Clue, Handle<Image>>,
     pub items: HashMap<Icon, Handle<Image>>,
     pub trophies: HashMap<Trophy, Handle<Image>>,
+    pub skills: HashMap<SkillId, Handle<Image>>,
+    pub apple: Handle<Image>,
+    /// An apple tree after the harvest.
+    pub picked_tree: Handle<Image>,
+    /// A chestnut, a grey and a black one.
+    pub horses: [Poses; 3],
+    pub heart: Handle<Image>,
+    pub boat: Handle<Image>,
+    /// Its near side alone, to be drawn in front of whoever sits in it.
+    pub boat_side: Handle<Image>,
     pub health_potion: Handle<Image>,
     pub mana_potion: Handle<Image>,
 }
@@ -145,12 +157,20 @@ impl FromWorld for Art {
             .collect();
         let weapons =
             WeaponId::ALL.map(|weapon| (weapon, images.add(scenery::weapon(weapon).into_image())));
+        let horses = creatures::HORSES.map(|coat| {
+            let steps: [_; 3] =
+                std::array::from_fn(|step| images.add(creatures::horse(coat, step).into_figure()));
+            Poses(std::array::from_fn(|i| steps[i % 3].clone()))
+        });
         let mut add = |canvas: Canvas| images.add(canvas.into_figure());
         Self {
             foes: foes.into(),
             fallen: FoeKind::ALL.map(|foe| (foe, add(fallen(foe)))).into(),
             trophies: Trophy::ALL
                 .map(|trophy| (trophy, add(items::trophy(trophy))))
+                .into(),
+            skills: SkillId::ALL
+                .map(|skill| (skill, add(skills::sign(skill))))
                 .into(),
             people: people.into(),
             props: props.into(),
@@ -173,6 +193,12 @@ impl FromWorld for Art {
             shadow: add(scenery::shadow()),
             clues: Clue::ALL.map(|clue| (clue, add(items::clue(clue)))).into(),
             items: Icon::ALL.map(|icon| (icon, add(items::icon(icon)))).into(),
+            apple: add(items::apple()),
+            picked_tree: add(scenery::apple_tree(false)),
+            heart: add(items::heart()),
+            boat: add(scenery::boat(true)),
+            boat_side: add(scenery::boat(false)),
+            horses,
             health_potion: add(items::potion([196, 44, 52])),
             mana_potion: add(items::potion([58, 96, 214])),
         }

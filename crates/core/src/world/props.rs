@@ -64,6 +64,7 @@ pub enum PropKind {
     SnowyPine,
     Birch,
     Oak,
+    AppleTree,
     AmberTree,
     Palm,
     Cactus,
@@ -131,11 +132,12 @@ pub struct Prop {
 }
 
 impl PropKind {
-    pub const ALL: [Self; 55] = [
+    pub const ALL: [Self; 56] = [
         Self::Pine,
         Self::SnowyPine,
         Self::Birch,
         Self::Oak,
+        Self::AppleTree,
         Self::AmberTree,
         Self::Palm,
         Self::Cactus,

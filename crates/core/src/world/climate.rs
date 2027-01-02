@@ -1,5 +1,6 @@
 //! Which landscape lies where, before places and roads are laid out.
 
+use super::sea::{is_near_island, shaped};
 use super::{Ground, SEA, SIZE};
 use crate::noise::{fbm, hash_unit};
 
@@ -152,8 +153,9 @@ fn from_middle(x: i32, y: i32) -> f32 {
 }
 
 /// Whether a tile lies so far out that there is no land in any world. Everybody knows about that.
+/// Nobody is sure about the waters around an island.
 pub fn is_open_sea((x, y): (i32, i32)) -> bool {
-    from_middle(x, y) > COAST + CAPES / 2.0
+    from_middle(x, y) > COAST + CAPES / 2.0 && !is_near_island((x, y))
 }
 
 /// How many tiles inland a tile lies; below zero is the sea. The coast of the island wanders.
@@ -168,6 +170,9 @@ fn inland(seed: u64, x: i32, y: i32) -> f32 {
 }
 
 pub(super) fn wild_ground(seed: u64, x: i32, y: i32) -> Ground {
+    if let Some(ground) = shaped(seed, (x, y), || region_ground(seed, x, y)) {
+        return ground;
+    }
     let (fx, fy) = from_hearth(x, y);
     let to_coast = inland(seed, x, y);
     if to_coast <= 0.0 {

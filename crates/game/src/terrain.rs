@@ -20,7 +20,7 @@ const PIXELS: i32 = TILE as i32;
 #[derive(Resource, Default)]
 struct LoadedChunks(HashMap<(i32, i32), Entity>);
 
-/// Frost blooms already gathered; they regrow when a save is loaded.
+/// Frost blooms and apples already gathered; they regrow when a save is loaded.
 #[derive(Resource, Default)]
 pub struct Picked(pub HashSet<(i32, i32)>);
 
@@ -114,8 +114,14 @@ fn spawn_chunk(
                 if prop.kind == PropKind::FrostBloom && picked.0.contains(&prop.tile) {
                     continue;
                 }
+                let is_bare = prop.kind == PropKind::AppleTree && picked.0.contains(&prop.tile);
+                let image = if is_bare {
+                    art.picked_tree.clone()
+                } else {
+                    prop_image(land, art, prop)
+                };
                 let mut entity = parent.spawn((
-                    Sprite::from_image(prop_image(land, art, prop)),
+                    Sprite::from_image(image),
                     Anchor::BOTTOM_CENTER,
                     prop_transform(prop),
                 ));
@@ -124,6 +130,9 @@ fn spawn_chunk(
                 }
                 if prop.kind == PropKind::FrostBloom {
                     entity.insert(Interactable::FrostBloom(prop.tile));
+                }
+                if prop.kind == PropKind::AppleTree && !is_bare {
+                    entity.insert(Interactable::AppleTree(prop.tile));
                 }
             }
         })

@@ -11,6 +11,7 @@ pub const SMALL_TALK: &[&str] = &[
     "They found good oak on the beach below the wreck. Nobody asks what it was before.",
     "Brannoc's hut is west of here, by the water. He hears everything and repeats half of it.",
     "Far up the coast a stone stands that catches the first sun. My mother left bread there.",
+    "Old Enno at the quay, east of here, lends his boat to anybody. He says it always comes back.",
     "The Hollow Tower has no door and no keeper. I would not go for the view.",
 ];
 

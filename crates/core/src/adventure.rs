@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::boat::Fleet;
 use crate::foe::FoeKind;
 use crate::hero::{Attribute, BLESSING_POINTS, Hero};
 use crate::people::{HEALTH_POTION_PRICE, MANA_POTION_PRICE, PersonId, small_talk};
@@ -44,6 +45,8 @@ pub struct Adventure {
     /// The fallen that still lie around.
     #[serde(default)]
     pub(crate) graveyard: Graveyard,
+    #[serde(default)]
+    pub(crate) fleet: Fleet,
 }
 
 /// What the hero takes from a chest or a fallen foe.
@@ -101,6 +104,7 @@ impl Adventure {
             thefts: Thefts::default(),
             pet: None,
             graveyard: Graveyard::default(),
+            fleet: Fleet::default(),
         }
     }
 
@@ -305,6 +309,7 @@ impl Adventure {
 
     /// Moves the hero to the nearest settlement.
     pub fn seek_refuge(&mut self) {
+        self.beach();
         (self.area, self.position) = refuge(nearest_village(self.outdoors_position()));
     }
 

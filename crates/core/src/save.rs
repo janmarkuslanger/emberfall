@@ -143,6 +143,12 @@ fn validate(adventure: &Adventure) -> Result<(), &'static str> {
     if !adventure.graveyard.is_valid() {
         return Err("somebody has fallen in a place that does not exist");
     }
+    if !adventure.fleet.is_valid() {
+        return Err("there is a boat where there are none");
+    }
+    if adventure.aboard().is_some() && adventure.area != AreaId::Outdoors {
+        return Err("the hero sits in a boat on dry land");
+    }
     if !adventure.area.is_valid() {
         return Err("the hero is in a place that does not exist");
     }

@@ -5,13 +5,13 @@ use emberfall_core::people::PersonId;
 use emberfall_core::skill::SkillId;
 use emberfall_core::theft::Pocket;
 
-use super::pages::{Action, Page, View};
+use super::pages::{Action, Page, Picture, Slotted, Thing, View};
 use crate::remains::describe;
 
 pub fn page(adventure: &Adventure) -> View {
     let hero = &adventure.hero;
     let body = format!(
-        "Skill points: {}\nEvery level grants one. Teachers all over the world take one for a new skill.",
+        "Skill points: {}\nEvery level grants one. Teachers take one for a new skill.\nWhat you can deepen has a golden frame.",
         hero.skill_points
     );
     let (known, unknown): (Vec<_>, Vec<_>) = SkillId::ALL
@@ -19,29 +19,62 @@ pub fn page(adventure: &Adventure) -> View {
         .filter(|skill| skill.suits(hero.class))
         .partition(|skill| hero.knows(*skill));
     let mut view = View::new("Skills", body);
-    view.is_prose = true;
     for skill in known {
-        let (info, rank) = (skill.info(), hero.rank(skill));
-        let rank_of = if skill.max_rank() > 1 {
-            format!(" {rank}/{}", skill.max_rank())
-        } else {
-            String::new()
+        let rank = hero.rank(skill);
+        let text = format!("{}: {}", title(skill, rank), effect(skill, rank));
+        let slot = Slotted {
+            thing: Thing::Skill(skill),
+            count: (skill.max_rank() > 1).then_some(rank),
+            is_marked: can_be_deepened(skill, adventure),
+            is_faint: false,
         };
-        view = view.highlight(format!("{}{rank_of}: {}", info.name, effect(skill, rank)));
-        if rank < skill.max_rank() {
-            let next = format!("   Deepen: {}", effect(skill, rank + 1));
-            view = if hero.skill_points > 0 {
-                view.row(next, Action::Deepen(skill))
-            } else {
-                view.note(next)
-            };
-        }
+        view = view.slot(text, slot, Some(Action::Open(Page::Skill(skill))));
     }
     // Where a skill is taught is left for the hero to find out on their travels.
     for skill in unknown {
-        view = view.note(format!("{}: not yet learned", skill.info().name));
+        let slot = Slotted {
+            thing: Thing::Skill(skill),
+            count: None,
+            is_marked: false,
+            is_faint: true,
+        };
+        let text = format!("{}: not yet learned", skill.info().name);
+        view = view.slot(text, slot, None);
     }
     view.row("Close", Action::Close)
+}
+
+/// What a skill does now and what it would do with more points.
+pub fn skill(skill: SkillId, adventure: &Adventure) -> View {
+    let rank = adventure.hero.rank(skill);
+    let points = format!("Skill points: {}", adventure.hero.skill_points);
+    let mut view = View::new(title(skill, rank), points);
+    view.picture = Some(Picture::Skill(skill));
+    for at in 1..=skill.max_rank() {
+        let text = effect(skill, at);
+        view = if at == rank {
+            view.highlight(text)
+        } else if at == rank + 1 && can_be_deepened(skill, adventure) {
+            view.row(format!("Deepen: {text}"), Action::Deepen(skill))
+        } else {
+            view.note(text)
+        };
+    }
+    view.row("Back", Action::Open(Page::Skills))
+}
+
+fn title(skill: SkillId, rank: u32) -> String {
+    let name = skill.info().name;
+    if skill.max_rank() > 1 {
+        format!("{name} {rank}/{}", skill.max_rank())
+    } else {
+        name.into()
+    }
+}
+
+fn can_be_deepened(skill: SkillId, adventure: &Adventure) -> bool {
+    let hero = &adventure.hero;
+    hero.knows(skill) && hero.rank(skill) < skill.max_rank() && hero.skill_points > 0
 }
 
 fn effect(skill: SkillId, rank: u32) -> &'static str {
@@ -136,13 +169,19 @@ mod tests {
         assert!(!offers(&talk(&adventure), &learn));
         (adventure.hero.gold, adventure.hero.skill_points) = (500, 2);
         assert!(offers(&talk(&adventure), &learn));
-        assert!(!offers(&page(&adventure), &Action::Deepen(skill)));
+        assert!(!offers(
+            &super::skill(skill, &adventure),
+            &Action::Deepen(skill)
+        ));
         adventure.learn(teacher);
         assert!(!offers(&talk(&adventure), &learn));
-        assert!(offers(&page(&adventure), &Action::Deepen(skill)));
+        assert!(offers(
+            &super::skill(skill, &adventure),
+            &Action::Deepen(skill)
+        ));
         adventure.hero.deepen(skill);
         assert!(
-            !offers(&page(&adventure), &Action::Deepen(skill)),
+            !offers(&super::skill(skill, &adventure), &Action::Deepen(skill)),
             "no points"
         );
     }
@@ -151,8 +190,13 @@ mod tests {
     fn the_page_does_not_tell_where_unknown_skills_are_taught() {
         let adventure = adventure();
         let view = page(&adventure);
-        let text: Vec<String> = std::iter::once(view.body.clone())
-            .chain(view.rows.iter().map(|row| row.text.clone()))
+        let pages = SkillId::ALL.map(|skill| super::skill(skill, &adventure));
+        let text: Vec<String> = std::iter::once(view)
+            .chain(pages)
+            .flat_map(|view| {
+                let rows = view.rows.into_iter().map(|row| row.text);
+                [view.title, view.body].into_iter().chain(rows)
+            })
             .collect();
         for skill in SkillId::ALL {
             for teacher in skill.info().teachers {

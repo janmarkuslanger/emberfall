@@ -20,20 +20,74 @@ fn reachable(map: &AreaMap, start: (i32, i32)) -> Vec<bool> {
     seen
 }
 
+/// Everything that can be reached on foot, and by stepping ashore from the boats moored there.
+fn reachable_by_boat(map: &AreaMap, start: (i32, i32)) -> Vec<bool> {
+    let mut seen = reachable(map, start);
+    for harbour in &HARBOURS {
+        let (x, y) = harbour.mooring();
+        let id = (map.seed, harbour.place);
+        let centre = tile_centre((x, y));
+        assert!(
+            map.floats(centre.0, centre.1),
+            "{id:?}: the boat is aground"
+        );
+        let (px, py) = (x, y + 1);
+        assert!(
+            seen[map.index(px, py).unwrap()],
+            "{id:?}: the pier is cut off"
+        );
+        let mut afloat = vec![false; map.ground.len()];
+        let mut open = vec![(x, y)];
+        while let Some((x, y)) = open.pop() {
+            let (cx, cy) = tile_centre((x, y));
+            let Some(i) = map.index(x, y) else { continue };
+            if afloat[i] || !map.floats(cx, cy) {
+                continue;
+            }
+            afloat[i] = true;
+            open.extend([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]);
+            let Some(shore) = map.shore_near((cx, cy)) else {
+                continue;
+            };
+            let (x, y) = tile_at(shore.0, shore.1);
+            if !seen[map.index(x, y).unwrap()] {
+                let more = reachable(map, (x, y));
+                seen.iter_mut()
+                    .zip(more)
+                    .for_each(|(seen, more)| *seen |= more);
+            }
+        }
+    }
+    seen
+}
+
+fn is_on_an_island(tile: (i32, i32)) -> bool {
+    ISLANDS
+        .iter()
+        .any(|(place, reach)| distance(place.info().tile, tile) < *reach)
+}
+
 fn assert_connected(map: &AreaMap, start: (i32, i32)) {
     let seen = reachable(map, start);
     let has = |tile: (i32, i32)| map.index(tile.0, tile.1).is_some_and(|i| seen[i]);
     let (seed, id) = (map.seed, map.id);
+    let is_outdoors = id == AreaId::Outdoors;
     for tile in points_of_interest(id) {
+        if is_outdoors && is_on_an_island(tile) {
+            continue;
+        }
         assert!(has(tile), "seed {seed}, {id:?}: {tile:?} is cut off");
     }
     for portal in &map.portals {
+        if is_outdoors && is_on_an_island(portal.tile) {
+            continue;
+        }
         assert!(
             has(portal.tile),
             "seed {seed}, {id:?}: {portal:?} is cut off"
         );
     }
-    for tile in &map.residents {
+    for tile in map.residents.iter().chain(&map.horses) {
         assert!(!map.is_solid(tile.0, tile.1), "{id:?}: {tile:?} is taken");
     }
 }
@@ -50,7 +104,44 @@ fn everything_outdoors_can_be_reached_on_foot() {
                 && map.index(prop.tile.0, prop.tile.1).is_some_and(|i| seen[i])
         });
         assert!(blooms.count() > 200, "seed {seed}: too few frost blooms");
+        let all = || map.props.iter().flatten();
+        let apples = all().filter(|prop| prop.kind == PropKind::AppleTree);
+        let farms = PlaceId::ALL.map(PlaceId::info).into_iter();
+        let farms = farms.filter(|place| place.kind == PlaceKind::Farm).count();
+        assert!(apples.count() > 3 * farms, "seed {seed}: too few apples");
+        assert_eq!(map.horses.len(), 2 * farms, "seed {seed}");
     }
+}
+
+#[test]
+fn islands_can_be_reached_by_boat_and_only_by_boat() {
+    for seed in SEEDS {
+        let map = outdoors(seed);
+        let start = PlaceId::Hearthvale.info().tile;
+        let (walked, sailed) = (reachable(&map, start), reachable_by_boat(&map, start));
+        let points = points_of_interest(AreaId::Outdoors);
+        let doors = map.portals.iter().map(|portal| portal.tile);
+        let on_islands = points
+            .into_iter()
+            .chain(doors)
+            .filter(|t| is_on_an_island(*t));
+        let mut count = 0;
+        for (x, y) in on_islands {
+            let i = map.index(x, y).unwrap();
+            assert!(!walked[i], "seed {seed}: one can walk to {x}, {y}");
+            assert!(sailed[i], "seed {seed}: no boat gets to {x}, {y}");
+            count += 1;
+        }
+        assert!(count > 15, "seed {seed}: only {count}");
+    }
+}
+
+#[test]
+fn the_map_gives_no_island_away_as_open_sea() {
+    for (place, _) in ISLANDS {
+        assert!(!is_open_sea(place.info().tile), "{place:?}");
+    }
+    assert!(is_open_sea((SIZE / 2, 20)) && is_open_sea((20, 20)));
 }
 
 #[test]
@@ -395,7 +486,11 @@ fn everyone_can_be_walked_up_to_and_spoken_to() {
                 AreaId::Outdoors => PlaceId::Hearthvale.info().tile,
                 _ => map.portals[0].tile,
             };
-            let seen = reachable(&map, start);
+            let seen = if *area == AreaId::Outdoors {
+                reachable_by_boat(&map, start)
+            } else {
+                reachable(&map, start)
+            };
             for person in people {
                 let (x, y) = person.tile();
                 let near = (-2..=2).flat_map(|dy| (-2..=2).map(move |dx| (x + dx, y + dy)));

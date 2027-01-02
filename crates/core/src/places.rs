@@ -18,6 +18,8 @@ pub enum PlaceKind {
     Village,
     /// A house or two far from everyone else.
     Hamlet,
+    /// A pier, a boat and whoever looks after them.
+    Harbour,
     /// Fields, a house and a barn beside a road.
     Farm,
     Den,
@@ -39,7 +41,10 @@ pub enum PlaceKind {
 impl PlaceKind {
     /// Whether people live there. Foes keep away.
     pub fn is_settled(self) -> bool {
-        matches!(self, Self::City | Self::Village | Self::Hamlet | Self::Farm)
+        matches!(
+            self,
+            Self::City | Self::Village | Self::Hamlet | Self::Harbour | Self::Farm
+        )
     }
 }
 
@@ -197,6 +202,15 @@ catalogue! {
         GravesOfTheFirst => place("Graves of the First", Barrow, (1650, 2250), 9),
         WhalersHut => place("Whaler's Hut", Cabin, (300, 2200), 6),
         WhiteMaw => place("White Maw", Den, (1000, 2450), 7),
+        // Where boats lie, and where they lead.
+        SaltmereQuay => place("Saltmere Quay", Harbour, (1925, 1370), 7),
+        GullsLanding => place("Gull's Landing", Harbour, (270, 80), 7),
+        DhowHarbour => place("Dhow Harbour", Harbour, (2320, 250), 7),
+        IcebreakLanding => place("Icebreak Landing", Harbour, (230, 2330), 7),
+        HeronIsle => place("Heron Isle", Hamlet, (2022, 1400), 7),
+        DrownedLight => place("The Drowned Light", Ruin, (-250, -250), 9),
+        ShrineOfTheTides => place("Shrine of the Tides", Shrine, (2810, -250), 5),
+        SeaKingsBarrow => place("Barrow of the Sea Kings", Barrow, (-250, 2810), 9),
     }
 }
 
@@ -209,7 +223,7 @@ impl PlaceId {
     /// The attribute a shrine raises.
     pub fn blessing(self) -> Option<Attribute> {
         match self {
-            Self::ShrineOfEndurance => Some(Attribute::Health),
+            Self::ShrineOfEndurance | Self::ShrineOfTheTides => Some(Attribute::Health),
             Self::ShrineOfTheMind => Some(Attribute::Mana),
             Self::ShrineOfMight => Some(Attribute::Strength),
             Self::ShrineOfHaste => Some(Attribute::Speed),

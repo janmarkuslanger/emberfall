@@ -32,6 +32,8 @@ pub enum Page {
     Dead,
     Pack,
     Skills,
+    /// One skill, with everything it can become.
+    Skill(SkillId),
     Journal,
     /// One quest of the log in full.
     Entry(QuestId),
@@ -126,6 +128,7 @@ pub enum Action {
     Equip(WeaponId),
     DrinkHealth,
     DrinkMana,
+    EatApple,
     /// Learns the skill a person teaches.
     Learn(PersonId),
     Deepen(SkillId),
@@ -164,6 +167,7 @@ pub enum Picture {
     Map(Scale),
     Clue(Clue),
     Item(Icon),
+    Skill(SkillId),
 }
 
 /// Something said aloud, shown with the face and name of whoever says it.
@@ -205,8 +209,10 @@ pub struct Slotted {
     pub thing: Thing,
     /// Shown when there can be several.
     pub count: Option<u32>,
-    /// In use right now.
+    /// In use right now, or worth a look.
     pub is_marked: bool,
+    /// Not there yet.
+    pub is_faint: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -215,8 +221,10 @@ pub enum Thing {
     Weapon(WeaponId),
     HealthPotion,
     ManaPotion,
+    Apple,
     Item(Icon),
     Trophy(Trophy),
+    Skill(SkillId),
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -453,7 +461,7 @@ fn choices(settings: &Settings, back: Page) -> View {
 fn keys(bindings: &Bindings) -> View {
     let view = View::new(
         "Keys",
-        "Choose a line to change its key. The left mouse button always attacks, the arrow keys always walk, 1-9 pick a weapon and Esc opens the menu.",
+        "Choose a line to change its key. The left mouse button always attacks, the arrow keys always walk, the keys for walking also move through menus, 1-9 pick a weapon and Esc opens the menu.",
     );
     Control::ALL
         .into_iter()
@@ -494,6 +502,7 @@ pub fn world_page(
         .row("Leave to title", Action::LeaveToTitle),
         Page::Pack => pack::page(adventure),
         Page::Skills => skills::page(adventure),
+        Page::Skill(skill) => skills::skill(*skill, adventure),
         Page::Journal => quest_log::list(adventure),
         Page::Entry(quest) => quest_log::entry(*quest, adventure),
         Page::Map(scale) => {

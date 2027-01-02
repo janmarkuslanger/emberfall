@@ -106,6 +106,25 @@ fn flask(c: &mut Canvas, liquid: Rgb) {
     c.set(6, 9, [255, 255, 255]);
 }
 
+pub fn apple() -> Canvas {
+    let mut c = Canvas::new(16, 16);
+    c.ellipse((6.2, 9.0), (4.0, 4.8), WAX);
+    c.ellipse((9.8, 9.0), (4.0, 4.8), WAX);
+    c.ellipse((5.5, 7.5), (1.3, 1.8), [228, 112, 92]);
+    c.line((8, 5), (9, 2), WOOD);
+    c.ellipse((11.5, 2.8), (2.2, 1.3), [104, 152, 72]);
+    c.outline()
+}
+
+/// What rises from somebody who has been given something good.
+pub fn heart() -> Canvas {
+    let mut c = Canvas::new(9, 9);
+    c.ellipse((3.0, 3.4), (1.9, 1.9), [226, 78, 92]);
+    c.ellipse((6.0, 3.4), (1.9, 1.9), [226, 78, 92]);
+    c.triangle((1.2, 4.0), (7.8, 4.0), (4.5, 8.2), [226, 78, 92]);
+    c.outline()
+}
+
 pub fn potion(liquid: Rgb) -> Canvas {
     let mut c = Canvas::new(16, 16);
     flask(&mut c, liquid);

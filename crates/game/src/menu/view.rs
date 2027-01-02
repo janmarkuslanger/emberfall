@@ -15,7 +15,7 @@ use super::parts::{
 };
 use super::{Chosen, CreatedHero, Menu};
 use crate::art::{Art, Look};
-use crate::controls::Bindings;
+use crate::controls::{Bindings, Control};
 use crate::settings::Settings;
 use crate::terrain::Chart;
 use crate::{Saves, Session};
@@ -192,6 +192,9 @@ pub(super) fn draw(
                     }
                     (Some(Picture::Clue(clue)), ..) => thing_picture(panel, &art.clues[&clue]),
                     (Some(Picture::Item(icon)), ..) => thing_picture(panel, &art.items[&icon]),
+                    (Some(Picture::Skill(skill)), ..) => {
+                        thing_picture(panel, &art.skills[&skill]);
+                    }
                     _ => {}
                 }
                 if !view.body.is_empty() {
@@ -302,8 +305,12 @@ fn choose(shown: &Shown, row: usize, chosen: &mut MessageWriter<Chosen>) {
     }
 }
 
+/// The arrow keys and Enter always work. So do the keys for walking and for talking, so that the hand
+/// that walks can stay where it is, except where every key is waited for.
 pub(super) fn navigate(
-    keys: Res<ButtonInput<KeyCode>>,
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    bindings: Res<Bindings>,
+    menu: Res<Menu>,
     mut shown: ResMut<Shown>,
     mut wheel: MessageReader<MouseWheel>,
     mut chosen: MessageWriter<Chosen>,
@@ -311,17 +318,32 @@ pub(super) fn navigate(
     for turn in wheel.read().filter(|turn| turn.y != 0.0) {
         shown.step_line(turn.y < 0.0);
     }
-    for (key, down) in [(KeyCode::ArrowDown, true), (KeyCode::ArrowUp, false)] {
-        if keys.just_pressed(key) {
+    let takes_keys = matches!(menu.page(), Some(Page::Create(_) | Page::PressKey(_)));
+    let pressed = |arrow, control| {
+        keys.just_pressed(arrow) || !takes_keys && keys.just_pressed(bindings.code(control))
+    };
+    for (arrow, control, down) in [
+        (KeyCode::ArrowDown, Control::Down, true),
+        (KeyCode::ArrowUp, Control::Up, false),
+    ] {
+        if pressed(arrow, control) {
             shown.step_line(down);
         }
     }
-    for (key, forward) in [(KeyCode::ArrowRight, true), (KeyCode::ArrowLeft, false)] {
-        if keys.just_pressed(key) {
+    for (arrow, control, forward) in [
+        (KeyCode::ArrowRight, Control::Right, true),
+        (KeyCode::ArrowLeft, Control::Left, false),
+    ] {
+        if pressed(arrow, control) {
             shown.step(forward);
         }
     }
-    if keys.any_just_pressed([KeyCode::Enter, KeyCode::NumpadEnter]) {
+    // Beside a body the same key takes everything. As a choice can close the page, the key must not
+    // go on to the world.
+    let is_taken = takes_keys || matches!(menu.page(), Some(Page::Remains(_)));
+    if keys.any_just_pressed([KeyCode::Enter, KeyCode::NumpadEnter])
+        || !is_taken && keys.clear_just_pressed(bindings.code(Control::Interact))
+    {
         choose(&shown, shown.cursor, &mut chosen);
     }
 }

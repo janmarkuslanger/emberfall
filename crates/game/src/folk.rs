@@ -26,9 +26,13 @@ use crate::{Dice, Land, Play, Scene, Session};
 
 /// Enough to talk across a counter.
 const ARMS_LENGTH: f32 = 34.0;
+/// Enough to get back into a boat from wherever one has stepped ashore.
+const GANGWAY: f32 = 64.0;
 const STROLL_SPEED: f32 = 16.0;
 const STROLL_REACH: f32 = 36.0;
 const BLOOM_HEALS: f32 = 8.0;
+const APPLES_ON_A_TREE: u32 = 3;
+const HEART_LASTS: f32 = 1.4;
 /// In the lands where one sets out. More perilous ones teach more.
 const DISCOVERY_XP: f32 = 15.0;
 
@@ -39,7 +43,10 @@ pub enum Interactable {
     /// A locked box in somebody's house.
     Strongbox(PlaceId),
     FrostBloom((i32, i32)),
+    AppleTree((i32, i32)),
     Shrine(PlaceId),
+    /// The boat of a harbour.
+    Boat(PlaceId),
     Door(Portal),
     /// Something to examine for a quest.
     Trace(Moment),
@@ -49,7 +56,12 @@ pub enum Interactable {
     Remains(u32),
     /// Someone without a name, and a number that decides what they say.
     Resident(usize),
+    Horse,
 }
+
+/// Rises for the seconds that are left and is gone.
+#[derive(Component)]
+struct Heart(f32);
 
 /// Ordinary people wander a little around where they belong.
 #[derive(Component)]
@@ -82,7 +94,7 @@ pub fn plugin(app: &mut App) {
                 .chain()
                 .in_set(Play::Act),
         )
-        .add_systems(Update, mark_quests.in_set(Play::Present));
+        .add_systems(Update, (mark_quests, raise_hearts).in_set(Play::Present));
 }
 
 fn settle(mut commands: Commands, art: Res<Art>, session: Res<Session>, land: Res<Land>) {
@@ -110,6 +122,23 @@ fn settle(mut commands: Commands, art: Res<Art>, session: Res<Session>, land: Re
                 standing_at(x, y),
             ))
             .with_child(shadow(&art, 14.0));
+    }
+    for (i, tile) in land.horses().iter().enumerate() {
+        let (x, y) = tile_centre(*tile);
+        let pick = i + tile.0 as usize;
+        commands
+            .spawn((
+                DespawnOnExit(Scene::World),
+                Interactable::Horse,
+                Stroller {
+                    home: Vec2::new(x, y),
+                    walk: Vec2::ZERO,
+                    left: 0.0,
+                },
+                Actor::bundle(art.horses[pick % art.horses.len()].clone()),
+                standing_at(x, y),
+            ))
+            .with_child(shadow(&art, 30.0));
     }
     for place in PlaceId::ALL {
         let (area, tile) = chest(place);
@@ -230,7 +259,8 @@ fn interact(
     mut commands: Commands,
     controls: Controls,
     art: Res<Art>,
-    player: Single<&Transform, With<Player>>,
+    land: Res<Land>,
+    mut player: Single<&mut Transform, (With<Player>, Without<Interactable>)>,
     mut things: Query<(Entity, &Interactable, &GlobalTransform, Option<&mut Sprite>)>,
     mut session: ResMut<Session>,
     mut prompt: ResMut<Prompt>,
@@ -246,12 +276,20 @@ fn interact(
             let distance = place.translation().truncate().distance(hero);
             (distance, entity, *thing, sprite)
         })
-        .filter(|(distance, ..)| *distance < ARMS_LENGTH)
+        .filter(|(distance, _, thing, _)| match (session.aboard(), thing) {
+            (None, Interactable::Boat(_)) => *distance < GANGWAY,
+            (None, _) => *distance < ARMS_LENGTH,
+            // From a boat one can only step out of it, and not into the water.
+            (Some(boat), Interactable::Boat(other)) => {
+                boat == *other && land.shore_near(session.position).is_some()
+            }
+            (Some(_), _) => false,
+        })
         // Passers-by must not come between the hero and somebody who matters, and neither must
         // what the hero has left behind on purpose.
         .min_by(|a, b| {
             let rank = |thing: &Interactable| match thing {
-                Interactable::Resident(_) => 2,
+                Interactable::Resident(_) | Interactable::Horse => 2,
                 Interactable::Remains(id) => {
                     session.body(*id).is_some_and(|body| body.is_searched) as u8
                 }
@@ -275,6 +313,8 @@ fn interact(
         }
         Interactable::Strongbox(_) => "Look at the strongbox".into(),
         Interactable::Shrine(_) => "Pray at the altar".into(),
+        Interactable::Boat(_) if session.aboard().is_some() => "Go ashore".into(),
+        Interactable::Boat(_) => "Get into the boat".into(),
         Interactable::Door(portal) => match (session.area, portal.to) {
             (AreaId::Outdoors, to @ (AreaId::City(_) | AreaId::Cave(_))) => {
                 format!("Enter {}", to.name())
@@ -300,6 +340,9 @@ fn interact(
         }
         Interactable::Resident(_) => "Talk".into(),
         Interactable::FrostBloom(_) => "Pick frost bloom".into(),
+        Interactable::AppleTree(_) => "Pick apples".into(),
+        Interactable::Horse if session.hero.apples > 0 => "Give the horse an apple".into(),
+        Interactable::Horse => "Stroke the horse".into(),
     };
     prompt.0 = Some(Offer {
         text: format!("[{}]  {offer}", controls.label(Control::Interact)),
@@ -316,6 +359,15 @@ fn interact(
     match thing {
         Interactable::Person(person) => menu.open(Page::Talk(person)),
         Interactable::Door(portal) => journey.begin(portal),
+        Interactable::Boat(harbour) => {
+            if session.aboard().is_some() {
+                session.go_ashore(&land);
+            } else if session.board(harbour) {
+                toasts.push("You push off. Step ashore wherever there is land");
+            }
+            let (x, y) = session.position;
+            player.translation = standing_at(x, y).translation;
+        }
         Interactable::Trace(moment) => menu.open(Page::Found(moment)),
         Interactable::Find(quest) => menu.open(Page::Find(quest)),
         Interactable::Remains(id) => {
@@ -356,6 +408,24 @@ fn interact(
                 ));
             }
         }
+        Interactable::AppleTree(tile) => {
+            show(&art.picked_tree);
+            commands.entity(entity).remove::<Interactable>();
+            picked.0.insert(tile);
+            session.hero.apples += APPLES_ON_A_TREE;
+            toasts.push(format!("Picked {APPLES_ON_A_TREE} apples"));
+        }
+        Interactable::Horse if session.hero.give_apple() => {
+            commands.entity(entity).with_child((
+                Heart(HEART_LASTS),
+                Sprite::from_image(art.heart.clone()),
+                Transform::from_xyz(0.0, 38.0, 1.0),
+            ));
+            toasts.push("The horse eats the apple from your hand and blows warm air at you.");
+        }
+        Interactable::Horse => {
+            toasts.push("The horse sniffs at your empty hands. It would like an apple.");
+        }
         Interactable::FrostBloom(tile) => {
             commands.entity(entity).despawn();
             picked.0.insert(tile);
@@ -363,6 +433,21 @@ fn interact(
             toasts.push("Picked a frost bloom. It soothes your wounds.");
             let progress = session.record(Deed::Gathered);
             toasts.progress(&progress, session.hero.level);
+        }
+    }
+}
+
+fn raise_hearts(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut hearts: Query<(Entity, &mut Heart, &mut Transform, &mut Sprite)>,
+) {
+    for (entity, mut heart, mut transform, mut sprite) in &mut hearts {
+        heart.0 -= time.delta_secs();
+        transform.translation.y += 9.0 * time.delta_secs();
+        sprite.color.set_alpha((heart.0 * 2.0).clamp(0.0, 1.0));
+        if heart.0 <= 0.0 {
+            commands.entity(entity).despawn();
         }
     }
 }

@@ -2,6 +2,7 @@
 
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
+use emberfall_core::boat::BOAT_SPEED;
 use emberfall_core::hero::Class;
 use emberfall_core::weapon::WeaponKind;
 use emberfall_core::world::CHUNK;
@@ -67,6 +68,8 @@ pub struct Player {
     dash_direction: Vec2,
     push: Vec2,
     flinch: f32,
+    /// Where the boat is heading.
+    course: Vec2,
 }
 
 impl Default for Player {
@@ -85,6 +88,7 @@ impl Default for Player {
             dash_direction: Vec2::ZERO,
             push: Vec2::ZERO,
             flinch: 0.0,
+            course: Vec2::ZERO,
         }
     }
 }
@@ -93,6 +97,16 @@ impl Player {
     /// Nothing can touch the hero during a dash.
     pub fn is_dashing(&self) -> bool {
         self.dash > 0.0
+    }
+
+    /// Where the hero steers a boat; zero while it drifts or there is none.
+    pub fn course(&self) -> Vec2 {
+        self.course
+    }
+
+    /// Whether a blow, an arrow or a spell has left the hero in this very moment.
+    pub fn has_just_struck(&self) -> bool {
+        self.since_strike == 0.0
     }
 
     pub fn aim(&self) -> Vec2 {
@@ -298,6 +312,29 @@ fn walk(
     let dt = time.delta_secs();
     session.hero.regenerate(dt);
     let direction = controls.walking_direction();
+    player.course = Vec2::ZERO;
+    if session.aboard().is_some() {
+        player.course = direction;
+        player.dash = 0.0;
+        let by = (direction * BOAT_SPEED + player.push * 0.3) * dt;
+        player.push *= (-10.0 * dt).exp();
+        player.flinch -= dt;
+        sprite.color = complexion(player);
+        let at = transform.translation;
+        let (x, y) = land.sail((at.x, at.y), (by.x, by.y));
+        transform.translation.x = x;
+        transform.translation.y = y;
+        session.position = (x, y);
+        // Whoever rows does not walk.
+        actor.velocity = Vec2::ZERO;
+        let looks = if player.wary > 0.0 {
+            player.aim
+        } else {
+            direction
+        };
+        actor.gaze = (looks != Vec2::ZERO).then_some(looks);
+        return;
+    }
 
     player.dash -= dt;
     player.dash_cooldown -= dt;
@@ -327,13 +364,17 @@ fn walk(
     // With the weapon put away, there is nothing to look at but the way.
     actor.gaze = (player.wary > 0.0).then_some(player.aim);
     player.flinch -= dt;
-    sprite.color = if player.flinch > 0.0 {
+    sprite.color = complexion(player);
+}
+
+fn complexion(player: &Player) -> Color {
+    if player.flinch > 0.0 {
         Color::srgb(1.0, 0.45, 0.4)
     } else if player.is_dashing() {
         Color::srgba(1.0, 1.0, 1.0, 0.55)
     } else {
         Color::WHITE
-    };
+    }
 }
 
 fn attack(

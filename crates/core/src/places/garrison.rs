@@ -338,6 +338,23 @@ impl PlaceId {
                 (Wolf, (2, 3)),
                 (Wolf, (-2, -2)),
             ],
+            Self::DrownedLight => &[
+                (Drowned, (-5, -2)),
+                (Drowned, (5, -2)),
+                (Drowned, (-2, 3)),
+                (Drowned, (2, 3)),
+                (Wight, (0, -5)),
+                (Wight, (0, 1)),
+            ],
+            Self::SeaKingsBarrow => &[
+                (Wight, (-5, -1)),
+                (Wight, (5, -1)),
+                (Wight, (-3, -5)),
+                (Wight, (3, -5)),
+                (Drowned, (-3, 2)),
+                (Drowned, (3, 2)),
+                (Wight, (0, 2)),
+            ],
             _ => &[],
         }
     }
@@ -367,14 +384,16 @@ impl PlaceId {
             | Self::TombsOfTheNine
             | Self::DeepSeam
             | Self::KhansMound
-            | Self::EchoCaverns => Some(Fine),
+            | Self::EchoCaverns
+            | Self::DrownedLight => Some(Fine),
             Self::WyrmsPeak
             | Self::CinderMaw
             | Self::TempleOfTheBuriedSun
             | Self::OldObservatory
             | Self::GravesOfTheFirst
             | Self::BlueDepths
-            | Self::WhiteMaw => Some(Legendary),
+            | Self::WhiteMaw
+            | Self::SeaKingsBarrow => Some(Legendary),
             _ => None,
         };
         let ore = match weapon {
@@ -442,6 +461,8 @@ impl PlaceId {
             Self::BlueDepths => chest(260, 3, 2, false),
             Self::GravesOfTheFirst => chest(240, 2, 2, false),
             Self::WhiteMaw => chest(220, 2, 2, false),
+            Self::DrownedLight => chest(240, 3, 2, false),
+            Self::SeaKingsBarrow => chest(320, 3, 3, false),
             // Something for those who look around.
             _ if self.info().kind == Glade => chest(40, 1, 0, false),
             _ => None,
