@@ -438,6 +438,23 @@ mod tests {
     }
 
     #[test]
+    fn some_say_where_they_are_going() {
+        let adventure = adventure();
+        for who in Wayfarer::ALL {
+            let said = |goal| -> Vec<_> {
+                let lines = 0..24;
+                lines
+                    .map(|pick| adventure.chat(who, Region::Meadows, goal, pick))
+                    .collect()
+            };
+            let names =
+                |lines: Vec<String>| lines.iter().filter(|l| l.contains("Saltmere")).count();
+            assert_eq!(names(said(Some(PlaceId::Saltmere))), 6, "{who:?}");
+            assert_eq!(names(said(None)), 0, "{who:?}");
+        }
+    }
+
+    #[test]
     fn robbers_take_a_part_and_never_more_than_there_is() {
         let mut adventure = adventure();
         for (gold, level, toll) in [(0, 1, 0), (3, 1, 3), (12, 1, 5), (80, 1, 20), (9000, 4, 60)] {

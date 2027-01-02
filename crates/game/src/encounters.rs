@@ -169,25 +169,19 @@ fn happen(
                 ..0.8 => Wayfarer::Pedlar,
                 _ => Wayfarer::Pilgrim,
             };
-            let mut by = vec![];
-            for i in 0..PACK {
+            // All of a kind, and never the rarest, of whom one is enough.
+            let roll = dice.range(0.0, 0.85);
+            let Some(kind) = land.roaming_foe(tile, roll, daytime) else {
+                return;
+            };
+            let by = (0..PACK).map(|i| {
                 let at = hero + side * (HORIZON + BEHIND) + side.perp() * (i as f32 - 1.0) * TILE;
-                let at = footing(&land, at);
-                let Some(kind) = land.roaming_foe(tile, dice.unit(), daytime) else {
-                    continue;
-                };
-                let foe = spawn_foe(
-                    &mut commands,
-                    &art,
-                    &session,
-                    kind,
-                    at,
-                    Origin::Roaming,
-                    None,
-                );
+                let (at, origin) = (footing(&land, at), Origin::Roaming);
+                let foe = spawn_foe(&mut commands, &art, &session, kind, at, origin, None);
                 hunt(&mut commands, foe, 1.0);
-                by.push(foe);
-            }
+                foe
+            });
+            let by = by.collect();
             toasts.push(format!(
                 "{}: \"Help! They are right behind me!\"",
                 who.label()

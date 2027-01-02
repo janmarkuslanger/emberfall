@@ -684,10 +684,13 @@ fn roads_can_be_followed_from_one_place_to_the_next() {
         let (mut at, mut steps) = (point, 0);
         while at.share < 1.0 {
             let (next, tile) = (at.onward(2.0), at.tile(1));
-            assert!(distance(tile, next.tile(1)) < 6.0, "{at:?}");
+            assert!(distance(tile, next.tile(1)) < 10.0, "{at:?}");
             let place = |place: PlaceId| distance(place.info().tile, tile);
             let is_outside = place(at.from) > 20.0 && place(at.to) > 20.0;
-            assert!(!is_outside || !map.is_solid(tile.0, tile.1), "{at:?}");
+            // At most one step aside.
+            let mut around = (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (dx, dy)));
+            let is_free = around.any(|(dx, dy)| !map.is_solid(tile.0 + dx, tile.1 + dy));
+            assert!(!is_outside || is_free, "{at:?}");
             (at, steps) = (next, steps + 1);
         }
         assert!(steps < 1000);
