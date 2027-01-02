@@ -11,6 +11,7 @@ mod parts;
 mod quest_log;
 mod rest;
 mod skills;
+mod stables;
 mod view;
 
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -22,12 +23,15 @@ use emberfall_core::adventure::Adventure;
 use emberfall_core::hero::{Class, Gender, Hero, Race};
 use emberfall_core::law::Crime;
 use emberfall_core::places::PlaceId;
+use emberfall_core::world::tile_centre;
 
 pub use guilds::promotion;
 pub use law::wanted;
 pub use map::{cut, fog};
+pub use pack::at_hand;
 use pages::{Action, Draft};
-pub use pages::{Moment, Page, Scale};
+pub use pages::{Moment, Page, Scale, Slotted};
+pub use parts::{slot_content, slot_frame};
 pub use quest_log::{next_chapter, task as describe_task};
 
 use crate::controls::{Bindings, Control, Controls};
@@ -209,7 +213,7 @@ fn shortcuts(
     for (control, action) in [
         (Control::Save, Action::Save),
         (Control::Minimap, Action::ToggleMinimap),
-        (Control::Quests, Action::ToggleQuestList),
+        (Control::Quests, Action::ToggleGoal),
     ] {
         if controls.just_pressed(control) && menu.0.is_none() {
             chosen.write(Chosen(action));
@@ -235,6 +239,8 @@ fn shortcuts(
             menu.page(),
             None | Some(
                 Page::Pack
+                    | Page::ChooseWeapon(_)
+                    | Page::ChooseUsable(_)
                     | Page::Skills
                     | Page::Skill(_)
                     | Page::Journal
@@ -333,8 +339,8 @@ fn carry_out(
                 settings.minimap = !settings.minimap;
                 keep_settings(&saves, &settings, &mut menu);
             }
-            Action::ToggleQuestList => {
-                settings.quest_list = !settings.quest_list;
+            Action::ToggleGoal => {
+                settings.goal = !settings.goal;
                 keep_settings(&saves, &settings, &mut menu);
             }
             Action::ToggleAutosave => {
@@ -375,6 +381,19 @@ fn carry_out(
                         if session.rest(*bedding, *until) {
                             menu.close();
                             scene.set(Scene::Loading);
+                        }
+                    }
+                    Action::BuyHorse(breed, post) => {
+                        if session.buy_horse(*breed, tile_centre(*post)) {
+                            let name = breed.name().to_lowercase();
+                            toasts.push(format!("The {name} is yours. It waits at the post"));
+                            menu.close();
+                        }
+                    }
+                    Action::FetchHorse(post) => {
+                        if session.fetch_horse(tile_centre(*post)) {
+                            toasts.push("A boy rides off, and is back before you have sat down");
+                            menu.close();
                         }
                     }
                     Action::Accept(quest) => {
@@ -425,6 +444,14 @@ fn carry_out(
                     }
                     Action::Equip(weapon) => {
                         session.hero.equip(*weapon);
+                    }
+                    Action::Arm(slot, weapon) => {
+                        session.hero.arm(*slot, *weapon);
+                        menu.open(Page::Pack);
+                    }
+                    Action::Put(slot, usable) => {
+                        session.hero.belt.put(*slot, *usable);
+                        menu.open(Page::Pack);
                     }
                     Action::DrinkHealth => {
                         session.hero.drink_health();

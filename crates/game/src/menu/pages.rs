@@ -3,9 +3,11 @@
 use std::iter;
 
 use emberfall_core::adventure::{Adventure, Ware};
+use emberfall_core::belt::Usable;
 use emberfall_core::daytime::Bedding;
 use emberfall_core::guild::GuildId;
 use emberfall_core::hero::{Attributes, Class, Gender, Hero, Race};
+use emberfall_core::horse::Breed;
 use emberfall_core::items::{Icon, ItemId};
 use emberfall_core::people::PersonId;
 use emberfall_core::places::PlaceId;
@@ -15,7 +17,7 @@ use emberfall_core::skill::SkillId;
 use emberfall_core::weapon::WeaponId;
 use emberfall_core::world::Signpost;
 
-use super::{dialogue, guilds, law, pack, quest_log, rest, skills};
+use super::{dialogue, guilds, law, pack, quest_log, rest, skills, stables};
 use crate::controls::{Bindings, Control};
 use crate::settings::Settings;
 use crate::storage::Slot;
@@ -48,6 +50,10 @@ pub enum Page {
     /// Somebody who was knocked out.
     Unconscious(PersonId),
     Pack,
+    /// What belongs into one of the two slots for weapons, by its number.
+    ChooseWeapon(usize),
+    /// What belongs into one of the four slots for things to use, by its number.
+    ChooseUsable(usize),
     Skills,
     /// One skill, with everything it can become.
     Skill(SkillId),
@@ -89,6 +95,8 @@ pub enum Page {
     Shop(PersonId),
     /// Improving weapons with someone who knows about them.
     Forge(PersonId),
+    /// Buying a horse, and the tile where it is going to wait.
+    Stables((i32, i32)),
     /// A message that has to be acknowledged, and the page to show after that.
     Notice(String, Option<Box<Page>>),
     /// Sound, window and keys.
@@ -157,7 +165,14 @@ pub enum Action {
     SellTrophies(Trophy),
     Improve(WeaponId),
     OrderCoat,
+    /// Pays for a horse, or for having one's own brought, to a tile.
+    BuyHorse(Breed, (i32, i32)),
+    FetchHorse((i32, i32)),
     Equip(WeaponId),
+    /// Puts a weapon into one of the two slots for them.
+    Arm(usize, WeaponId),
+    /// Fills one of the slots for things to use, or empties it.
+    Put(usize, Option<Usable>),
     DrinkHealth,
     DrinkMana,
     EatApple,
@@ -182,7 +197,7 @@ pub enum Action {
     ChangeSounds,
     ToggleFullscreen,
     ToggleMinimap,
-    ToggleQuestList,
+    ToggleGoal,
     ToggleAutosave,
     ResetKeys,
 }
@@ -260,6 +275,23 @@ pub struct Slotted {
     pub is_marked: bool,
     /// Not there yet.
     pub is_faint: bool,
+    /// The key that uses it.
+    pub key: Option<Control>,
+    /// Belongs to the slots that can be reached without opening the pack.
+    pub is_at_hand: bool,
+}
+
+impl Slotted {
+    pub fn new(thing: Thing) -> Self {
+        Self {
+            thing,
+            count: None,
+            is_marked: false,
+            is_faint: false,
+            key: None,
+            is_at_hand: false,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -269,6 +301,7 @@ pub enum Thing {
     HealthPotion,
     ManaPotion,
     Apple,
+    Rope,
     Item(Icon),
     Trophy(Trophy),
     Skill(SkillId),
@@ -543,8 +576,8 @@ fn choices(settings: &Settings, back: Page) -> View {
             Action::ToggleMinimap,
         )
         .row(
-            format!("Quest list:  {}", on_or_off(settings.quest_list)),
-            Action::ToggleQuestList,
+            format!("Way to the goal:  {}", on_or_off(settings.goal)),
+            Action::ToggleGoal,
         )
         .row("Keys", Action::Open(Page::Keys))
         .row(
@@ -640,6 +673,8 @@ pub fn world_page(
         Page::Attack(person) => law::attack(*person, adventure),
         Page::Unconscious(person) => law::unconscious(*person, adventure),
         Page::Pack => pack::page(adventure),
+        Page::ChooseWeapon(slot) => pack::choose_weapon(*slot, adventure, bindings),
+        Page::ChooseUsable(slot) => pack::choose_usable(*slot, adventure, bindings),
         Page::Skills => skills::page(adventure),
         Page::Skill(skill) => skills::skill(*skill, adventure),
         Page::Journal => quest_log::list(adventure),
@@ -680,6 +715,7 @@ pub fn world_page(
         Page::Item(item) => dialogue::item(*item),
         Page::Shop(person) => pack::shop(*person, adventure),
         Page::Forge(person) => pack::forge(*person, adventure),
+        Page::Stables(post) => stables::page(*post, adventure),
         Page::Notice(text, next) => notice(text, next.as_deref()),
         Page::Settings => choices(settings, Page::Pause),
         Page::Keys => keys(bindings),
@@ -903,11 +939,14 @@ mod tests {
             Page::Attack(PersonId::Bram),
             Page::Unconscious(PersonId::Bram),
             Page::Pack,
+            Page::ChooseWeapon(1),
+            Page::ChooseUsable(3),
             Page::Skills,
             Page::Journal,
             Page::Guilds,
             Page::Map(Scale::World),
             Page::Waylights,
+            Page::Stables((70, 50)),
             Page::Settings,
             Page::Keys,
             Page::PressKey(Control::Dash),

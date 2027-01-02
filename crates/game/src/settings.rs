@@ -55,8 +55,8 @@ pub struct Settings {
     pub fullscreen: bool,
     /// Whether the small map is shown in the corner.
     pub minimap: bool,
-    /// Whether the quests that are not followed are listed below the one that is.
-    pub quest_list: bool,
+    /// Whether the corner also shows the quest that is followed and the way to its goal.
+    pub goal: bool,
     /// Whether the hero is also saved without being asked.
     pub autosave: bool,
 }
@@ -68,7 +68,7 @@ impl Default for Settings {
             sounds: Volume(4),
             fullscreen: false,
             minimap: true,
-            quest_list: true,
+            goal: true,
             autosave: true,
         }
     }

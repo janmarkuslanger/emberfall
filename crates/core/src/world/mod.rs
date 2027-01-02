@@ -24,11 +24,12 @@ pub use signpost::{Board, Heading, Signpost};
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use crate::daytime::Daytime;
+use crate::daytime::{Daytime, is_between};
 use crate::foe::FoeKind;
 use crate::guild::GuildId;
 use crate::people::PersonId;
 use crate::places::{PlaceId, PlaceKind};
+use crate::trade::Trade;
 
 /// Width and height of the outdoors in tiles. The old country lies in the western square of it,
 /// and the land of the orcs in what is left in the east.
@@ -76,6 +77,47 @@ pub struct AreaMap {
     horses: Vec<(i32, i32)>,
     /// By the tile that they stand on.
     signposts: HashMap<(i32, i32), Signpost>,
+    stalls: Vec<Stall>,
+    stables: Option<Stables>,
+}
+
+/// What belongs to the stables of a city.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stables {
+    /// Where whoever sells the horses stands.
+    pub groom: (i32, i32),
+    /// Where a horse waits for its new owner.
+    pub post: (i32, i32),
+}
+
+/// A stall and what is sold there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stall {
+    pub trade: Trade,
+    pub tile: (i32, i32),
+    /// Whoever has a name and sells their things here.
+    pub keeper: Option<PersonId>,
+}
+
+impl Stall {
+    /// Where the seller stands: behind the counter, and facing the customers in the south.
+    pub fn seat(self) -> (i32, i32) {
+        (self.tile.0, self.tile.1 + 1)
+    }
+
+    /// Whether somebody is there to sell things. `number` is that of the stall in its city.
+    pub fn is_open(self, number: usize, hour: f32) -> bool {
+        match self.keeper {
+            Some(keeper) => !keeper.is_asleep(hour),
+            None => is_between(hour, self.trade.hours(number)),
+        }
+    }
+
+    /// Whether somebody on a tile stands behind this stall.
+    fn is_manned_from(self, tile: (i32, i32)) -> bool {
+        let (x, y) = self.seat();
+        [(x, y), (x + 1, y)].contains(&tile)
+    }
 }
 
 pub fn tile_centre(tile: (i32, i32)) -> (f32, f32) {
@@ -137,6 +179,8 @@ impl AreaMap {
             residents: vec![],
             horses: vec![],
             signposts: HashMap::new(),
+            stalls: vec![],
+            stables: None,
         }
     }
 
@@ -168,6 +212,40 @@ impl AreaMap {
 
     pub fn signpost(&self, tile: (i32, i32)) -> Option<&Signpost> {
         self.signposts.get(&tile)
+    }
+
+    pub fn stalls(&self) -> &[Stall] {
+        &self.stalls
+    }
+
+    pub fn stables(&self) -> Option<Stables> {
+        self.stables
+    }
+
+    /// What is sold at a stall of this area.
+    pub fn trade_at(&self, prop: &Prop) -> Option<Trade> {
+        let stall = self.stalls.iter().find(|stall| stall.tile == prop.tile);
+        stall.map(|stall| stall.trade)
+    }
+
+    /// The stall that somebody on a tile stands behind.
+    pub fn stall_manned_from(&self, tile: (i32, i32)) -> Option<Stall> {
+        let mut stalls = self.stalls.iter().copied();
+        stalls.find(|stall| stall.is_manned_from(tile))
+    }
+
+    /// The number of a nook of this city, see `crate::nook`.
+    pub fn nook_at(&self, prop: &Prop) -> Option<usize> {
+        match self.id {
+            AreaId::City(city) => city::nook_at(city, prop.tile),
+            _ => None,
+        }
+    }
+
+    /// The stranger whom another one talks with all day, by their numbers.
+    pub fn partner_of(&self, resident: usize) -> Option<usize> {
+        let is_city = matches!(self.id, AreaId::City(_));
+        (is_city && resident < city::CHATTING).then_some(resident ^ 1)
     }
 
     fn index(&self, x: i32, y: i32) -> Option<usize> {

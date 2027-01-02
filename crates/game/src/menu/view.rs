@@ -65,24 +65,26 @@ impl Shown {
             return self.step(down);
         }
         let choosable = self.choosable();
-        let below = self.cursor + SLOTS_IN_A_ROW;
-        let wanted = if down {
-            // The row below may be filled only in part.
-            let in_slots =
-                |i: &&usize| is_slot(**i) && **i / SLOTS_IN_A_ROW == below / SLOTS_IN_A_ROW;
-            let same_column = choosable.iter().filter(in_slots).rfind(|i| **i <= below);
-            let same_row = choosable.iter().rfind(in_slots);
-            let after = choosable.iter().find(|i| !is_slot(**i));
-            same_column.or(same_row).or(after)
-        } else if self.cursor >= SLOTS_IN_A_ROW {
-            choosable
-                .iter()
-                .rfind(|i| **i <= self.cursor - SLOTS_IN_A_ROW)
+        let slots = || choosable.iter().copied().filter(|i| is_slot(*i));
+        let row = |i: usize| i / SLOTS_IN_A_ROW;
+        // Rows may be filled only in part or not at all.
+        let beyond = if down {
+            slots().find(|i| row(*i) > row(self.cursor))
         } else {
-            choosable.last()
+            slots().rfind(|i| row(*i) < row(self.cursor))
+        };
+        let wanted = match beyond {
+            Some(beyond) => {
+                let column = self.cursor % SLOTS_IN_A_ROW;
+                let mut there = slots().filter(|i| row(*i) == row(beyond));
+                let same_column = there.rfind(|i| i % SLOTS_IN_A_ROW <= column);
+                same_column.or(Some(beyond))
+            }
+            None if down => choosable.iter().copied().find(|i| !is_slot(*i)),
+            None => choosable.last().copied(),
         };
         if let Some(wanted) = wanted {
-            self.cursor = *wanted;
+            self.cursor = wanted;
         }
     }
 }
@@ -259,7 +261,7 @@ pub(super) fn draw(
                     .with_children(|rows| {
                         let slots = view.rows.iter().filter(|row| row.slot.is_some()).count();
                         if slots > 0 {
-                            grid(rows, &view.rows[..slots], &art);
+                            grid(rows, &view.rows[..slots], &art, &bindings);
                         }
                         for (i, row) in view.rows.iter().enumerate().skip(slots) {
                             line(rows, i, row, view.is_prose || is_talk);

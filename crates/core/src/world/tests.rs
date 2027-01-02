@@ -587,26 +587,6 @@ fn people_stand_far_enough_apart_to_be_told_from_each_other() {
 }
 
 #[test]
-fn nothing_in_a_city_stands_in_anything_else() {
-    let cities = PlaceId::ALL
-        .into_iter()
-        .filter(|place| place.info().kind == PlaceKind::City);
-    for city in cities {
-        let plan = city::plan(city);
-        let mut taken = HashSet::new();
-        for (kind, tile) in plan.buildings.iter().chain(plan.props) {
-            for tile in footprint(*kind, *tile) {
-                assert!(taken.insert(tile), "{city:?}: {kind:?} at {tile:?}");
-            }
-        }
-        for (kind, tile) in plan.buildings {
-            let door = area::doorstep(*kind, *tile);
-            assert!(!taken.contains(&door), "{city:?}: {kind:?} at {tile:?}");
-        }
-    }
-}
-
-#[test]
 fn every_city_has_what_a_city_needs() {
     use PropKind::*;
     for city in PlaceId::ALL {

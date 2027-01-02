@@ -18,6 +18,7 @@ use emberfall_core::adventure::Adventure;
 use emberfall_core::daytime::{Bedding, Daytime, HOUR};
 use emberfall_core::foe::FoeKind;
 use emberfall_core::hero::Class;
+use emberfall_core::horse::Breed;
 use emberfall_core::law::Crime;
 use emberfall_core::noise::Rng;
 use emberfall_core::people::PersonId;
@@ -26,10 +27,11 @@ use emberfall_core::quest::{Deed, Goal, QuestId, QuestState, Source, Spot, Task}
 use emberfall_core::remains::Trophy;
 use emberfall_core::skill::SkillId;
 use emberfall_core::theft::{Pocket, STRONGBOXES};
+use emberfall_core::weapon::WeaponId;
 use emberfall_core::world::distance;
 use emberfall_core::world::{
-    AreaId, AreaMap, BuildingId, CHUNK, Ground, Harbour, PropKind, nearest_village, refuge,
-    settlement_area, settlement_centre, tile_centre,
+    AreaId, AreaMap, BuildingId, CHUNK, Ground, Harbour, PropKind, Stables, Stall, nearest_village,
+    refuge, settlement_area, settlement_centre, tile_centre,
 };
 
 struct Game {
@@ -838,6 +840,141 @@ fn a_boat_takes_the_hero_to_an_island_and_waits_there() {
     assert!(Vec2::from(game.session().position).distance(boat.into()) < 4.0);
 }
 
+/// Brings the hero to the groom of a city at noon.
+fn visit_stables(game: &mut Game, city: PlaceId) -> Stables {
+    let area = AreaId::City(city);
+    let land = map_of(game.session().seed, area);
+    let stables = land.stables().expect("stables");
+    let (x, y) = stables.groom;
+    let tile = (x, y - 1);
+    let place = city;
+    travel_to(game, Goal { place, area, tile });
+    skip_to_hour(game, 12.0);
+    game.teleport(tile_centre(tile));
+    stables
+}
+
+/// How far the hero gets to the north within a second, over the same ground every time.
+fn run_north(game: &mut Game, from: (i32, i32)) -> f32 {
+    game.teleport(tile_centre(from));
+    let before = game.hero_position();
+    game.key(KeyCode::KeyW, ButtonState::Pressed);
+    game.wait(60);
+    game.key(KeyCode::KeyW, ButtonState::Released);
+    game.hero_position().y - before.y
+}
+
+#[test]
+fn a_horse_can_be_bought_ridden_and_left_where_it_is() {
+    let mut game = Game::start("horse");
+    game.begin();
+    let city = PlaceId::Saltmere;
+    let Stables { post, .. } = visit_stables(&mut game, city);
+    session_of(&mut game).hero.gold = 200;
+    assert!(can_read(&mut game, "Talk to the groom"));
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), Some(Page::Stables(post)));
+    let price = game.session().price_of_horse(Breed::Cob);
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), None);
+    assert_eq!(game.session().hero.gold, 200 - price);
+    let bought = Some((Breed::Cob, AreaId::City(city), tile_centre(post)));
+    assert_eq!(game.session().horse(), bought);
+
+    // It is closer than anything else, and carries the hero through the gate.
+    game.teleport(tile_centre(post));
+    assert!(can_read(&mut game, "Get on the brown cob"));
+    game.press(KeyCode::KeyE);
+    assert!(game.session().is_riding());
+    game.pass_door_to(AreaId::Outdoors);
+    assert!(game.session().is_riding());
+
+    // Between trees, a horse has to look where it steps.
+    let rider = game.session().adventure.clone();
+    let is_slow = |ground| rider.riding_speed(ground) < rider.riding_speed(Ground::Grass);
+    let (x, y) = open_country_on(&mut game, is_slow);
+    let in_the_woods = run_north(&mut game, (x, y - 8));
+    let (x, y) = open_country_on(&mut game, |ground| !is_slow(ground));
+    let start = (x, y - 8);
+    let ridden = run_north(&mut game, start);
+    // Nobody swings a sword up there.
+    game.press(KeyCode::KeyJ);
+    assert!(can_read(&mut game, "Nobody fights from horseback"));
+    assert!(can_read(&mut game, "Get off the horse"));
+    game.press(KeyCode::KeyE);
+    assert!(!game.session().is_riding());
+    let left = game.session().horse();
+    let walked = run_north(&mut game, start);
+    assert!(walked > 30.0, "{walked}");
+    assert!(
+        ridden > 1.6 * walked,
+        "{ridden} on horseback, {walked} on foot"
+    );
+    let between = 1.2 * walked..0.9 * ridden;
+    assert!(
+        between.contains(&in_the_woods),
+        "{in_the_woods} in the woods"
+    );
+    assert_eq!(game.session().horse(), left, "it has not stayed there");
+
+    // Neither does it go anywhere while nobody plays.
+    game.press(KeyCode::KeyP);
+    let mut game = Game::start_with(game.saves.clone());
+    game.press(KeyCode::Enter);
+    game.press(KeyCode::Enter);
+    game.wait(5);
+    assert_eq!(game.scene(), Scene::World);
+    assert_eq!(game.session().horse(), left);
+    game.teleport(left.unwrap().2);
+    game.press(KeyCode::KeyE);
+    assert!(game.session().is_riding());
+    // The fastest way down is the one that helps in a fight.
+    game.press(KeyCode::ShiftLeft);
+    assert!(!game.session().is_riding());
+}
+
+#[test]
+fn a_horse_waits_in_front_of_a_house_and_is_brought_to_any_stable() {
+    let mut game = Game::start("groom");
+    game.begin();
+    let Stables { post, .. } = visit_stables(&mut game, PlaceId::Ironmoor);
+    session_of(&mut game).hero.gold = 1000;
+    assert!(session_of(&mut game).buy_horse(Breed::Palfrey, tile_centre(post)));
+    game.teleport(tile_centre(post));
+    game.press(KeyCode::KeyE);
+    assert!(game.session().is_riding());
+    let tavern = BuildingId::find(PlaceId::Ironmoor, PropKind::Tavern).expect("a tavern");
+    game.pass_door_to(AreaId::Interior(tavern));
+    assert!(!game.session().is_riding(), "on horseback in the taproom");
+    let (_, area, at) = game.session().horse().unwrap();
+    assert_eq!(area, AreaId::City(PlaceId::Ironmoor));
+    let door = game.session().position;
+    game.pass_door_to(area);
+    assert_ne!(game.session().position, door);
+    let hero = Vec2::from(game.session().position);
+    assert!(hero.distance(at.into()) < 40.0, "it has gone for a walk");
+
+    let Stables { post, .. } = visit_stables(&mut game, PlaceId::Frosthold);
+    let gold = game.session().hero.gold;
+    let price = game.session().price_of_fetching(tile_centre(post));
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), Some(Page::Stables(post)));
+    // The last but one thing on the list.
+    game.press(KeyCode::ArrowUp);
+    game.press(KeyCode::ArrowUp);
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), None);
+    assert_eq!(game.session().hero.gold, gold - price.unwrap());
+    let here = AreaId::City(PlaceId::Frosthold);
+    let fetched = Some((Breed::Palfrey, here, tile_centre(post)));
+    assert_eq!(game.session().horse(), fetched);
+
+    // By night, there is nobody to talk to.
+    skip_to_hour(&mut game, 23.0);
+    game.wait(2);
+    assert!(!can_read(&mut game, "Talk to the groom"));
+}
+
 #[test]
 fn a_permit_takes_the_hero_to_cities_they_have_entered_and_out_of_no_fight() {
     let mut game = Game::start("waylight");
@@ -980,6 +1117,151 @@ fn cities_and_their_buildings_can_be_entered_saved_in_and_left() {
 
     game.pass_door_to(city);
     game.pass_door_to(AreaId::Outdoors);
+}
+
+/// Whether these words stand anywhere on the screen.
+fn can_read(game: &mut Game, words: &str) -> bool {
+    let world = game.app.world_mut();
+    let is_there = |text: &str| text.contains(words);
+    let mut texts = world.query::<&Text>();
+    let mut in_the_world = world.query::<&Text2d>();
+    texts.iter(world).any(|text| is_there(text))
+        || in_the_world.iter(world).any(|text| is_there(text))
+}
+
+/// The first stall of a city where somebody without a name sells things, by its number.
+fn open_stall(land: &AreaMap) -> (usize, Stall) {
+    let stalls = land.stalls().iter().copied().enumerate();
+    let mut strangers = stalls.filter(|(_, stall)| stall.keeper.is_none());
+    strangers.next().expect("a stall")
+}
+
+#[test]
+fn sellers_praise_their_wares_by_day_and_go_home_by_night() {
+    let mut game = Game::start("market");
+    game.begin();
+    for city in [PlaceId::Aldermark, PlaceId::Qaresh, PlaceId::Greywater] {
+        let land = map_of(game.session().seed, AreaId::City(city));
+        let (number, stall) = open_stall(&land);
+        let in_front = (stall.tile.0, stall.tile.1 - 1);
+        travel_to(
+            &mut game,
+            Goal {
+                place: city,
+                area: AreaId::City(city),
+                tile: in_front,
+            },
+        );
+        skip_to_hour(&mut game, 12.0);
+        game.teleport(tile_centre(in_front));
+        game.wait(2);
+        let offer = format!("Talk to the {}", stall.trade.title().to_lowercase());
+        assert!(can_read(&mut game, &offer), "{city:?}: {offer}");
+        // They shout without being asked, sooner or later.
+        let mut is_heard = false;
+        for _ in 0..40 {
+            game.wait(10);
+            let cries = land.stalls().iter().flat_map(|stall| stall.trade.cries());
+            is_heard |= cries.into_iter().any(|cry| can_read(&mut game, cry));
+        }
+        assert!(is_heard, "{city:?} is silent");
+        game.teleport(tile_centre(in_front));
+        game.press(KeyCode::KeyE);
+        game.wait(2);
+        let answer = format!("{}: ", stall.trade.title());
+        assert!(can_read(&mut game, &answer), "{city:?}: {answer}");
+
+        let (_, closes) = stall.trade.hours(number);
+        skip_to_hour(&mut game, closes as f32 + 0.5);
+        game.teleport(tile_centre(in_front));
+        game.wait(2);
+        assert!(!can_read(&mut game, &offer), "{city:?}: {offer} by night");
+    }
+}
+
+#[test]
+fn hidden_corners_give_what_they_hold_once_even_after_a_reload() {
+    let mut game = Game::start("nooks");
+    game.begin();
+    let city = PlaceId::Elarion;
+    let area = AreaId::City(city);
+    let land = map_of(game.session().seed, area);
+    let (width, height) = land.size();
+    let chunks = (0..=height / CHUNK).flat_map(|y| (0..=width / CHUNK).map(move |x| (x, y)));
+    let mut nooks: Vec<_> = chunks
+        .flat_map(|chunk| land.props_in_chunk(chunk))
+        .filter_map(|prop| Some((land.nook_at(prop)?, prop.tile)))
+        .collect();
+    nooks.sort();
+    assert_eq!(nooks.len(), 3);
+    for (number, (x, y)) in nooks {
+        travel_to(
+            &mut game,
+            Goal {
+                place: city,
+                area,
+                tile: (x, y - 1),
+            },
+        );
+        game.teleport(tile_centre((x, y - 1)));
+        let of = |game: &Game| {
+            let hero = &game.session().hero;
+            (hero.gold, hero.health_potions, hero.mana_potions, hero.ore)
+        };
+        let before = of(&game);
+        game.press(KeyCode::KeyE);
+        let after = of(&game);
+        assert_ne!(before, after, "nook {number} is empty");
+        assert_eq!(game.session().nooks_found(city), number + 1);
+        game.press(KeyCode::KeyE);
+        assert_eq!(of(&game), after, "nook {number} gives twice");
+    }
+    game.press(KeyCode::KeyP);
+    assert_eq!(saved(&game.saves).nooks_found(city), 3);
+}
+
+#[test]
+fn people_go_about_their_business_by_day_and_few_of_them_by_night() {
+    let mut game = Game::start("errands");
+    game.begin();
+    let city = PlaceId::Saltmere;
+    let centre = Goal {
+        place: city,
+        area: AreaId::City(city),
+        tile: settlement_centre(city),
+    };
+    travel_to(&mut game, centre);
+    // How many figures are somewhere else half a minute later, in steps that are still small.
+    let mut travellers = |hour: f32| {
+        skip_to_hour(&mut game, hour);
+        let places = |game: &mut Game| -> BTreeMap<Entity, Vec2> {
+            let world = game.app.world_mut();
+            let mut figures = world.query_filtered::<(Entity, &Transform), With<Sprite>>();
+            let on_foot = figures.iter(world).filter(|(_, at)| {
+                // What stands on the ground is sorted by how far in the north it is.
+                let depth = 28.0 - at.translation.y * 0.00045;
+                (at.translation.z - depth).abs() < 0.001
+            });
+            on_foot
+                .map(|(entity, at)| (entity, at.translation.truncate()))
+                .collect()
+        };
+        let before = places(&mut game);
+        game.wait(1200);
+        let after = places(&mut game);
+        let far = |(entity, from): (&Entity, &Vec2)| {
+            after
+                .get(entity)
+                .is_some_and(|to| to.distance(*from) > 80.0)
+        };
+        before.iter().filter(|figure| far(*figure)).count()
+    };
+    let (by_day, by_night) = (travellers(11.0), travellers(2.0));
+    assert!(by_day >= 8, "only {by_day} people have somewhere to go");
+    assert!(
+        by_night < by_day / 2,
+        "{by_night} by night, {by_day} by day"
+    );
 }
 
 #[test]
@@ -1134,30 +1416,93 @@ fn the_story_of_a_new_hero_cannot_be_skipped_and_is_told_only_once() {
 }
 
 #[test]
-fn other_quests_are_listed_until_the_list_is_put_away() {
-    let mut game = Game::start("list");
+fn the_followed_quest_and_the_way_to_it_are_shown_until_they_are_put_away() {
+    let mut game = Game::start("goal");
     game.begin();
-    let shown = |game: &mut Game| {
+    let shown = |game: &mut Game| -> Vec<String> {
         game.wait(2);
         let world = game.app.world_mut();
         let mut texts = world.query::<(&Text, &Visibility)>();
-        texts
+        let seen = texts
             .iter(world)
-            .any(|(text, seen)| text.0.starts_with("Other quests") && *seen != Visibility::Hidden)
+            .filter(|(_, seen)| **seen != Visibility::Hidden);
+        seen.map(|(text, _)| text.0.clone()).collect()
     };
+    let names = |texts: &[String], quest: QuestId| {
+        let title = quest.info().title;
+        texts.iter().any(|text| text.starts_with(title))
+    };
+    let (followed, other) = (QuestId::WolvesAtTheGate, QuestId::LetterToTheNorth);
     let mut session = game.app.world_mut().resource_mut::<Session>();
-    assert!(session.accept(QuestId::LetterToTheNorth));
-    assert!(
-        !shown(&mut game),
-        "the only quest is the one that is followed"
-    );
+    assert!(session.accept(other) && session.accept(followed));
+    assert_eq!(session.tracked, Some(followed));
+    let texts = shown(&mut game);
+    assert!(names(&texts, followed) && !names(&texts, other));
+    // What there is to do is a matter for the quest log.
+    let counts = |texts: &[String]| texts.iter().any(|text| text.contains("Kill: "));
+    assert!(!counts(&texts));
+    game.press(KeyCode::KeyT);
+    assert!(!names(&shown(&mut game), followed));
+    game.press(KeyCode::KeyT);
+    assert!(names(&shown(&mut game), followed));
+    // But it is told for a moment how many are still missing.
     let mut session = game.app.world_mut().resource_mut::<Session>();
-    assert!(session.accept(QuestId::WolvesAtTheGate));
-    assert!(shown(&mut game));
-    game.press(KeyCode::KeyT);
-    assert!(!shown(&mut game));
-    game.press(KeyCode::KeyT);
-    assert!(shown(&mut game));
+    session.record(Deed::Killed(FoeKind::Wolf));
+    assert!(counts(&shown(&mut game)));
+    game.wait(400);
+    assert!(!counts(&shown(&mut game)));
+}
+
+#[test]
+fn two_weapons_and_four_things_to_use_are_at_hand() {
+    let mut game = Game::start("at-hand");
+    game.begin();
+    let equipped = |game: &Game| game.session().hero.equipped;
+    game.press(KeyCode::KeyX);
+    assert_eq!(equipped(&game), WeaponId::RustySword, "there is no other");
+    let hero = &mut game.app.world_mut().resource_mut::<Session>().hero;
+    hero.receive_weapon(WeaponId::SteelSword);
+    hero.receive_weapon(WeaponId::HuntingBow);
+    for weapon in [WeaponId::SteelSword, WeaponId::RustySword] {
+        game.press(KeyCode::KeyX);
+        assert_eq!(equipped(&game), weapon);
+    }
+
+    // The slots lie below everything in the pack. The bow is to be the secondary weapon.
+    game.press(KeyCode::KeyI);
+    game.press(KeyCode::ArrowDown);
+    game.press(KeyCode::ArrowRight);
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::ChooseWeapon(1)));
+    (0..2).for_each(|_| game.press(KeyCode::ArrowRight));
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::Pack));
+    // And apples are to be where the health potions are.
+    game.press(KeyCode::ArrowDown);
+    (0..2).for_each(|_| game.press(KeyCode::ArrowRight));
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::ChooseUsable(0)));
+    (0..2).for_each(|_| game.press(KeyCode::ArrowRight));
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::Pack));
+    game.press(KeyCode::KeyI);
+    assert_eq!(game.page(), None);
+
+    game.press(KeyCode::KeyX);
+    assert_eq!(equipped(&game), WeaponId::HuntingBow);
+    let hero = &mut game.app.world_mut().resource_mut::<Session>().hero;
+    (hero.health, hero.apples, hero.health_potions) = (10.0, 2, 2);
+    game.press(KeyCode::KeyQ);
+    let hero = &game.session().hero;
+    assert_eq!((hero.apples, hero.health_potions), (1, 2));
+    game.press(KeyCode::KeyC);
+    let hero = &game.session().hero;
+    assert_eq!((hero.apples, hero.health_potions), (1, 1));
+
+    game.press(KeyCode::KeyP);
+    let saved = game.saves.read(Slot::ALL[0]).unwrap().expect("a save file");
+    assert_eq!(saved.hero.belt, game.session().hero.belt);
+    assert_eq!(saved.hero.arms(), game.session().hero.arms());
 }
 
 #[test]
@@ -1677,9 +2022,15 @@ fn walk_until(game: &mut Game, happened: impl Fn(&mut Game) -> bool) {
 
 /// Somewhere without people, doors or lairs, and with room to walk.
 fn open_country(game: &mut Game) -> (i32, i32) {
+    open_country_on(game, |_| true)
+}
+
+/// The same, where the ground is of a certain kind.
+fn open_country_on(game: &mut Game, is_right: impl Fn(Ground) -> bool) -> (i32, i32) {
     let map = map_of(game.session().seed, AreaId::Outdoors);
     let is_free = |(x, y): (i32, i32)| {
-        map.roaming_foe((x, y), 0.5, Daytime::Day).is_some()
+        (-9..=9).all(|dy| is_right(map.ground(x, y + dy)))
+            && map.roaming_foe((x, y), 0.5, Daytime::Day).is_some()
             && (-1..=1).all(|dx| (-9..=9).all(|dy| !map.is_solid(x + dx, y + dy)))
             && PlaceId::ALL.into_iter().all(|place| {
                 let (px, py) = place.info().tile;

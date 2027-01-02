@@ -5,14 +5,15 @@ use std::collections::{HashMap, HashSet};
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use emberfall_core::daytime::is_between;
+use emberfall_core::horse::STABLE_HOURS;
 use emberfall_core::people::{Berth, PersonId, absence, spare_beds};
 use emberfall_core::world::{AreaId, AreaMap, TILE, distance, tile_at, tile_centre};
 
 use crate::actor::{Actor, depth, shadow, standing_at};
 use crate::art::Art;
-use crate::folk::{Interactable, QuestMark, Stroller};
+use crate::folk::{Interactable, QuestMark};
 use crate::player::{OUT_OF_SIGHT, Player};
-use crate::{Land, Play, Scene, Session};
+use crate::{Land, Play, Scene, Session, bustle, market};
 
 /// Faster than a stroll: they know where they are going.
 const PACE: f32 = 34.0;
@@ -24,6 +25,10 @@ const THRESHOLD: f32 = 12.0;
 pub enum Soul {
     Person(PersonId),
     Stranger(usize),
+    /// Somebody without a name who sells things, by the number of their stall.
+    Seller(usize),
+    /// Whoever sells the horses at the stables.
+    Groom,
 }
 
 /// What somebody is doing, as far as an area is concerned.
@@ -49,6 +54,17 @@ pub struct Commute {
     way: Vec<Vec2>,
     /// Whether they are gone at the end of it.
     leaves: bool,
+}
+
+impl Commute {
+    /// On the way to somewhere else in the same area, given the steps in their order.
+    pub fn along(way: Vec<(i32, i32)>) -> Self {
+        let steps = way.into_iter().rev();
+        Self {
+            way: steps.map(|tile| tile_centre(tile).into()).collect(),
+            leaves: false,
+        }
+    }
 }
 
 /// The beds that are left for people without a name, and for the hero.
@@ -90,7 +106,13 @@ impl Soul {
     fn all(land: &AreaMap) -> impl Iterator<Item = Self> + use<> {
         let strangers = 0..land.residents().len();
         let people = PersonId::ALL.into_iter().map(Self::Person);
-        people.chain(strangers.map(Self::Stranger))
+        // Where somebody with a name stands, nobody else is needed.
+        let stalls = land.stalls().iter().enumerate();
+        let unmanned = stalls.filter(|(_, stall)| stall.keeper.is_none());
+        let sellers: Vec<_> = unmanned.map(|(number, _)| Self::Seller(number)).collect();
+        let strangers = strangers.map(Self::Stranger);
+        let groom = land.stables().map(|_| Self::Groom);
+        people.chain(strangers).chain(sellers).chain(groom)
     }
 
     fn state(self, hour: f32, session: &Session, land: &AreaMap, lodging: &Lodging) -> State {
@@ -124,6 +146,14 @@ impl Soul {
                     _ => State::Elsewhere,
                 }
             }
+            Self::Seller(number) => match land.stalls().get(number) {
+                Some(stall) if stall.is_open(number, hour) => State::Up(stall.seat()),
+                _ => State::Elsewhere,
+            },
+            Self::Groom => match land.stables() {
+                Some(stables) if is_between(hour, STABLE_HOURS) => State::Up(stables.groom),
+                _ => State::Elsewhere,
+            },
         }
     }
 
@@ -134,7 +164,7 @@ impl Soul {
         }
         let home = match self {
             Self::Person(person) => person.sleeps_at().map(|(area, _)| area),
-            Self::Stranger(_) => None,
+            Self::Stranger(_) | Self::Seller(_) | Self::Groom => None,
         };
         let doors = land.portals().iter().filter(|portal| match home {
             Some(home) => portal.to == home,
@@ -202,7 +232,7 @@ pub fn gather(
             }
             let mut way = land.path(from, soul.wing(&land, to, from)?)?;
             way.reverse();
-            Some(way.into_iter().map(|tile| tile_centre(tile).into()))
+            Some(way.into_iter().map(|tile| spot(&land, tile)))
         };
         if let Some((entity, at, dreams, _)) = figure {
             let from = tile_at(at.translation.x, at.translation.y);
@@ -224,11 +254,11 @@ pub fn gather(
         match (now, way) {
             (State::Asleep(berth, bed), None) => lay_down(&mut commands, &art, soul, berth, bed),
             (_, None) => {
-                stand(&mut commands, &art, soul, goal, goal);
+                stand(&mut commands, &art, &land, soul, goal, goal);
             }
             (_, Some((start, way))) => {
                 let leaves = matches!(now, State::Asleep(..));
-                let figure = stand(&mut commands, &art, soul, start, goal);
+                let figure = stand(&mut commands, &art, &land, soul, start, goal);
                 commands.entity(figure).insert(Commute { way, leaves });
             }
         }
@@ -254,37 +284,72 @@ pub fn send_home(
         return;
     };
     let way = way.into_iter().rev();
-    let way = way.map(|tile| tile_centre(tile).into()).collect();
+    let way = way.map(|tile| spot(land, tile)).collect();
     let leaves = !matches!(now, State::Up(_));
-    let figure = stand(commands, art, soul, from, from);
+    let figure = stand(commands, art, land, soul, from, from);
     commands.entity(figure).insert(Commute { way, leaves });
+}
+
+/// Where somebody stands who is on a tile. Behind a stall, that is the middle of it.
+fn spot(land: &AreaMap, tile: (i32, i32)) -> Vec2 {
+    let at = Vec2::from(tile_centre(tile));
+    match land.stall_manned_from(tile) {
+        Some(stall) => Vec2::new((stall.tile.0 + 1) as f32 * TILE, at.y),
+        None => at,
+    }
 }
 
 fn stand(
     commands: &mut Commands,
     art: &Art,
+    land: &AreaMap,
     soul: Soul,
     tile: (i32, i32),
     home: (i32, i32),
 ) -> Entity {
-    let (x, y) = tile_centre(tile);
+    let Vec2 { x, y } = spot(land, tile);
     let scoped = (DespawnOnExit(Scene::World), soul);
-    match soul {
+    let figure = match soul {
         Soul::Stranger(number) => {
             let pick = pick_of(number, home);
-            commands
+            let figure = commands
                 .spawn((
                     scoped,
                     Interactable::Resident(pick),
-                    Stroller::around(tile_centre(home).into()),
                     Actor::bundle(art.residents[pick % art.residents.len()].clone()),
+                    standing_at(x, y),
+                ))
+                .with_child(shadow(art, 14.0))
+                .id();
+            bustle::occupy(commands, art, land, figure, number, home);
+            figure
+        }
+        Soul::Seller(number) => {
+            let trade = land.stalls()[number].trade;
+            commands
+                .spawn((
+                    scoped,
+                    Interactable::Seller(trade, number),
+                    Actor::bundle(art.sellers[&trade].clone()),
                     standing_at(x, y),
                 ))
                 .with_child(shadow(art, 14.0))
                 .id()
         }
+        Soul::Groom => commands
+            .spawn((
+                scoped,
+                Interactable::Groom,
+                Actor::bundle(art.groom.clone()),
+                standing_at(x, y),
+            ))
+            .with_child(shadow(art, 14.0))
+            .id(),
         Soul::Person(person) => {
             let size = if person.info().is_child { 0.78 } else { 1.0 };
+            // The cloth of a stall would hide it.
+            let is_behind_stall = land.stall_manned_from(home).is_some();
+            let mark = if is_behind_stall { 52.0 } else { 33.0 };
             commands
                 .spawn((
                     scoped,
@@ -297,12 +362,17 @@ fn stand(
                     parent.spawn((
                         QuestMark(person),
                         label(FontWeight::BOLD, 48.0, Color::srgb(1.0, 0.82, 0.3)),
-                        Transform::from_xyz(0.0, 33.0, 1.0).with_scale(Vec3::splat(0.3)),
+                        Transform::from_xyz(0.0, mark, 1.0).with_scale(Vec3::splat(0.3)),
                     ));
+                    market::hang_sign(parent, art, person);
                 })
                 .id()
         }
+    };
+    if let Some(stall) = land.stall_manned_from(home) {
+        commands.entity(figure).insert(market::Hawker(stall.trade));
     }
+    figure
 }
 
 fn label(weight: FontWeight, size: f32, colour: Color) -> impl Bundle {
@@ -320,9 +390,11 @@ fn label(weight: FontWeight, size: f32, colour: Color) -> impl Bundle {
 fn lay_down(commands: &mut Commands, art: &Art, soul: Soul, berth: Berth, tile: (i32, i32)) {
     let image = match soul {
         Soul::Person(person) => art.sleepers.get(&person).cloned().unwrap_or_default(),
-        Soul::Stranger(number) => {
+        Soul::Stranger(number) | Soul::Seller(number) => {
             art.sleeping_residents[number % art.sleeping_residents.len()].clone()
         }
+        // Sleeps in the hay, where nobody sees it.
+        Soul::Groom => return,
     };
     let (x, y) = tile_centre(tile);
     // Drawn on top of the bed, whose picture stands at the edge of its tile.
