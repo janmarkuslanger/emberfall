@@ -221,7 +221,7 @@ can be loaded; older ones are refused.
 ## Website
 
 `site` is the landing page, https://janmarkuslanger.github.io/emberfall/: plain HTML, CSS and
-JavaScript without a build step. Its pictures, its video and its music were recorded from the game.
+JavaScript without a build step. Its pictures and its videos were recorded from the game.
 Every push to `main` that changes it publishes it on GitHub Pages. To look at it locally:
 
 ```sh

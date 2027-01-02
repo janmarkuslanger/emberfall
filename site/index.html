@@ -4,40 +4,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Emberfall: a dark open-world RPG</title>
-<meta name="description" content="Something has woken on the peak above Frosthold. Take your lantern and go and look. Emberfall is a dark 2D open-world RPG with 187 quests. Free beta for Mac.">
+<meta name="description" content="Thirteen lands, four islands and 187 quests, by day and by night. Take your lantern and go and look. Emberfall is a dark 2D open-world RPG. Free beta for Mac.">
 <meta property="og:title" content="Emberfall">
-<meta property="og:description" content="Snow falls on old stones. Something stirs above them. A dark open-world RPG, free beta for Mac.">
+<meta property="og:description" content="Past the last lamp lie thirteen lands, and nobody will give you a map. A dark open-world RPG, free beta for Mac.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://janmarkuslanger.github.io/emberfall/">
 <meta property="og:image" content="https://janmarkuslanger.github.io/emberfall/media/share.jpg">
-<meta property="og:image:alt" content="A mage fights the black wyrm in the snow at night">
+<meta property="og:image:alt" content="Four scenes from the game: a fight in the snow, golden leaves, a boat at sea and the gate of a desert city">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://janmarkuslanger.github.io/emberfall/">
 <meta name="theme-color" content="#0b0d13">
 <link rel="icon" href="media/icon.png">
 <link rel="preload" href="fonts/jacquard-24.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="media/wyrm.webp" as="image">
+<link rel="preload" href="media/reel.webp" as="image">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#world">Skip to content</a>
 
 <header class="hero">
-  <video id="scene" poster="media/wyrm.webp" autoplay muted loop playsinline aria-label="Gameplay: a mage fights the black wyrm in the snow at night">
-    <source src="media/wyrm.mp4" type="video/mp4">
+  <video id="scene" poster="media/reel.webp" autoplay muted loop playsinline aria-label="Scenes from the game: a fight with the black wyrm at night, a walk into a desert city, a pack of wolves, night falling over a village, a boat reaching an island, a fight beside lava, and a run through golden woods with a tamed wolf">
+    <source src="media/reel.mp4" type="video/mp4">
   </video>
   <nav aria-label="Main">
-    <a href="#world">World</a>
+    <a href="#world">Lands</a>
+    <a href="#day">Day and night</a>
     <a href="#people">People</a>
-    <a href="#heroes">Heroes</a>
+    <a href="#sea">The sea</a>
+    <a href="#skills">Skills</a>
     <a href="#download">Download</a>
   </nav>
   <div class="title">
     <h1>Emberfall</h1>
-    <p class="lead">Snow falls on old stones. Something stirs above them.</p>
+    <p class="lead">Past the last lamp lie thirteen lands. Nobody will give you a map.</p>
     <p class="act">
       <a class="button" href="#download">Download the free beta</a>
-      <button class="quiet" id="pause" type="button" hidden>Pause the scene</button>
+      <button class="quiet" id="pause" type="button" hidden>Pause the scenes</button>
     </p>
     <p class="small">A dark open-world RPG for Mac</p>
   </div>
@@ -47,17 +49,32 @@
 <section class="world" id="world" aria-labelledby="world-title">
   <div class="intro">
     <h2 id="world-title">Beyond the last lamp</h2>
-    <p>Hearthvale has street lamps. A few steps down the road there are none, and you walk by the light of your own. The snow lies to the north and the Gloomwood to the west. Nobody will give you a map, so you draw it as you go. You can walk all the way to World's End without a single loading screen. After that there is only the sea, because all of this is an island.</p>
+    <p>Hearthvale has street lamps. A few steps down the road there are none, and you walk by the light of your own. The snow lies to the north and the Gloomwood to the west, and your map fills in only where you have been. You can walk all the way to World's End without a single loading screen. Then comes the sea, and even that is not the end of it.</p>
   </div>
   <figure class="stage">
-    <img id="view" src="media/heartlands.webp" width="1920" height="960" alt="A village square at dusk with lit windows and villagers waiting">
+    <img id="view" src="media/heartlands.webp" width="1920" height="960" alt="A farm in the morning with a red barn, apple trees, horses and a farmer">
     <figcaption aria-live="polite">
       <h3 id="land">The Heartlands</h3>
-      <p id="tale">Maren keeps a fire going in Hearthvale. Three sheep are gone this week, and last night the wolves came for the dog.</p>
+      <p id="tale">The orchards are full and the horses are fed. But three sheep are gone this week, and last night the wolves came for the dog.</p>
     </figcaption>
   </figure>
   <div class="lands" id="lands" role="group" aria-label="Choose a land"></div>
-  <p class="listen"><button class="quiet" id="music" type="button" aria-pressed="false" hidden>Play the music of this land</button></p>
+  <div class="far">
+    <img src="media/far-1.png" width="24" height="12" alt=""><img src="media/far-2.png" width="24" height="12" alt=""><img src="media/far-3.png" width="24" height="12" alt=""><img src="media/far-4.png" width="24" height="12" alt=""><img src="media/far-5.png" width="24" height="12" alt="">
+    <p>Five more lands are out there. You will have to walk into them yourself.</p>
+  </div>
+</section>
+
+<section class="day" id="day" aria-labelledby="day-title">
+  <div class="telling">
+    <h2 id="day-title">Nobody here waits for you</h2>
+    <p>They get up, they go about their day, and at night they go home and the windows light up. Come too late and the street is empty. Then there is only the one lamp, and whatever is out there past it.</p>
+    <p class="hour" id="hour" hidden aria-live="polite"><b id="clock">18:30</b> <span id="scenery">Everybody is still out, but the windows are already lit.</span></p>
+  </div>
+  <div class="window">
+    <div class="sky" id="sky"><img src="media/day-18.webp" width="1920" height="960" loading="lazy" alt="The village of Hearthvale in the evening. Three people are out and the windows are lit."></div>
+    <label class="turn" id="turn" hidden><span>Turn the day</span><input id="time" type="range" min="0" max="11" step="1" value="6"></label>
+  </div>
 </section>
 
 <section class="people" id="people" aria-labelledby="people-title">
@@ -79,10 +96,26 @@
   </figure>
 </section>
 
+<section class="sea" id="sea" aria-labelledby="sea-title">
+  <video id="voyage" poster="media/sea.webp" muted loop playsinline preload="none" aria-label="A small boat at sea. Night falls, and an island comes out of the dark.">
+    <source src="media/sea.mp4" type="video/mp4">
+  </video>
+  <div class="intro">
+    <h2 id="sea-title">There is a boat at the pier</h2>
+    <p>Get in, row where you like and step out wherever there is land. Four islands lie out there that no road leads to. The people at the piers will lend you a boat. They will not come with you.</p>
+  </div>
+  <div class="hints">
+    <div><blockquote>There was a light south-west of here once. Now there is only the rock, and something on it.</blockquote><p><b>Jory</b>, boatman, Gull's Landing</p></div>
+    <div><blockquote>They buried their kings out there, north-west, where nobody can rob them without a boat. I have a boat. I am not stupid. You can have it.</blockquote><p><b>Hakon</b>, whaler, Icebreak Landing</p></div>
+    <div><blockquote>An island lies to the south-east, and the sailors say that they feel better after they have slept there.</blockquote><p><b>Samira</b>, boat builder, Dhow Harbour</p></div>
+  </div>
+  <p class="rest"><button class="quiet" id="anchor" type="button" hidden>Pause the boat</button></p>
+</section>
+
 <section class="heroes" id="heroes" aria-labelledby="heroes-title">
   <div class="intro">
     <h2 id="heroes-title">Your sword is rusty</h2>
-    <p>The bows are crooked and the staffs are cracked, and there are ten gold in your purse. The good steel lies out in the camps, the caves and the ruins, and something is usually sitting on it. Walk far enough and your legs get faster. Get hit often enough and it takes more to bring you down. And some people out there know things that no sword can do, such as how to empty a stranger's pockets, or how to get a bear to fight on your side.</p>
+    <p>The bows are crooked and the staffs are cracked, and there are ten gold in your purse. The good steel lies out in the camps, the caves and the ruins, and something is usually sitting on it. Walk far enough and your legs get faster. Get hit often enough and it takes more to bring you down.</p>
   </div>
   <ul class="classes">
     <li><img src="media/swordsman.png" alt="Swordsman in steel helmet and mail" width="56" height="88" loading="lazy"><h3>Swordsman</h3><p>Takes a beating and is still standing when the wolves are not.</p></li>
@@ -90,6 +123,28 @@
     <li><img src="media/mage.png" alt="Mage in a blue robe and hat" width="56" height="92" loading="lazy"><h3>Mage</h3><p>Brings fire, lightning and wind. Should not stand too near the troll.</p></li>
     <li><img src="media/samurai.png" alt="Samurai in red armour with a horned helmet" width="56" height="92" loading="lazy"><h3>Samurai</h3><p>Carries two swords and uses both of them at once.</p></li>
   </ul>
+  <div class="skills" id="skills">
+    <div class="intro">
+      <h3>Somebody out there knows how</h3>
+      <p>There are 24 skills, and no menu hands them out. Somebody in a city knows how to do it, or in a village, or in a hut a long way from any road, and they all have their own way of explaining it. Find them, and they will teach you.</p>
+    </div>
+    <figure class="tame">
+      <img src="media/bear.webp" width="1920" height="960" loading="lazy" alt="Night in the snow. An archer stands by a campfire between two huts, with a tamed bear at her side.">
+      <figcaption><h4><img src="media/skill-taming.png" alt="" width="16" height="16"> Taming</h4><blockquote>Throw it, and then do nothing. Everybody pulls. If it wants to leave, it leaves. If it stays, feed it first and yourself second.</blockquote></figcaption>
+    </figure>
+    <ul class="known">
+    <li><img src="media/skill-lockpicking.png" alt="" width="16" height="16" loading="lazy"><h4>Lockpicking</h4><blockquote>Listen to the lock. It wants to be open, they all do.</blockquote></li>
+    <li><img src="media/skill-sneaking.png" alt="" width="16" height="16" loading="lazy"><h4>Sneaking</h4><blockquote>Breathe when the wind breathes. And if it looks at you, be a tree that has always been there.</blockquote></li>
+    <li><img src="media/skill-haggling.png" alt="" width="16" height="16" loading="lazy"><h4>Haggling</h4><blockquote>Put it down. Sigh. Walk to the door, slowly. I have paid off my house with that walk.</blockquote></li>
+    <li><img src="media/skill-stubbornness.png" alt="" width="16" height="16" loading="lazy"><h4>Stubbornness</h4><blockquote>I have died four times, by my count. Each time I had something to do in the morning.</blockquote></li>
+    <li><img src="media/skill-theft.png" alt="" width="16" height="16" loading="lazy"><h4>Theft</h4><blockquote>Look them in the eye and be interested. Nobody feels a hand while somebody is listening to them.</blockquote></li>
+    <li><img src="media/skill-focus.png" alt="" width="16" height="16" loading="lazy"><h4>Focus</h4><blockquote>You shout at the fire. Why? It is right there.</blockquote></li>
+    </ul>
+    <div class="unknown">
+      <p>And 17 more that you will have to find.</p>
+      <div><img src="media/skill-wayfaring.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-alchemy.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-bloodthirst.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-pathfinding.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-parrying.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-scavenging.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-quick-step.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-meditation.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-ambush.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-persuasion.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-iron-skin.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-leadership.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-keen-eye.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-toughness.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-discipline.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-piercing-arrows.png" alt="" width="16" height="16" loading="lazy"><img src="media/skill-flurry.png" alt="" width="16" height="16" loading="lazy"></div>
+    </div>
+  </div>
 </section>
 
 <section class="download" id="download" aria-labelledby="download-title">
@@ -104,7 +159,7 @@
 </main>
 
 <footer>
-  <p>The pictures, the music and the voices on this page are from the game.</p>
+  <p>The pictures and the voices on this page are from the game. The music you will have to hear there.</p>
   <p><a href="https://github.com/janmarkuslanger/emberfall">Source on GitHub</a> <a href="https://github.com/janmarkuslanger/emberfall/issues">Report a problem</a></p>
 </footer>
 <script src="main.js"></script>
