@@ -177,7 +177,8 @@ pub(super) fn map_picture(
             }
             if let Some((_, area, at)) = session.horse().filter(|_| !session.is_riding()) {
                 let at = Vec2::from(outdoors_position(area, at)) / TILE;
-                pin(at, 7.0, Color::srgb(0.55, 0.32, 0.18), Some("Your horse"));
+                // A line above the name of the place it may stand in.
+                pin(at, 7.0, Color::srgb(0.55, 0.32, 0.18), Some("Your horse\n"));
             }
             pin(hero, 9.0, Color::srgb(0.9, 0.2, 0.2), None);
         });
