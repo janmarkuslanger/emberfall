@@ -154,6 +154,7 @@ pub enum Action {
     ChangeSounds,
     ToggleFullscreen,
     ToggleMinimap,
+    ToggleQuestList,
     ResetKeys,
 }
 
@@ -250,6 +251,8 @@ pub struct View {
     pub body: String,
     /// A conversation in the order it is spoken. Rows are aligned to the left below it.
     pub speeches: Vec<Speech>,
+    /// Who the hero is speaking with, also while only the hero says something.
+    pub partner: Option<PersonId>,
     pub rows: Vec<Row>,
     pub picture: Option<Picture>,
     /// Something written, shown on paper.
@@ -267,7 +270,14 @@ impl View {
         }
     }
 
+    /// In a conversation with somebody.
+    pub(super) fn with(mut self, person: PersonId) -> Self {
+        self.partner = Some(person);
+        self
+    }
+
     pub(super) fn person_says(mut self, person: PersonId, text: &str) -> Self {
+        self.partner = Some(person);
         let info = person.info();
         self.speeches.push(Speech {
             speaker: Speaker::Person(person),
@@ -460,7 +470,8 @@ fn notice(text: &str, next: Option<&Page>) -> View {
 }
 
 fn choices(settings: &Settings, back: Page) -> View {
-    let window = if settings.fullscreen { "on" } else { "off" };
+    let on_or_off = |is_on| if is_on { "on" } else { "off" };
+    let window = on_or_off(settings.fullscreen);
     View::new("Settings", "Choose a line to change it.")
         .row(
             format!("Music:  {}", settings.music.label()),
@@ -471,6 +482,14 @@ fn choices(settings: &Settings, back: Page) -> View {
             Action::ChangeSounds,
         )
         .row(format!("Full screen:  {window}"), Action::ToggleFullscreen)
+        .row(
+            format!("Small map:  {}", on_or_off(settings.minimap)),
+            Action::ToggleMinimap,
+        )
+        .row(
+            format!("Quest list:  {}", on_or_off(settings.quest_list)),
+            Action::ToggleQuestList,
+        )
         .row("Keys", Action::Open(Page::Keys))
         .row("Back", Action::Open(back))
 }

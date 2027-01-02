@@ -11,8 +11,8 @@ use super::Moment;
 use super::pages::{Action, Page, Picture, View};
 use super::{guilds, quest_log, skills};
 
-/// Lines of a conversation shown at a time.
-const LINES: usize = 4;
+/// Lines of a conversation shown at a time. One is easy to take in, and whoever says it is seen.
+const LINES: usize = 1;
 
 fn answers(view: View, adventure: &Adventure) -> View {
     view.note(format!("{} answers:", adventure.hero.name))
@@ -27,6 +27,7 @@ fn conversation(
     from: usize,
 ) -> View {
     let lines = says.iter().skip(from).take(LINES);
+    let view = view.with(person);
     lines.fold(view, |view, line| match line {
         Say::Them(text) => view.person_says(person, text),
         Say::You(text) => view.hero_says(&adventure.hero, text),
@@ -233,10 +234,10 @@ pub fn answer(moment: Moment, reply: usize, adventure: &Adventure) -> View {
     let view = match chosen {
         Some((Task::Choose(search, _), reply)) => examined(title, search.clue, reply.answer),
         Some((task, reply)) => {
-            let view = View::new(title, "").hero_says(&adventure.hero, reply.say);
             match task.conversation() {
-                Some((person, _)) => view.person_says(person, reply.answer),
-                None => view,
+                // What the hero says was just chosen.
+                Some((person, _)) => View::new(title, "").person_says(person, reply.answer),
+                None => View::new(title, "").hero_says(&adventure.hero, reply.say),
             }
         }
         None => View::new(title, ""),
@@ -375,10 +376,14 @@ mod tests {
         // The letter is handed to someone other than the giver.
         adventure.accept(quest);
         let (stage, task) = (0, 0);
-        let view = said(Moment { quest, stage, task }, 0, &adventure);
         let hero = Speaker::Hero(Gender::Female, Race::Elf, Class::Mage);
-        let speakers: Vec<_> = lines(&view).into_iter().map(|line| line.0).collect();
-        assert_eq!(speakers, [hero, Speaker::Person(PersonId::Sigrun)]);
+        for (from, speaker) in [(0, hero), (1, Speaker::Person(PersonId::Sigrun))] {
+            let view = said(Moment { quest, stage, task }, from, &adventure);
+            let speakers: Vec<_> = lines(&view).into_iter().map(|line| line.0).collect();
+            assert_eq!(speakers, [speaker]);
+            // Both can be seen, whoever is speaking.
+            assert_eq!(view.partner, Some(PersonId::Sigrun));
+        }
     }
 
     /// Turns the pages of every conversation and collects what is said.
@@ -416,7 +421,8 @@ mod tests {
         let quest = QuestId::BloodOnTheCobbles;
         let (stage, task) = (4, 0);
         let moment = Moment { quest, stage, task };
-        let view = said(moment, 0, &adventure);
+        let (_, says) = moment.task().unwrap().conversation().unwrap();
+        let view = said(moment, says.len() - 1, &adventure);
         for reply in 0..2 {
             let page = Page::Answer(moment, reply);
             assert_eq!(concludes(&page), Some((moment, Some(reply))));

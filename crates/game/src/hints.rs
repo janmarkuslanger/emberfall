@@ -1,20 +1,75 @@
-//! Shows the keys that matter while the first quest introduces the game.
+//! Shows the keys that matter while the first quest introduces the game, and later reminds a hero
+//! who wanders about of what there is to do.
 
 use bevy::prelude::*;
 use emberfall_core::adventure::Adventure;
 use emberfall_core::quest::QuestId;
 use emberfall_core::weapon::WeaponKind;
+use emberfall_core::world::TILE;
 
 use crate::controls::{Bindings, Control};
+use crate::foes::Foe;
+use crate::hud::next_step;
 use crate::{Play, Scene, Session};
 
 const LESSON: QuestId = QuestId::TheNightItFlewOver;
 
+/// Seconds without getting any further after which the hero remembers what there is to do, and for
+/// how long that is shown.
+const FORGETFUL: f32 = 150.0;
+const REMINDER: f32 = 11.0;
+/// How much closer to the goal counts as being on the way, in tiles.
+const ON_THE_WAY: f32 = 8.0;
+/// Nobody thinks of errands with a foe this close, in world units.
+const DANGER: f32 = 420.0;
+const MUSINGS: [&str; 4] = [
+    "Wait. There was something I wanted to do.",
+    "I am walking in circles. What was it again?",
+    "Somebody is waiting for me. I should not forget that.",
+    "It is a fine road, but it is not the one I meant to take.",
+];
+
 #[derive(Component)]
 struct Hint;
 
+/// How long the hero has not come any closer to what there is to do.
+#[derive(Resource, Default)]
+struct Wandering {
+    seconds: f32,
+    /// What was to be done, and the shortest distance to it since.
+    step: String,
+    closest: f32,
+    reminders: usize,
+}
+
+impl Wandering {
+    /// Takes note of a moment, and returns whether it is time for a reminder.
+    fn go_on(&mut self, step: &str, distance: f32, seconds: f32) -> bool {
+        if self.step != step {
+            self.step = step.into();
+            self.closest = distance;
+            self.seconds = 0.0;
+        } else if distance < self.closest - ON_THE_WAY * TILE {
+            self.closest = distance;
+            self.seconds = 0.0;
+        }
+        self.seconds += seconds;
+        if self.seconds > FORGETFUL + REMINDER {
+            self.reminders += 1;
+            self.seconds = 0.0;
+            // From here on, it counts again whether they set out.
+            self.closest = distance;
+        }
+        self.seconds > FORGETFUL
+    }
+}
+
 pub fn plugin(app: &mut App) {
-    app.add_systems(OnEnter(Scene::World), spawn)
+    app.init_resource::<Wandering>()
+        .add_systems(OnEnter(Scene::World), spawn)
+        .add_systems(OnEnter(Scene::Title), |mut wandering: ResMut<Wandering>| {
+            *wandering = Wandering::default();
+        })
         .add_systems(Update, show.in_set(Play::Present));
 }
 
@@ -57,10 +112,25 @@ fn spawn(mut commands: Commands) {
 fn show(
     session: Res<Session>,
     bindings: Res<Bindings>,
+    time: Res<Time>,
+    foes: Query<(&Foe, &Transform)>,
+    mut wandering: ResMut<Wandering>,
     mut hint: Single<(&mut Text, &mut Visibility), With<Hint>>,
 ) {
     let (text, visibility) = &mut *hint;
-    let wanted = hint_for(&session, &bindings);
+    let wanted = hint_for(&session, &bindings).or_else(|| {
+        let hero = Vec2::from(session.position);
+        let is_hunted = foes
+            .iter()
+            .any(|(foe, at)| foe.alert && at.translation.truncate().distance(hero) < DANGER);
+        if is_hunted {
+            return None;
+        }
+        let (what, way, distance) = next_step(&session)?;
+        let is_lost = wandering.go_on(&what, distance, time.delta_secs());
+        let musing = MUSINGS[wandering.reminders % MUSINGS.len()];
+        is_lost.then(|| format!("\"{musing}\"\n{what}.  {way}"))
+    });
     visibility.set_if_neq(match wanted {
         Some(_) => Visibility::Inherited,
         None => Visibility::Hidden,
@@ -128,6 +198,32 @@ mod tests {
     fn adventure(class: Class) -> Adventure {
         let hero = Hero::new("Liv".into(), Gender::Female, Race::Elf, class);
         Adventure::new(1, hero)
+    }
+
+    #[test]
+    fn only_who_gets_no_further_is_reminded() {
+        let far = 400.0 * TILE;
+        let mut wandering = Wandering::default();
+        let mut reminded = |step: &str, speed: f32| {
+            let seconds = 0..(FORGETFUL + 5.0) as i32;
+            let mut moments = seconds.map(|s| (s, far - s as f32 * speed * TILE));
+            moments.any(|(_, distance)| wandering.go_on(step, distance, 1.0))
+        };
+        assert!(reminded("Find the letter", 0.0));
+        assert!(!reminded("Speak to Tomas", 1.0));
+        assert!(!reminded("Read the letter", 0.5));
+        assert!(reminded("Burn the letter", -1.0));
+    }
+
+    #[test]
+    fn a_reminder_goes_away_and_comes_back_later_with_other_words() {
+        let mut wandering = Wandering::default();
+        let shown: Vec<_> = (0..2 * (FORGETFUL + REMINDER) as i32 + 2)
+            .map(|_| wandering.go_on("Wait", TILE, 1.0))
+            .collect();
+        let count = shown.iter().filter(|is_shown| **is_shown).count();
+        assert_eq!(count, 2 * REMINDER as usize);
+        assert_eq!(wandering.reminders, 2);
     }
 
     #[test]

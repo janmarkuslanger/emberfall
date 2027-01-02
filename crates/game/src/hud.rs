@@ -1,9 +1,10 @@
 //! Bars, the quest marker, prompts and short messages during play.
 
 use bevy::prelude::*;
-use emberfall_core::adventure::Progress;
 use emberfall_core::adventure::Spoil;
+use emberfall_core::adventure::{Adventure, Progress};
 use emberfall_core::daytime::clock_face;
+use emberfall_core::people::PersonId;
 use emberfall_core::quest::{Event, Goal, QuestId};
 use emberfall_core::skill::SkillId;
 use emberfall_core::weapon::Tier;
@@ -15,12 +16,15 @@ use crate::folk::Prompt;
 use crate::menu::{describe_task, next_chapter, promotion};
 use crate::minimap::minimap;
 use crate::remains::describe;
+use crate::settings::Settings;
 use crate::{Play, Scene, Session};
 
 const TOAST_SECONDS: f32 = 4.5;
 const MAX_TOASTS: usize = 5;
 /// Tasks of the followed quest shown at once.
 const MAX_TASKS: usize = 4;
+/// Other quests listed below it.
+const MAX_OTHERS: usize = 6;
 const BAR_WIDTH: f32 = 240.0;
 
 /// Short messages, newest last.
@@ -90,6 +94,7 @@ enum Label {
     Pack,
     Clock,
     Quest,
+    Others,
     Prompt,
     Toasts,
 }
@@ -235,6 +240,7 @@ fn spawn(mut commands: Commands) {
             parent.spawn((label(Label::Clock, 15.0, pale, Justify::Right), plate()));
             parent.spawn(minimap());
             parent.spawn((label(Label::Quest, 14.0, gold, Justify::Right), plate()));
+            parent.spawn((label(Label::Others, 13.0, pale, Justify::Right), plate()));
         });
     commands
         .spawn((scoped.clone(), corner(px(18), auto(), px(16), auto())))
@@ -275,6 +281,7 @@ fn update_bars(session: Res<Session>, mut bars: Query<(&Bar, &mut Node)>) {
 
 fn update_labels(
     session: Res<Session>,
+    settings: Res<Settings>,
     controls: Controls,
     prompt: Res<Prompt>,
     toasts: Res<Toasts>,
@@ -315,6 +322,8 @@ fn update_labels(
                 .map(|quest| quest_marker(&session, quest))
                 .or_else(|| story_marker(&session))
                 .unwrap_or_default(),
+            Label::Others if settings.quest_list => other_quests(&session, &controls),
+            Label::Others => String::new(),
             Label::Prompt => {
                 let offer = prompt.0.as_ref();
                 offer.map_or_else(String::new, |offer| offer.text.clone())
@@ -353,35 +362,104 @@ fn quest_marker(session: &Session, quest: QuestId) -> String {
     let mut lines = vec![quest.info().title.to_string()];
     let tasks = journal.open_tasks(quest).take(MAX_TASKS);
     lines.extend(tasks.map(|(_, task)| describe_task(task, journal.count(quest))));
-    let nearest = journal
-        .goals(quest)
-        .into_iter()
-        .map(|goal| {
-            // What can be done without leaving comes first.
-            let is_away = way_in(session.area, goal.area, goal.tile).is_none();
-            (is_away, route(session, goal))
-        })
-        .min_by(|(a_away, a), (b_away, b)| {
-            let closer = a.1.length().total_cmp(&b.1.length());
-            a_away.cmp(b_away).then(closer)
-        })
-        .map(|(_, route)| route);
-    lines.extend(nearest.map(describe_route));
+    lines.extend(nearest(session, journal.goals(quest)).map(describe_route));
     lines.join("\n")
+}
+
+/// The way to the goal that is closest.
+fn nearest(adventure: &Adventure, goals: Vec<Goal>) -> Option<Route> {
+    let ways = goals.into_iter().map(|goal| {
+        // What can be done without leaving comes first.
+        let is_away = way_in(adventure.area, goal.area, goal.tile).is_none();
+        (is_away, route(adventure, goal))
+    });
+    ways.min_by(|(a_away, a), (b_away, b)| {
+        let closer = a.1.length().total_cmp(&b.1.length());
+        a_away.cmp(b_away).then(closer)
+    })
+    .map(|(_, route)| route)
+}
+
+/// What else the hero has promised to do, and where.
+fn other_quests(session: &Session, controls: &Controls) -> String {
+    let journal = &session.journal;
+    let others = journal
+        .active()
+        .filter(|quest| session.tracked != Some(*quest));
+    let others: Vec<_> = others.collect();
+    if others.is_empty() {
+        return String::new();
+    }
+    let mut lines = vec![format!(
+        "Other quests  [{}]",
+        controls.label(Control::Quests)
+    )];
+    lines.extend(others.iter().take(MAX_OTHERS).map(|quest| {
+        let title = quest.info().title;
+        match nearest(session, journal.goals(*quest)) {
+            Some(route) => format!("{title}:  {}", describe_route(route)),
+            None => title.to_string(),
+        }
+    }));
+    if others.len() > MAX_OTHERS {
+        let more = others.len() - MAX_OTHERS;
+        let key = controls.label(Control::Journal);
+        lines.push(format!("and {more} more in the quest log  [{key}]"));
+    }
+    lines.join("\n")
+}
+
+/// Where what the hero follows can be done, or else where the main story goes on.
+fn goals(adventure: &Adventure) -> Vec<Goal> {
+    match adventure.tracked {
+        Some(quest) => adventure.journal.goals(quest),
+        None => next_chapter(adventure)
+            .map(|(person, _)| at_home(person))
+            .into_iter()
+            .collect(),
+    }
+}
+
+/// The ways to everything that can be done next.
+pub fn ways(adventure: &Adventure) -> Vec<Vec2> {
+    let goals = goals(adventure).into_iter();
+    goals.map(|goal| route(adventure, goal).1).collect()
+}
+
+/// What can be done next, the way there and how far that is.
+pub fn next_step(adventure: &Adventure) -> Option<(String, String, f32)> {
+    let way = nearest(adventure, goals(adventure))?;
+    let what = match adventure.tracked {
+        Some(quest) => {
+            let journal = &adventure.journal;
+            let (_, task) = journal.open_tasks(quest).next()?;
+            describe_task(task, journal.count(quest))
+        }
+        None => next_chapter(adventure)?.1,
+    };
+    let distance = way.1.length();
+    Some((what, describe_route(way), distance))
+}
+
+fn at_home(person: PersonId) -> Goal {
+    Goal {
+        place: person.info().home,
+        area: person.area(),
+        tile: person.tile(),
+    }
 }
 
 /// Who the main story goes on with, while the hero follows nothing else.
 fn story_marker(session: &Session) -> Option<String> {
     let (person, text) = next_chapter(session)?;
-    let goal = Goal {
-        place: person.info().home,
-        area: person.area(),
-        tile: person.tile(),
-    };
-    Some(format!("{text}\n{}", describe_route(route(session, goal))))
+    let way = route(session, at_home(person));
+    Some(format!("{text}\n{}", describe_route(way)))
 }
 
-fn describe_route((place, way): (Option<String>, Vec2)) -> String {
+/// The place it leads to, if that has to be named, and the way in world units.
+type Route = (Option<String>, Vec2);
+
+fn describe_route((place, way): Route) -> String {
     let paces = way.length() / TILE;
     match place {
         Some(name) if paces < 3.0 => name,
@@ -392,23 +470,23 @@ fn describe_route((place, way): (Option<String>, Vec2)) -> String {
 
 /// The way to a goal, or to the door or the boat that leads there. The place is named under the open
 /// sky, and when it is somewhere else entirely.
-fn route(session: &Session, goal: Goal) -> (Option<String>, Vec2) {
+fn route(adventure: &Adventure, goal: Goal) -> Route {
     let name = goal.place.info().name;
-    if let Some(boat) = session.boat_to(goal.place) {
-        let way = Vec2::from(boat) - Vec2::from(session.position);
+    if let Some(boat) = adventure.boat_to(goal.place) {
+        let way = Vec2::from(boat) - Vec2::from(adventure.position);
         return (Some(format!("{name}, by boat")), way);
     }
-    if let Some(tile) = way_in(session.area, goal.area, goal.tile) {
-        let way = Vec2::from(tile_centre(tile)) - Vec2::from(session.position);
+    if let Some(tile) = way_in(adventure.area, goal.area, goal.tile) {
+        let way = Vec2::from(tile_centre(tile)) - Vec2::from(adventure.position);
         return (
-            (session.area == AreaId::Outdoors).then(|| name.to_string()),
+            (adventure.area == AreaId::Outdoors).then(|| name.to_string()),
             way,
         );
     }
     let there = Vec2::from(tile_centre(goal.place.info().tile));
     (
         Some(name.to_string()),
-        there - Vec2::from(session.outdoors_position()),
+        there - Vec2::from(adventure.outdoors_position()),
     )
 }
 

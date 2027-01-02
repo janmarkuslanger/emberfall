@@ -6,6 +6,7 @@ use emberfall_core::places::{PlaceId, PlaceKind};
 use emberfall_core::survey::{SQUARES, Survey};
 use emberfall_core::world::{AreaId, SIZE, TILE};
 
+use crate::hud::ways;
 use crate::menu::{cut, fog};
 use crate::settings::Settings;
 use crate::terrain::Chart;
@@ -16,6 +17,9 @@ const EDGE: f32 = 168.0;
 const REACH: f32 = 112.0;
 
 const GOAL: Color = Color::srgb(0.95, 0.82, 0.5);
+/// What a goal turns into while it blinks, and how often in a second.
+const FLASH: Color = Color::srgb(1.0, 0.97, 0.82);
+const BLINKING: f32 = 1.1;
 const TOWN: Color = Color::srgb(0.85, 0.85, 0.88);
 const PLACE: Color = Color::srgb(0.66, 0.66, 0.7);
 const HERO: Color = Color::srgb(0.9, 0.2, 0.2);
@@ -34,6 +38,9 @@ struct Fog(Option<Survey>);
 #[derive(Component, Default)]
 struct Pins(Vec<Pin>);
 
+#[derive(Component)]
+struct GoalPin;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Pin {
     /// Pixels from the south-western corner.
@@ -45,7 +52,7 @@ struct Pin {
 pub fn plugin(app: &mut App) {
     app.add_systems(
         Update,
-        (show, lift_fog, scroll, set_pins)
+        (show, lift_fog, scroll, set_pins, blink)
             .chain()
             .in_set(Play::Present),
     );
@@ -128,7 +135,7 @@ fn set_pins(mut commands: Commands, session: Res<Session>, layer: Single<(Entity
         .despawn_related::<Children>()
         .with_children(|layer| {
             for pin in &wanted {
-                layer.spawn((
+                let mut shown = layer.spawn((
                     Node {
                         position_type: PositionType::Absolute,
                         left: px(pin.at.x - pin.size / 2.0),
@@ -141,40 +148,53 @@ fn set_pins(mut commands: Commands, session: Res<Session>, layer: Single<(Entity
                     BackgroundColor(pin.colour),
                     BorderColor::from(Color::BLACK),
                 ));
+                if pin.colour == GOAL {
+                    shown.insert(GoalPin);
+                }
             }
         });
     shown.0 = wanted;
 }
 
+/// Makes goals easy to find at a glance.
+fn blink(time: Res<Time>, mut goals: Query<&mut BackgroundColor, With<GoalPin>>) {
+    let light = 0.5 + 0.5 * (time.elapsed_secs() * std::f32::consts::TAU * BLINKING).sin();
+    for mut colour in &mut goals {
+        colour.0 = GOAL.mix(&FLASH, light).with_alpha(0.35 + 0.65 * light);
+    }
+}
+
 /// Places the hero knows nearby, goals in whatever distance, and the hero in the middle.
 fn pins(adventure: &Adventure) -> Vec<Pin> {
     let hero = Vec2::from(adventure.outdoors_position()) / TILE;
-    let goals = adventure
-        .tracked
-        .map(|quest| adventure.journal.goals(quest))
-        .unwrap_or_default();
     let mut pins = vec![];
     for place in PlaceId::ALL {
         let info = place.info();
-        let is_goal = goals.iter().any(|goal| goal.place == place);
-        if !is_goal && !adventure.journal.is_discovered(place) {
+        if !adventure.journal.is_discovered(place) {
             continue;
         }
         let tile = Vec2::new(info.tile.0 as f32, info.tile.1 as f32);
         let at = ((tile - hero) / REACH + 0.5) * EDGE;
         let (colour, size) = match info.kind {
-            _ if is_goal => (GOAL, 10.0),
             PlaceKind::City | PlaceKind::Village => (TOWN, 8.0),
             _ => (PLACE, 6.0),
         };
+        if within(at, size) == at {
+            let at = at.round();
+            pins.push(Pin { at, size, colour });
+        }
+    }
+    for way in ways(adventure) {
         // A goal out of reach waits at the edge, in its direction.
-        let nearest = at.clamp(Vec2::splat(size / 2.0), Vec2::splat(EDGE - size / 2.0));
-        if is_goal || nearest == at {
-            pins.push(Pin {
-                at: nearest.round(),
-                size,
-                colour,
-            });
+        let size = 10.0;
+        let at = within((way / TILE / REACH + 0.5) * EDGE, size).round();
+        let goal = Pin {
+            at,
+            size,
+            colour: GOAL,
+        };
+        if !pins.contains(&goal) {
+            pins.push(goal);
         }
     }
     pins.push(Pin {
@@ -185,10 +205,16 @@ fn pins(adventure: &Adventure) -> Vec<Pin> {
     pins
 }
 
+/// The closest spot on the map where something of a size is shown in full.
+fn within(at: Vec2, size: f32) -> Vec2 {
+    at.clamp(Vec2::splat(size / 2.0), Vec2::splat(EDGE - size / 2.0))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use emberfall_core::hero::{Class, Gender, Hero, Race};
+    use emberfall_core::people::PersonId;
     use emberfall_core::quest::QuestId;
     use emberfall_core::world::tile_centre;
 
@@ -205,7 +231,7 @@ mod tests {
         let quest = QuestId::TheNightItFlewOver;
         assert!(adventure.accept(quest));
         adventure.tracked = Some(quest);
-        let goal = adventure.journal.goals(quest)[0].place.info().tile;
+        let goal = adventure.journal.goals(quest)[0].tile;
         adventure.position = tile_centre((goal.0 - 900, goal.1));
         let all = pins(&adventure);
         let goal = all.iter().find(|pin| pin.colour == GOAL).unwrap();
@@ -217,7 +243,20 @@ mod tests {
     fn unknown_places_are_not_given_away() {
         let mut adventure = adventure();
         adventure.position = tile_centre(PlaceId::WolfDen.info().tile);
-        let hero_only = pins(&adventure);
-        assert_eq!(hero_only.len(), 1, "{hero_only:?}");
+        // Only where the story goes on is told.
+        let mut colours: Vec<_> = pins(&adventure).iter().map(|pin| pin.colour).collect();
+        assert_eq!(colours.pop(), Some(HERO));
+        assert_eq!(colours, [GOAL]);
+    }
+
+    #[test]
+    fn a_goal_close_by_is_shown_exactly_where_it_is() {
+        let mut adventure = adventure();
+        let maren = PersonId::Maren.tile();
+        adventure.position = tile_centre((maren.0 - 20, maren.1));
+        let all = pins(&adventure);
+        let goal = all.iter().find(|pin| pin.colour == GOAL).unwrap();
+        let expected = Vec2::new((20.0 / REACH + 0.5) * EDGE, EDGE / 2.0);
+        assert!(goal.at.distance(expected) < 1.5, "{goal:?}");
     }
 }
