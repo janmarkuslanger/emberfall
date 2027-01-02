@@ -5,8 +5,7 @@ use emberfall_core::people::PersonId;
 use emberfall_core::skill::SkillId;
 use emberfall_core::theft::Pocket;
 
-use super::pages::{Action, Page, Picture, Slotted, Thing, View};
-use crate::remains::describe;
+use super::pages::{Action, Loser, Page, Picture, Slotted, Thing, View};
 
 pub fn page(adventure: &Adventure) -> View {
     let hero = &adventure.hero;
@@ -134,6 +133,7 @@ fn beside(person: PersonId, adventure: &Adventure) -> Page {
 }
 
 pub fn stolen(person: PersonId, spoils: Option<&[Spoil]>, adventure: &Adventure) -> Page {
+    let back = Some(Box::new(beside(person, adventure)));
     let text = match spoils {
         None if adventure.is_asleep(person) => {
             "They turn over in their sleep, right onto the purse. You stand there and count to a \
@@ -152,15 +152,9 @@ pub fn stolen(person: PersonId, spoils: Option<&[Spoil]>, adventure: &Adventure)
                 None => format!("{caught} Nobody is here to call for, so you get a long look."),
             }
         }
-        Some(spoils) => {
-            let things: Vec<_> = spoils.iter().map(|spoil| describe(*spoil)).collect();
-            format!(
-                "Nobody has noticed a thing.\n\nYou have {}.",
-                things.join(" and ")
-            )
-        }
+        Some(spoils) => return Page::Taken(Loser::Person(person), spoils.into(), back),
     };
-    Page::Notice(text, Some(Box::new(beside(person, adventure))))
+    Page::Notice(text, back)
 }
 
 #[cfg(test)]

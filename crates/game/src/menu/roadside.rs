@@ -38,26 +38,33 @@ pub fn robbers(region: Region, adventure: &Adventure) -> View {
 pub fn pedlar(region: Region, pick: usize, adventure: &Adventure) -> View {
     let hero = &adventure.hero;
     let line = Wayfarer::Pedlar.talk(region, adventure.daytime(), pick);
-    let view = View::new(
-        "Pedlar",
-        format!("\"{line}\"\nYou carry {} gold.", hero.gold),
-    );
+    let view = View {
+        is_prose: true,
+        ..View::new(
+            "Pedlar",
+            format!("\"{line}\"\nYou carry {} gold.", hero.gold),
+        )
+    };
     let wares = [
         (Ware::HealthPotion, "Health potion", hero.health_potions),
         (Ware::ManaPotion, "Mana potion", hero.mana_potions),
     ];
-    wares
+    let mut view = wares
         .into_iter()
         .fold(view, |view, (ware, name, count)| {
             let price = adventure.price_of(ware);
             let text = format!("{name} (you have {count})   {price} gold");
-            if price <= hero.gold {
+            let view = if price <= hero.gold {
                 view.row(text, Action::Buy(ware))
             } else {
                 view.note(text)
-            }
+            };
+            view.showing(ware)
         })
-        .row("Go on", Action::Close)
+        .row("Go on", Action::Close);
+    // Not at something that is too expensive.
+    view.start = view.rows.iter().position(|row| row.action.is_some());
+    view
 }
 
 /// Somebody who lies by the way and really cannot get up.

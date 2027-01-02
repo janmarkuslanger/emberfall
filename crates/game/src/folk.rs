@@ -24,7 +24,7 @@ use crate::controls::{Control, Controls};
 use crate::foes::Foe;
 use crate::hud::Toasts;
 use crate::light::Light;
-use crate::menu::{Menu, Moment, Page};
+use crate::menu::{Loser, Menu, Moment, Page};
 use crate::player::{HALF_WIDTH, Player};
 use crate::routines::{self, Commute};
 use crate::terrain::Picked;
@@ -503,9 +503,7 @@ fn interact(
                 show(&art.open_chest);
                 commands.entity(entity).remove::<Interactable>();
                 trouble.crimes.push((Crime::Strongbox, place));
-                for spoil in spoils {
-                    toasts.found(spoil);
-                }
+                menu.open(Page::Taken(Loser::Strongbox(place), spoils, None));
             }
             None => toasts.push("Locked. Somebody could teach you how to open this"),
         },

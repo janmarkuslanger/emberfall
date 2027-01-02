@@ -106,6 +106,47 @@ fn flask(c: &mut Canvas, liquid: Rgb) {
     c.set(6, 9, [255, 255, 255]);
 }
 
+/// A small heap of gold.
+pub fn coins() -> Canvas {
+    let mut c = Canvas::new(16, 16);
+    for (x, y) in [(5.0, 11.5), (11.0, 11.5), (8.0, 8.0), (8.5, 12.5)] {
+        c.ellipse((x, y + 1.0), (3.4, 2.2), shade(GOLD, 0.62));
+        c.ellipse((x, y), (3.4, 2.2), GOLD);
+        c.ellipse((x - 0.5, y - 0.3), (1.6, 0.9), shade(GOLD, 1.25));
+    }
+    c.outline()
+}
+
+/// A lump of rock with embers in it that never go out.
+pub fn ember_ore() -> Canvas {
+    let rock = [92, 84, 92];
+    let mut c = Canvas::new(16, 16);
+    c.ellipse((7.0, 9.5), (5.5, 4.5), rock);
+    c.ellipse((10.5, 7.5), (3.8, 4.2), shade(rock, 0.8));
+    c.ellipse((5.5, 7.5), (2.5, 2.0), shade(rock, 1.25));
+    c.line((4, 11), (7, 9), [255, 150, 60]);
+    c.line((7, 9), (9, 12), [255, 120, 44]);
+    c.line((10, 5), (12, 9), [255, 150, 60]);
+    c.set(7, 9, [255, 226, 150]);
+    c.set(11, 7, [255, 226, 150]);
+    c.outline()
+}
+
+/// The hide of a bear, rolled out.
+pub fn hide() -> Canvas {
+    let fur = [122, 82, 54];
+    let mut c = Canvas::new(16, 16);
+    c.ellipse((8.0, 8.5), (5.5, 5.0), fur);
+    for (x, y) in [(1, 3), (12, 3), (1, 11), (12, 11)] {
+        c.rect(x, y, 3, 3, shade(fur, 0.8));
+    }
+    c.ellipse((8.0, 3.0), (2.4, 2.0), fur);
+    c.set(6, 1, shade(fur, 0.7));
+    c.set(9, 1, shade(fur, 0.7));
+    c.ellipse((8.0, 9.0), (3.0, 2.8), shade(fur, 1.3));
+    c.outline()
+}
+
 pub fn apple() -> Canvas {
     let mut c = Canvas::new(16, 16);
     c.ellipse((6.2, 9.0), (4.0, 4.8), WAX);

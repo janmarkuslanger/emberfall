@@ -276,7 +276,7 @@ pub(super) fn draw(
                             grid(rows, &view.rows[..slots], &art, &bindings);
                         }
                         for (i, row) in view.rows.iter().enumerate().skip(slots) {
-                            line(rows, i, row, view.is_prose || is_talk);
+                            line(rows, i, row, view.is_prose || is_talk, &art);
                         }
                     });
             });
@@ -305,7 +305,7 @@ pub(super) fn highlight(
 ) {
     let row = shown.view.rows.get(shown.cursor);
     // What can only be read does not look like something to choose.
-    let is_text = row.is_some_and(|row| row.prose.is_some());
+    let is_text = row.is_some_and(|row| row.action.is_none() && row.slot.is_none());
     for (line, mut background) in &mut lines {
         background.set_if_neq(BackgroundColor(if line.0 != shown.cursor {
             Color::NONE

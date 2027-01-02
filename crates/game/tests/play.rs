@@ -2496,7 +2496,10 @@ fn a_hero_learns_to_steal_and_gets_faster_by_walking() {
     assert_eq!(game.page(), Some(Page::Talk(teacher)));
     (0..3).for_each(|_| game.press(KeyCode::ArrowUp));
     game.press(KeyCode::Enter);
-    assert!(matches!(game.page(), Some(Page::Notice(..))));
+    assert!(matches!(
+        game.page(),
+        Some(Page::Notice(..) | Page::Taken(..))
+    ));
     let pocket = game.session().pocket_of(teacher);
     assert!(matches!(pocket, Some(Pocket::Empty | Pocket::Guarded)));
     game.press(KeyCode::Escape);
@@ -2542,6 +2545,10 @@ fn a_strongbox_needs_somebody_who_can_pick_locks() {
     game.press(KeyCode::KeyE);
     assert!(game.session().is_cracked(spot.place()));
     assert!(game.session().hero.gold > gold);
+    // What was inside is shown before the world goes on.
+    assert!(matches!(game.page(), Some(Page::Taken(_, spoils, None)) if spoils.len() == 3));
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), None);
 }
 
 #[test]
@@ -2748,6 +2755,8 @@ fn nobody_is_attacked_by_accident_and_whoever_is_gets_up_again() {
     let gold = game.session().hero.gold;
     game.press(KeyCode::Enter);
     assert!(game.session().hero.gold > gold);
+    assert!(matches!(game.page(), Some(Page::Taken(..))));
+    game.press(KeyCode::Enter);
     assert_eq!(game.page(), None);
 
     // Nobody has to run from the guards for the rest of this.
@@ -2809,6 +2818,8 @@ fn a_broken_lock_only_counts_when_somebody_is_awake_to_see_it() {
         skip_to_hour(&mut game, hour);
         game.press(KeyCode::KeyE);
         assert!(game.session().is_cracked(spot.place()));
+        // Whoever stands by speaks up as soon as the hero looks up from the box.
+        game.press(KeyCode::Enter);
         let bounty = game.session().bounty_in(city);
         assert_eq!(bounty > 0, is_seen, "at {hour}");
     }

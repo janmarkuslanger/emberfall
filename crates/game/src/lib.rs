@@ -48,7 +48,7 @@ pub use combat::Strike;
 pub use controls::Control;
 pub use encounters::{Casualty, Fate, Hunted, Robber};
 pub use foes::Foe;
-pub use menu::{Menu, Moment, Page, Scale};
+pub use menu::{Loser, Menu, Moment, Page, Scale};
 pub use music::MusicPlugin;
 pub use player::Player;
 pub use sound::SoundPlugin;

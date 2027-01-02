@@ -2,7 +2,7 @@
 
 use std::iter;
 
-use emberfall_core::adventure::{Adventure, Ware};
+use emberfall_core::adventure::{Adventure, Spoil, Ware};
 use emberfall_core::belt::Usable;
 use emberfall_core::daytime::Bedding;
 use emberfall_core::guild::GuildId;
@@ -107,6 +107,8 @@ pub enum Page {
     Shop(PersonId),
     /// Improving weapons with someone who knows about them.
     Forge(PersonId),
+    /// What the hero has taken from somebody, and the page to show after that.
+    Taken(Loser, Vec<Spoil>, Option<Box<Page>>),
     /// Buying a horse, and the tile where it is going to wait.
     Stables((i32, i32)),
     /// A message that has to be acknowledged, and the page to show after that.
@@ -117,6 +119,14 @@ pub enum Page {
     Keys,
     /// Waits for the key to assign.
     PressKey(Control),
+}
+
+/// Whose things the hero has taken.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Loser {
+    Person(PersonId),
+    /// Whoever locks their things up in the strongbox of a place.
+    Strongbox(PlaceId),
 }
 
 /// How much of the country the map shows.
@@ -286,6 +296,8 @@ pub struct Row {
     /// chosen.
     pub point: Option<bool>,
     pub prose: Option<Prose>,
+    /// A picture in front of the text.
+    pub icon: Option<Thing>,
     pub action: Option<Action>,
     /// Drawn as a slot of the pack instead of a line. The text is shown while it is selected.
     pub slot: Option<Slotted>,
@@ -295,10 +307,12 @@ pub struct Row {
 
 impl Row {
     /// Whether the cursor stops here. Things in the pack say what they are, even if there is
-    /// nothing to do with them. Paragraphs are scrolled through one by one.
+    /// nothing to do with them, and so do the things of other people. Paragraphs are scrolled
+    /// through one by one.
     pub fn can_be_selected(&self) -> bool {
         self.action.is_some()
             || self.slot.is_some() && !self.text.is_empty()
+            || self.icon.is_some()
             || self.prose.is_some_and(|prose| prose != Prose::Heading)
     }
 }
@@ -343,6 +357,33 @@ pub enum Thing {
     Item(Icon),
     Trophy(Trophy),
     Skill(SkillId),
+    Gold,
+    EmberOre,
+    Hide,
+}
+
+impl From<Spoil> for Thing {
+    fn from(spoil: Spoil) -> Self {
+        match spoil {
+            Spoil::Gold(_) => Self::Gold,
+            Spoil::HealthPotions(_) => Self::HealthPotion,
+            Spoil::ManaPotions(_) => Self::ManaPotion,
+            Spoil::Ore(_) => Self::EmberOre,
+            Spoil::Hides(_) => Self::Hide,
+            Spoil::Trophies(trophy, _) => Self::Trophy(trophy),
+            Spoil::Weapon(weapon) => Self::Weapon(weapon),
+        }
+    }
+}
+
+impl From<Ware> for Thing {
+    fn from(ware: Ware) -> Self {
+        match ware {
+            Ware::HealthPotion => Self::HealthPotion,
+            Ware::ManaPotion => Self::ManaPotion,
+            Ware::Weapon(weapon) => Self::Weapon(weapon),
+        }
+    }
 }
 
 /// One of several pages that are a step to the side from each other.
@@ -440,6 +481,14 @@ impl View {
             text: text.into(),
             ..Row::default()
         });
+        self
+    }
+
+    /// Puts a picture in front of the last row.
+    pub(super) fn showing(mut self, thing: impl Into<Thing>) -> Self {
+        if let Some(row) = self.rows.last_mut() {
+            row.icon = Some(thing.into());
+        }
         self
     }
 
@@ -783,6 +832,7 @@ pub fn world_page(
         Page::Item(item) => dialogue::item(*item),
         Page::Shop(person) => pack::shop(*person, adventure),
         Page::Forge(person) => pack::forge(*person, adventure),
+        Page::Taken(loser, spoils, next) => pack::taken(*loser, spoils, next.as_deref(), adventure),
         Page::Stables(post) => stables::page(*post, adventure),
         Page::Notice(text, next) => notice(text, next.as_deref()),
         Page::Settings => choices(settings, Page::Pause),
