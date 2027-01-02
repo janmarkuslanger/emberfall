@@ -628,7 +628,8 @@ fn toggle_woods(game: &mut Game) {
     (0..3).for_each(|_| game.press(KeyCode::ArrowDown));
     game.press(KeyCode::Enter);
     assert_eq!(game.page(), Some(Page::Settings));
-    (0..2).for_each(|_| game.press(KeyCode::ArrowUp));
+    // Above autosave and the way back.
+    (0..3).for_each(|_| game.press(KeyCode::ArrowUp));
     game.press(KeyCode::Enter);
     game.press(KeyCode::Escape);
     assert_eq!(game.page(), None);
