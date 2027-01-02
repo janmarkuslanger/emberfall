@@ -4,6 +4,7 @@
 mod actor;
 mod ambience;
 mod art;
+mod autosave;
 mod awakening;
 mod boat;
 mod combat;
@@ -109,7 +110,7 @@ impl Plugin for EmberfallPlugin {
             .add_systems(OnEnter(Scene::Loading), load_world)
             .add_plugins((
                 actor::plugin,
-                (ambience::plugin, awakening::plugin),
+                (ambience::plugin, autosave::plugin, awakening::plugin),
                 combat::plugin,
                 folk::plugin,
                 foes::plugin,

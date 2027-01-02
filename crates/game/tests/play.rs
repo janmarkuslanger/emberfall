@@ -14,6 +14,7 @@ use bevy::time::TimeUpdateStrategy;
 use emberfall::{
     Control, EmberfallPlugin, Foe, Guard, Menu, Page, Player, Saves, Scene, Session, Slot, Strike,
 };
+use emberfall_core::adventure::Adventure;
 use emberfall_core::daytime::{Bedding, Daytime, HOUR};
 use emberfall_core::foe::FoeKind;
 use emberfall_core::hero::Class;
@@ -906,6 +907,19 @@ fn every_hero_has_a_run_of_their_own() {
     assert_eq!(game.page(), Some(Page::Title));
     assert_eq!(gold(&game, first), None);
     assert_eq!(gold(&game, second), Some(222));
+
+    // The title also leads there: "Delete a hero" is the third row from the bottom.
+    for _ in 0..3 {
+        game.press(KeyCode::ArrowUp);
+    }
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::ChooseDelete));
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::ConfirmDelete(second)));
+    game.press(KeyCode::ArrowDown);
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::Title));
+    assert_eq!(gold(&game, second), None);
 }
 
 #[test]
@@ -945,6 +959,63 @@ fn a_farmhouse_opens_to_the_country() {
     let house = BuildingId::find(PlaceId::GoldenfieldFarm, PropKind::House).unwrap();
     game.pass_door_to(AreaId::Interior(house));
     game.pass_door_to(AreaId::Outdoors);
+}
+
+/// What the first slot holds.
+fn saved(saves: &Saves) -> Adventure {
+    saves.read(Slot::ALL[0]).unwrap().expect("a save file")
+}
+
+#[test]
+fn the_game_saves_on_arriving_and_now_and_then_but_not_in_a_fight() {
+    let mut game = Game::start("autosave");
+    game.begin();
+    // A farmhouse, where nobody calls out and opens a page, which would stop the world.
+    let house = BuildingId::find(PlaceId::GoldenfieldFarm, PropKind::House).unwrap();
+    let house = AreaId::Interior(house);
+    game.pass_door_to(house);
+    assert_eq!(saved(&game.saves).area, house);
+
+    let mut foe = Foe::new(FoeKind::Wolf, Vec2::ZERO, 1.0);
+    foe.alert = true;
+    let foe = game.app.world_mut().spawn((foe, Transform::default())).id();
+    game.app.world_mut().resource_mut::<Session>().hero.gold = 123;
+    // Well over a minute, in the largest steps that the clock of the game takes.
+    let step = TimeUpdateStrategy::ManualDuration(Duration::from_millis(250));
+    game.app.world_mut().insert_resource(step);
+    game.wait(300);
+    assert_eq!(game.page(), None);
+    assert_ne!(saved(&game.saves).hero.gold, 123);
+
+    game.app.world_mut().despawn(foe);
+    game.wait(2);
+    assert_eq!(saved(&game.saves).hero.gold, 123);
+
+    game.app.world_mut().resource_mut::<Session>().hero.gold = 456;
+    game.wait(300);
+    assert_eq!(saved(&game.saves).hero.gold, 456);
+}
+
+#[test]
+fn quitting_keeps_the_hero_unless_autosave_is_off() {
+    for is_on in [true, false] {
+        let mut game = Game::start(if is_on { "quit" } else { "quit-off" });
+        game.begin();
+        if !is_on {
+            game.press(KeyCode::Escape);
+            (0..3).for_each(|_| game.press(KeyCode::ArrowDown));
+            game.press(KeyCode::Enter);
+            // The last row but one.
+            (0..2).for_each(|_| game.press(KeyCode::ArrowUp));
+            game.press(KeyCode::Enter);
+            game.press(KeyCode::Escape);
+        }
+        game.app.world_mut().resource_mut::<Session>().hero.gold = 123;
+        game.wait(1);
+        let Game { app, saves } = game;
+        drop(app);
+        assert_eq!(saved(&saves).hero.gold == 123, is_on);
+    }
 }
 
 /// Walks up to somebody and says everything there is to say, always with the first answer.
