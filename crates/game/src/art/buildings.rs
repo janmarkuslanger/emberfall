@@ -5,6 +5,7 @@ use emberfall_core::places::PlaceId;
 use emberfall_core::world::{PropKind, Region};
 
 use super::canvas::{Canvas, Rgb, shade};
+use super::creatures::HORSES;
 use super::scenery::{LAMPLIGHT, SNOW, STONE, WOOD};
 
 const PLASTER: Rgb = [172, 156, 130];
@@ -90,7 +91,7 @@ impl Finish {
             {
                 Walls::Stone
             }
-            _ if matches!(kind, PropKind::Barn | PropKind::Warehouse) => Walls::Boards,
+            _ if matches!(kind, PropKind::Barn | PropKind::Warehouse | PropKind::Stables) => Walls::Boards,
             Some(Self::Snowed) if kind.is_home() => Walls::Logs,
             Some(Self::Slate) => Walls::Brick,
             Some(Self::Mossy | Self::Seaside) => Walls::Boards,
@@ -260,6 +261,13 @@ pub fn building(kind: PropKind, finish: Option<Finish>, look: u32) -> Option<Can
             walls: STONE,
             roof: [78, 54, 56],
             door: 8,
+            ..plain
+        },
+        PropKind::Stables => Style {
+            walls: [146, 104, 66],
+            roof: [112, 76, 48],
+            windows: false,
+            door: 9,
             ..plain
         },
         PropKind::GuildHall => Style {
@@ -1081,6 +1089,57 @@ fn mark(c: &mut Canvas, frame: &Frame, kind: PropKind, finish: Option<Finish>, s
             );
             c.rect(middle - 16, height - 3, 32, 2, shade(STONE, 1.4));
         }
+        PropKind::Stables => {
+            // Half doors, over which somebody looks out to see who is coming.
+            for (i, x) in [7, 27, width - 46, width - 26].into_iter().enumerate() {
+                c.rect(x, eaves + 3, 19, height - eaves - 5, DARK_WOOD);
+                c.rect(x + 2, eaves + 5, 15, 10, shade(DARK_WOOD, 0.45));
+                let board = shade(style.walls, 1.2);
+                c.rect(x + 2, eaves + 15, 15, height - eaves - 18, board);
+                c.line(
+                    (x + 2, height - 4),
+                    (x + 16, eaves + 16),
+                    shade(board, 0.65),
+                );
+                c.rect(x + 2, eaves + 15, 15, 1, shade(board, 1.25));
+                if i != 1 {
+                    let (coat, mane) = HORSES[i % HORSES.len()];
+                    horse_head(c, (x + 4, eaves + 4), coat, mane);
+                }
+            }
+            // A golden horseshoe on a green shield, high up where everybody sees it.
+            let (x, y) = (middle as f32, eaves as f32 - 15.0);
+            c.ellipse((x, y), (13.0, 12.0), shade(BRASS, 0.7));
+            c.ellipse((x, y), (11.5, 10.5), [46, 82, 62]);
+            stamp(
+                c,
+                (middle - 6, eaves - 23),
+                &[
+                    "..ggggggg..",
+                    ".ggggggggg.",
+                    "ggg.....ggg",
+                    "gg.......gg",
+                    "gg.......gg",
+                    "gg.......gg",
+                    "ggg.....ggg",
+                    ".gg.....gg.",
+                    ".gg.....gg.",
+                    "ggg.....ggg",
+                    "ggg.....ggg",
+                    "ggg.....ggg",
+                ],
+                &[('g', [240, 204, 96])],
+            );
+            // Hay, where the pigeons are.
+            for x in [20, width - 38] {
+                c.rect(x, eaves - 20, 18, 14, DARK_WOOD);
+                c.rect(x + 2, eaves - 18, 14, 12, shade(DARK_WOOD, 0.5));
+                c.rect(x + 2, eaves - 12, 14, 6, [214, 178, 90]);
+                for hay in (x + 3..x + 15).step_by(3) {
+                    c.rect(hay, eaves - 14, 1, 10, [236, 204, 118]);
+                }
+            }
+        }
         PropKind::Barn => {
             c.rect(middle - 8, eaves - 18, 16, 12, DARK_WOOD);
             c.rect(middle - 6, eaves - 12, 12, 6, [206, 170, 84]);
@@ -1093,6 +1152,29 @@ fn mark(c: &mut Canvas, frame: &Frame, kind: PropKind, finish: Option<Finish>, s
         }
         _ => {}
     }
+}
+
+/// The head of a horse that looks out of its box and a little to the east.
+fn horse_head(c: &mut Canvas, (x, y): (i32, i32), coat: Rgb, mane: Rgb) {
+    let dark = shade(coat, 0.72);
+    stamp(
+        c,
+        (x, y),
+        &[
+            "..c..c.....",
+            "..cm.cc....",
+            "..mmcccc...",
+            ".mmccecccc.",
+            ".mmcccccccd",
+            "mmmccccccdd",
+            "mmcccccddd.",
+            "mccccc.....",
+            "mcccccc....",
+            "ccccccc....",
+            "ccccccc....",
+        ],
+        &[('c', coat), ('m', mane), ('e', [22, 18, 20]), ('d', dark)],
+    );
 }
 
 /// Cloth on a wall that ends in a point, given by its corner, width and height.

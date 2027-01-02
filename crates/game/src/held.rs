@@ -10,6 +10,7 @@ use emberfall_core::weapon::{WeaponId, WeaponKind};
 use crate::Play;
 use crate::actor::Actor;
 use crate::art::{Art, BOW_GRIP, DRAWN_BOW_GRIP};
+use crate::steed::Raised;
 
 /// How long a blow takes to see, from the first movement until the weapon is back.
 pub const SWING_SECONDS: f32 = 0.26;
@@ -188,15 +189,16 @@ pub fn plugin(app: &mut App) {
     app.add_systems(Update, hold_weapon.in_set(Play::Present));
 }
 
-fn hold_weapon(
+pub fn hold_weapon(
     art: Res<Art>,
-    figures: Query<(&Armed, &Actor, &Children)>,
+    figures: Query<(&Armed, &Actor, &Children, Option<&Raised>)>,
     mut hands: Query<(&Hand, &mut Sprite, &mut Transform)>,
 ) {
-    for (armed, actor, children) in &figures {
+    for (armed, actor, children, raised) in &figures {
+        let height = raised.map_or(0.0, |raised| raised.0);
         for child in children {
             if let Ok((hand, sprite, transform)) = hands.get_mut(*child) {
-                show(armed, actor, hand, &art, sprite, transform);
+                show(armed, actor, height, hand, &art, sprite, transform);
             }
         }
     }
@@ -205,6 +207,7 @@ fn hold_weapon(
 fn show(
     armed: &Armed,
     actor: &Actor,
+    height: f32,
     hand: &Hand,
     art: &Art,
     mut sprite: Mut<Sprite>,
@@ -239,7 +242,8 @@ fn show(
         Vec2::ZERO
     };
     let layer = if hold.in_front { 0.0002 } else { -0.0002 };
-    *transform = Transform::from_translation((edge - bob).extend(layer)).with_rotation(turn);
+    let hand = edge - bob + Vec2::new(0.0, height);
+    *transform = Transform::from_translation(hand.extend(layer)).with_rotation(turn);
 }
 
 #[cfg(test)]

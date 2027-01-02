@@ -115,6 +115,7 @@ impl BuildingId {
                 | PropKind::Barracks
                 | PropKind::GuildHall
                 | PropKind::Barn
+                | PropKind::Stables
         )
     }
 }

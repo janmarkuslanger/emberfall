@@ -124,6 +124,8 @@ pub enum PropKind {
     Warehouse,
     GreatHall,
     GuildHall,
+    /// Where horses are sold.
+    Stables,
     // Streets and yards.
     Stall,
     Fountain,
@@ -177,7 +179,7 @@ pub struct Prop {
 }
 
 impl PropKind {
-    pub const ALL: [Self; 80] = [
+    pub const ALL: [Self; 81] = [
         Self::Pine,
         Self::SnowyPine,
         Self::Birch,
@@ -222,6 +224,7 @@ impl PropKind {
         Self::Warehouse,
         Self::GreatHall,
         Self::GuildHall,
+        Self::Stables,
         Self::Stall,
         Self::Fountain,
         Self::Statue,
@@ -270,7 +273,7 @@ impl PropKind {
             Self::Manor => (6, 4),
             Self::CornerHouse => (5, 4),
             Self::Barn | Self::Tavern | Self::Warehouse => (6, 4),
-            Self::Barracks | Self::GuildHall => (7, 4),
+            Self::Barracks | Self::GuildHall | Self::Stables => (7, 4),
             Self::Temple => (6, 5),
             Self::GreatHall => (9, 5),
             Self::Gate | Self::Washing | Self::MooredBoat => (3, 1),
@@ -297,6 +300,7 @@ impl PropKind {
                     | Self::Warehouse
                     | Self::GreatHall
                     | Self::GuildHall
+                    | Self::Stables
             )
     }
 
@@ -332,6 +336,7 @@ impl PropKind {
             Self::Warehouse => "Warehouse",
             Self::GreatHall => "Great Hall",
             Self::GuildHall => "Guild Hall",
+            Self::Stables => "Stables",
             _ => "House",
         }
     }
