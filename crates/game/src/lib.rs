@@ -152,6 +152,7 @@ fn load_world(
         AreaId::Outdoors => country.clone(),
         _ => Arc::new(AreaMap::generate(seed, area)),
     };
+    session.launch_boats(&country);
     let mut land = enter(session.area);
     // A save from an edited file could stand inside a wall.
     let (x, y) = session.position;

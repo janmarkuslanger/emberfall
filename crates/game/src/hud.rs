@@ -5,7 +5,6 @@ use emberfall_core::adventure::Spoil;
 use emberfall_core::adventure::{Adventure, Progress};
 use emberfall_core::daytime::clock_face;
 use emberfall_core::people::PersonId;
-use emberfall_core::places::PlaceId;
 use emberfall_core::quest::{Event, Goal, QuestId};
 use emberfall_core::skill::SkillId;
 use emberfall_core::weapon::Tier;
@@ -433,7 +432,8 @@ pub fn next_step(adventure: &Adventure) -> Option<(String, String, f32)> {
         }
         None => next_chapter(adventure)?.1,
     };
-    Some((what, describe_route(way), way.1.length()))
+    let distance = way.1.length();
+    Some((what, describe_route(way), distance))
 }
 
 fn at_home(person: PersonId) -> Goal {
@@ -452,30 +452,35 @@ fn story_marker(session: &Session) -> Option<String> {
 }
 
 /// The place it leads to, if that has to be named, and the way in world units.
-type Route = (Option<PlaceId>, Vec2);
+type Route = (Option<String>, Vec2);
 
 fn describe_route((place, way): Route) -> String {
     let paces = way.length() / TILE;
-    match place.map(|place| place.info().name) {
-        Some(name) if paces < 3.0 => name.to_string(),
+    match place {
+        Some(name) if paces < 3.0 => name,
         Some(name) => format!("{name}  {} {paces:.0}", heading(way)),
         None => format!("{} {paces:.0}", heading(way)),
     }
 }
 
-/// The way to a goal, or to the door that leads there. The place is named under the open sky, and
-/// when it is somewhere else entirely.
+/// The way to a goal, or to the door or the boat that leads there. The place is named under the open
+/// sky, and when it is somewhere else entirely.
 fn route(adventure: &Adventure, goal: Goal) -> Route {
+    let name = goal.place.info().name;
+    if let Some(boat) = adventure.boat_to(goal.place) {
+        let way = Vec2::from(boat) - Vec2::from(adventure.position);
+        return (Some(format!("{name}, by boat")), way);
+    }
     if let Some(tile) = way_in(adventure.area, goal.area, goal.tile) {
         let way = Vec2::from(tile_centre(tile)) - Vec2::from(adventure.position);
         return (
-            (adventure.area == AreaId::Outdoors).then_some(goal.place),
+            (adventure.area == AreaId::Outdoors).then(|| name.to_string()),
             way,
         );
     }
     let there = Vec2::from(tile_centre(goal.place.info().tile));
     (
-        Some(goal.place),
+        Some(name.to_string()),
         there - Vec2::from(adventure.outdoors_position()),
     )
 }
@@ -490,6 +495,7 @@ fn heading(way: Vec2) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use emberfall_core::places::PlaceId;
 
     #[test]
     fn headings_follow_the_compass() {
@@ -533,6 +539,32 @@ mod tests {
         let (x, y) = PersonId::Sigrun.tile();
         session.position = tile_centre((x - 5, y));
         assert!(quest_marker(&session, letter).ends_with("\nE 5"));
+    }
+
+    #[test]
+    fn the_way_to_an_island_leads_to_a_boat_first() {
+        use emberfall_core::adventure::Adventure;
+        use emberfall_core::hero::{Class, Gender, Hero, Race};
+        use emberfall_core::world::Harbour;
+
+        let hero = Hero::new("Liv".into(), Gender::Female, Race::Elf, Class::Mage);
+        let mut session = Session {
+            adventure: Adventure::new(1, hero),
+            slot: crate::Slot::ALL[0],
+        };
+        session.area = AreaId::Outdoors;
+        let harbour = Harbour::of(PlaceId::SaltmereQuay).unwrap();
+        let (x, y) = harbour.mooring();
+        session.position = tile_centre((x - 30, y));
+        let goal = Goal {
+            place: PlaceId::HeronIsle,
+            area: AreaId::Outdoors,
+            tile: PlaceId::HeronIsle.info().tile,
+        };
+        let way = describe_route(route(&session, goal));
+        assert_eq!(way, "Heron Isle, by boat  E 30");
+        assert!(session.board(PlaceId::SaltmereQuay));
+        assert!(describe_route(route(&session, goal)).starts_with("Heron Isle  "));
     }
 
     #[test]

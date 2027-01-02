@@ -54,7 +54,7 @@ impl PlaceId {
     ];
 
     /// Ways to hidden places. They cross water and rock but leave no road to follow.
-    pub const TRAILS: [(Self, Self); 77] = [
+    pub const TRAILS: [(Self, Self); 90] = [
         (Self::Pinehollow, Self::KingsBarrow),
         (Self::KingsBarrow, Self::NorthStone),
         (Self::Frosthold, Self::WyrmsPeak),
@@ -132,5 +132,19 @@ impl PlaceId {
         (Self::WorldsEnd, Self::GravesOfTheFirst),
         (Self::FrozenFleet, Self::WhalersHut),
         (Self::BlueDepths, Self::WhiteMaw),
+        // From one end of an island to the other.
+        (Self::HeronIsle, Self::HeronTree),
+        (Self::HeronIsle, Self::ListeningCave),
+        (Self::DrownedLight, Self::KeepersCottage),
+        (Self::DrownedLight, Self::Undertow),
+        (Self::DrownedLight, Self::ShipGarden),
+        (Self::ShrineOfTheTides, Self::Tidewake),
+        (Self::ShrineOfTheTides, Self::SunkenCistern),
+        (Self::ShrineOfTheTides, Self::GlassReef),
+        (Self::ShrineOfTheTides, Self::CorsairsCove),
+        (Self::SeaKingsBarrow, Self::RowersRest),
+        (Self::SeaKingsBarrow, Self::HallOfTheSeaKings),
+        (Self::SeaKingsBarrow, Self::StoneShips),
+        (Self::SeaKingsBarrow, Self::GraveRobbersCamp),
     ];
 }

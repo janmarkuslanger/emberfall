@@ -62,9 +62,7 @@ fn reachable_by_boat(map: &AreaMap, start: (i32, i32)) -> Vec<bool> {
 }
 
 fn is_on_an_island(tile: (i32, i32)) -> bool {
-    ISLANDS
-        .iter()
-        .any(|(place, reach)| distance(place.info().tile, tile) < *reach)
+    Island::at(tile).is_some()
 }
 
 fn assert_connected(map: &AreaMap, start: (i32, i32)) {
@@ -139,13 +137,48 @@ fn islands_can_be_reached_by_boat_and_only_by_boat() {
             assert!(sailed[i], "seed {seed}: no boat gets to {x}, {y}");
             count += 1;
         }
-        assert!(count > 15, "seed {seed}: only {count}");
+        assert!(count > 60, "seed {seed}: only {count}");
+    }
+}
+
+#[test]
+fn every_island_is_worth_the_journey() {
+    for island in &ISLANDS {
+        let places: Vec<_> = island.places().collect();
+        assert!(Harbour::of(island.harbour).is_some());
+        let caves = places.iter().filter(|p| p.info().kind == PlaceKind::Cave);
+        assert_eq!(caves.count(), 1, "{places:?}");
+        let chests = places.iter().filter(|p| p.treasure().is_some());
+        assert!(chests.count() >= 2, "{places:?}");
+    }
+    let places = ISLANDS.iter().flat_map(Island::places);
+    assert_eq!(places.count(), 17);
+    for seed in SEEDS {
+        let map = outdoors(seed);
+        let tiles = |island: &Island| {
+            let (cx, cy) = island.middle();
+            let around = (-130..=130).flat_map(|y| (-130..=130).map(move |x| (x, y)));
+            let around = around.map(|(x, y)| (cx + x, cy + y));
+            around
+                .filter(|tile| is_on_an_island(*tile))
+                .filter(|(x, y)| map.ground(*x, *y) != Ground::Water)
+                .count()
+        };
+        for island in &ISLANDS {
+            let wanted = if island.harbour == PlaceId::SaltmereQuay {
+                5_000
+            } else {
+                18_000
+            };
+            let size = tiles(island);
+            assert!(size > wanted, "seed {seed}: only {size} tiles of land");
+        }
     }
 }
 
 #[test]
 fn the_map_gives_no_island_away_as_open_sea() {
-    for (place, _) in ISLANDS {
+    for place in ISLANDS.iter().flat_map(Island::places) {
         assert!(!is_open_sea(place.info().tile), "{place:?}");
     }
     assert!(is_open_sea((SIZE / 2, 20)) && is_open_sea((20, 20)));
@@ -339,7 +372,7 @@ fn the_land_is_an_island_with_room_for_more_around_it() {
 }
 
 #[test]
-fn everything_quests_need_can_be_reached_on_foot() {
+fn everything_quests_need_can_be_reached() {
     use crate::quest::{QuestId, Source, Spot, Task};
     use std::collections::HashMap;
 
@@ -371,7 +404,10 @@ fn everything_quests_need_can_be_reached_on_foot() {
                 AreaId::Outdoors => PlaceId::Hearthvale.info().tile,
                 _ => map.portals[0].tile,
             };
-            let seen = reachable(&map, start);
+            let seen = match area {
+                AreaId::Outdoors => reachable_by_boat(&map, start),
+                _ => reachable(&map, start),
+            };
             for spot in spots {
                 let tile = map.free_near(spot.tile());
                 let found = map.index(tile.0, tile.1).is_some_and(|i| seen[i]);

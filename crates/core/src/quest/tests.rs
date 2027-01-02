@@ -293,6 +293,20 @@ fn a_task_says_where_it_can_be_done() {
 }
 
 #[test]
+fn foes_to_hunt_are_pointed_out_on_this_side_of_the_sea() {
+    use crate::world::Island;
+
+    for home in [PlaceId::GullsLanding, PlaceId::DhowHarbour] {
+        for foe in [FoeKind::Drowned, FoeKind::Scorpion, FoeKind::Bandit] {
+            let lair = PlaceId::lair_near(foe, home).unwrap();
+            assert!(Island::at(lair.info().tile).is_none(), "{foe:?}: {lair:?}");
+        }
+    }
+    let lair = PlaceId::lair_near(FoeKind::Bandit, PlaceId::Tidewake);
+    assert_eq!(lair, Some(PlaceId::CorsairsCove));
+}
+
+#[test]
 fn unique_foes_have_exactly_one_lair() {
     for foe in FoeKind::ALL.into_iter().filter(|foe| foe.is_unique()) {
         let spawns = PlaceId::ALL
@@ -307,9 +321,9 @@ fn unique_foes_have_exactly_one_lair() {
 fn every_city_has_many_quests_of_many_kinds() {
     use crate::places::{PlaceId, PlaceKind};
 
-    assert_eq!(QuestId::ALL.len(), 187);
+    assert_eq!(QuestId::ALL.len(), 195);
     let titles: BTreeSet<_> = QuestId::ALL.iter().map(|q| q.info().title).collect();
-    assert_eq!(titles.len(), 187, "two quests share a title");
+    assert_eq!(titles.len(), 195, "two quests share a title");
     let cities = PlaceId::ALL.into_iter();
     for city in cities.filter(|place| place.info().kind == PlaceKind::City) {
         let of_city = QuestId::ALL
@@ -506,11 +520,11 @@ fn finds() -> Vec<(QuestId, Find)> {
 }
 
 #[test]
-fn twenty_quests_begin_with_a_find_in_the_far_countries() {
+fn some_quests_begin_with_a_find_in_the_far_countries() {
     use crate::world::{AreaMap, Region};
 
     let finds = finds();
-    assert_eq!(finds.len(), 20);
+    assert_eq!(finds.len(), 22);
     let map = AreaMap::generate(1, AreaId::Outdoors);
     let mut regions = BTreeSet::new();
     let mut kinds = BTreeSet::new();
@@ -543,6 +557,43 @@ fn twenty_quests_begin_with_a_find_in_the_far_countries() {
         );
     }
     assert_eq!(kinds.len(), 3);
+}
+
+#[test]
+fn islands_have_quests_of_their_own_and_quests_that_cross_the_sea() {
+    use crate::world::{ISLANDS, Island};
+
+    let mut crossing = 0;
+    for island in &ISLANDS {
+        let places: Vec<_> = island.places().collect();
+        // Everywhere that a quest leads to, and where it begins.
+        let leads_to = |quest: &QuestId| {
+            let info = quest.info();
+            let tasks = info.stages.iter().flat_map(|stage| stage.tasks);
+            let goals = tasks.filter_map(Task::goal).map(|goal| goal.place);
+            goals.chain([info.origin()]).collect::<Vec<_>>()
+        };
+        let of_island: Vec<_> = QuestId::ALL
+            .iter()
+            .map(leads_to)
+            .filter(|goals| goals.iter().any(|goal| places.contains(goal)))
+            .collect();
+        assert!(of_island.len() >= 2, "{places:?}");
+        for goals in &of_island {
+            let is_below = |goal: &PlaceId| matches!(settlement_area(*goal), AreaId::Cave(_));
+            let goes_below = goals
+                .iter()
+                .any(|goal| places.contains(goal) && is_below(goal));
+            // Some only end on another island.
+            let goes_on = goals.iter().any(|goal| {
+                let other = Island::at(goal.info().tile);
+                other.is_some_and(|other| other.harbour != island.harbour) && is_below(goal)
+            });
+            assert!(goes_below || goes_on, "{goals:?} never go underground");
+            crossing += goals.iter().any(|goal| !places.contains(goal)) as usize;
+        }
+    }
+    assert!(crossing >= 5, "only {crossing}");
 }
 
 #[test]

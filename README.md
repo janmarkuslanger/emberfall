@@ -35,8 +35,10 @@ Sunscar and Icebreak Landing in the far north. Get in with E, steer with the key
 step ashore with E wherever there is land. The boat waits where you left it, and the map shows it. If
 you come back to its harbour without it, somebody has rowed it home. Companions come along.
 
-Four islands lie out there that only a boat leads to. The map leaves the waters around them dark until you
-have been there.
+Four islands lie out there that only a boat leads to. They take a while to cross, people and worse live
+there, and each has a cave underneath. The map leaves the waters around them dark until you have been
+there. While a quest leads to an island, the display in the top right corner shows the way to the boat
+first.
 
 ## Day and night
 
@@ -47,7 +49,7 @@ you have knocked in vain. If you have to wait for the morning, there are inns, h
 
 ## Quests
 
-There are more than 180 quests, and every city has its own. Some are short: kill, fetch, deliver. Others are
+There are more than 190 quests, and every city has its own. Some are short: kill, fetch, deliver. Others are
 investigations: question witnesses, search huts, woods and caves, read what you find and decide how
 it ends. Decisions lead to different endings, and some of them change who is still around
 afterwards.
@@ -59,7 +61,9 @@ afterwards.
   quest log and the display in the top right corner say with whom the story goes on.
 - **!** above somebody means a new quest, **?** that a quest needs them. Some people call out to you as
   you pass. Some only trust a hero of a certain level.
-- In the far countries, twenty quests begin without anybody asking: with a letter on a body, a dead
+- Eight quests lead to the islands and under them. Some stay on one island; others begin on the mainland,
+  or send you back there with what you have found.
+- In the far countries, more than twenty quests begin without anybody asking: with a letter on a body, a dead
   rider by the wayside, a skull with fresh paint. Look at what gives off a faint light, and search
   the fallen. Some strangers in the cities have heard of such things.
 - Long quests wait for heroes from level 12 on. Some of them tell what came of slaying the wyrm.
