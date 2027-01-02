@@ -8,7 +8,7 @@ use crate::noise::{fbm, hash_unit};
 const CITY_BLOCK: (i32, i32) = (16, 12);
 
 /// One flag per tile.
-struct Mask(Vec<bool>);
+pub(super) struct Mask(Vec<bool>);
 
 impl Mask {
     fn add(&mut self, (x, y): (i32, i32)) {
@@ -17,7 +17,7 @@ impl Mask {
         }
     }
 
-    fn has(&self, (x, y): (i32, i32)) -> bool {
+    pub(super) fn has(&self, (x, y): (i32, i32)) -> bool {
         (0..WIDTH).contains(&x) && (0..HEIGHT).contains(&y) && self.0[(y * WIDTH + x) as usize]
     }
 }
@@ -61,6 +61,7 @@ pub(super) fn generate(seed: u64) -> AreaMap {
             _ => furnish(&mut map, place, &ways),
         }
     }
+    signpost::put_up(&mut map, &ways);
     map
 }
 
@@ -85,7 +86,7 @@ fn clear(map: &mut AreaMap, place: PlaceId) {
 }
 
 /// The tile after a share of a way. Each way winds differently, and differently in each world.
-fn along(seed: u64, salt: u64, from: PlaceId, to: PlaceId, t: f32) -> (i32, i32) {
+pub(super) fn along(seed: u64, salt: u64, from: PlaceId, to: PlaceId, t: f32) -> (i32, i32) {
     let (a, b) = (from.info().tile, to.info().tile);
     let (dx, dy) = ((b.0 - a.0) as f32, (b.1 - a.1) as f32);
     let length = dx.hypot(dy);
@@ -98,7 +99,7 @@ fn along(seed: u64, salt: u64, from: PlaceId, to: PlaceId, t: f32) -> (i32, i32)
 }
 
 /// Every road and trail with the number that decides how it winds.
-fn all_ways() -> impl Iterator<Item = (u64, PlaceId, PlaceId, bool)> {
+pub(super) fn all_ways() -> impl Iterator<Item = (u64, PlaceId, PlaceId, bool)> {
     let roads = PlaceId::ROADS.into_iter().zip(0..);
     let trails = PlaceId::TRAILS.into_iter().zip(1000..);
     roads

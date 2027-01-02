@@ -736,6 +736,36 @@ fn apples_can_be_picked_once_and_given_to_a_horse() {
 }
 
 #[test]
+fn signposts_can_be_read_and_nobody_is_stuck_in_one() {
+    let mut game = Game::start("signposts");
+    game.begin();
+    let land = map_of(game.session().seed, AreaId::Outdoors);
+    let (x, y) = PlaceId::Aldermark.info().tile;
+    let around = (-60..=60).flat_map(|dy| (-60..=60).map(move |dx| (x + dx, y + dy)));
+    let signpost = around.filter_map(|tile| land.signpost(tile)).next();
+    let signpost = signpost.expect("one at the gate").clone();
+    let (x, y) = signpost.tile;
+    game.teleport(tile_centre((x, y - 1)));
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), Some(Page::Signpost(signpost)));
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), None);
+
+    // It is solid, but may have been put up where somebody has saved.
+    let post = Vec2::from(tile_centre((x, y)));
+    game.key(KeyCode::KeyW, ButtonState::Pressed);
+    game.wait(30);
+    game.key(KeyCode::KeyW, ButtonState::Released);
+    assert!(game.hero_position().y < post.y);
+    game.teleport(post.into());
+    let world = game.app.world_mut();
+    world.resource_mut::<NextState<Scene>>().set(Scene::Loading);
+    game.wait(5);
+    let away = game.hero_position().truncate().distance(post);
+    assert!((8.0..40.0).contains(&away), "{away} from it");
+}
+
+#[test]
 fn a_boat_takes_the_hero_to_an_island_and_waits_there() {
     let mut game = Game::start("boat");
     game.begin();

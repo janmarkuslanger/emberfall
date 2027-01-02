@@ -30,6 +30,9 @@ have found them or a quest has told you about them. It shows the surroundings or
 A small map in the corner shows what is close by, and your goal blinks on it, or at its edge if it is
 far away; N puts the map away.
 
+Signposts stand where roads meet, along them and here and there in the wilds, in every country. Press the
+interact key next to one to read which places lie ahead, in which direction and how many paces away.
+
 Farms have horses, and orchards with apples to pick; apple trees also grow wild in the meadows. Apples
 heal a little, and horses like them.
 

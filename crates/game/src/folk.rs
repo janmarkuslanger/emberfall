@@ -55,6 +55,7 @@ pub enum Interactable {
     Strongbox(PlaceId),
     FrostBloom((i32, i32)),
     AppleTree((i32, i32)),
+    Signpost((i32, i32)),
     Shrine(PlaceId),
     /// The boat of a harbour.
     Boat(PlaceId),
@@ -276,7 +277,8 @@ fn interact(
                 Interactable::Resident(_)
                 | Interactable::Guard(_)
                 | Interactable::Horse
-                | Interactable::Pet(_) => 2,
+                | Interactable::Pet(_)
+                | Interactable::Signpost(_) => 2,
                 Interactable::Surrender(_) => 1,
                 Interactable::Remains(id) => {
                     session.body(*id).is_some_and(|body| body.is_searched) as u8
@@ -355,6 +357,7 @@ fn interact(
         Interactable::Pet(pet) => format!("Stroke the {}", pet.name()),
         Interactable::FrostBloom(_) => "Pick frost bloom".into(),
         Interactable::AppleTree(_) => "Pick apples".into(),
+        Interactable::Signpost(_) => "Read the signpost".into(),
         Interactable::Horse if session.hero.apples > 0 => "Give the horse an apple".into(),
         Interactable::Horse => "Stroke the horse".into(),
         Interactable::Steed(_) if session.is_riding() => "Get off the horse".into(),
@@ -409,6 +412,11 @@ fn interact(
         Interactable::Groom => {
             if let Some(stables) = land.stables() {
                 menu.open(Page::Stables(stables.post));
+            }
+        }
+        Interactable::Signpost(tile) => {
+            if let Some(signpost) = land.signpost(tile) {
+                menu.open(Page::Signpost(signpost.clone()));
             }
         }
         Interactable::Rest(bedding) => {
