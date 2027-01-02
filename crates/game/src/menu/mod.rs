@@ -10,6 +10,7 @@ mod pages;
 mod parts;
 mod quest_log;
 mod rest;
+mod roadside;
 mod skills;
 mod stables;
 mod view;
@@ -29,8 +30,8 @@ pub use guilds::promotion;
 pub use law::wanted;
 pub use map::{cut, fog};
 pub use pack::at_hand;
-use pages::{Action, Draft};
-pub use pages::{Moment, Page, Scale, Slotted};
+use pages::Draft;
+pub use pages::{Action, Moment, Page, Scale, Slotted};
 pub use parts::{slot_content, slot_frame};
 pub use quest_log::{next_chapter, task as describe_task};
 
@@ -66,7 +67,7 @@ struct CreatedHero(Draft);
 
 /// The player picked a menu row.
 #[derive(Message)]
-struct Chosen(Action);
+pub struct Chosen(pub Action);
 
 pub fn is_closed(menu: Res<Menu>) -> bool {
     menu.0.is_none()
@@ -195,10 +196,10 @@ fn shortcuts(
     mut menu: ResMut<Menu>,
     mut chosen: MessageWriter<Chosen>,
 ) {
-    // Neither death nor the watch can be waved away.
+    // Neither death nor the watch can be waved away, and robbers cannot either.
     if matches!(
         menu.page(),
-        Some(Page::Dead | Page::Beaten(_) | Page::Arrest(_) | Page::PressKey(_))
+        Some(Page::Dead | Page::Beaten(_) | Page::Arrest(_) | Page::Robbers(_) | Page::PressKey(_))
     ) {
         return;
     }

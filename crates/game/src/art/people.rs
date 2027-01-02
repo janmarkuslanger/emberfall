@@ -4,6 +4,7 @@ use emberfall_core::coat::Coat;
 use emberfall_core::foe::FoeKind;
 use emberfall_core::hero::{Class, Gender, Race};
 use emberfall_core::people::PersonId;
+use emberfall_core::wayfarer::Wayfarer;
 
 use super::canvas::{Canvas, Rgb, shade};
 
@@ -176,6 +177,50 @@ impl Look {
             trim,
             robe,
             headgear,
+            ..base
+        }
+    }
+
+    /// Two of each kind, so that not everybody one meets is the same person.
+    pub fn of_wayfarer(who: Wayfarer, second: bool) -> Self {
+        let gender = Gender::ALL[second as usize];
+        let base = Self::commoner(gender, Race::Human, second as usize);
+        let (cloth, trim, robe, headgear, fur) = match who {
+            Wayfarer::Traveller if second => ([94, 76, 104], LEATHER, true, Headgear::Hood, None),
+            Wayfarer::Traveller => ([72, 92, 110], LEATHER, false, Headgear::Hood, None),
+            // A pack, seen over the shoulders.
+            Wayfarer::Pedlar => (
+                if second {
+                    [150, 88, 52]
+                } else {
+                    [134, 110, 48]
+                },
+                [70, 50, 38],
+                false,
+                Headgear::None,
+                Some([160, 128, 86]),
+            ),
+            Wayfarer::Pilgrim => ([158, 150, 134], [110, 96, 78], true, Headgear::Hood, None),
+            Wayfarer::Courier => ([140, 48, 44], GOLD, false, Headgear::None, None),
+            Wayfarer::Hunter => (
+                [66, 88, 50],
+                LEATHER,
+                false,
+                Headgear::Hood,
+                Some(if second {
+                    [96, 70, 50]
+                } else {
+                    [122, 112, 100]
+                }),
+            ),
+            Wayfarer::Runaway => ([112, 104, 92], [84, 76, 66], false, Headgear::None, None),
+        };
+        Self {
+            cloth,
+            trim,
+            robe,
+            headgear,
+            fur,
             ..base
         }
     }

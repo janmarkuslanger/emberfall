@@ -12,7 +12,8 @@ use bevy::prelude::*;
 use bevy::state::app::StatesPlugin;
 use bevy::time::TimeUpdateStrategy;
 use emberfall::{
-    Control, EmberfallPlugin, Foe, Guard, Menu, Page, Player, Saves, Scene, Session, Slot, Strike,
+    Casualty, Control, EmberfallPlugin, Fate, Foe, Guard, Hunted, Menu, Page, Player, Robber,
+    Saves, Scene, Session, Slot, Strike, Walker,
 };
 use emberfall_core::adventure::Adventure;
 use emberfall_core::daytime::{Bedding, Daytime, HOUR};
@@ -27,11 +28,12 @@ use emberfall_core::quest::{Deed, Goal, QuestId, QuestState, Source, Spot, Task}
 use emberfall_core::remains::Trophy;
 use emberfall_core::skill::SkillId;
 use emberfall_core::theft::{Pocket, STRONGBOXES};
+use emberfall_core::wayfarer::{Encounter, Wayfarer};
 use emberfall_core::weapon::WeaponId;
 use emberfall_core::world::distance;
 use emberfall_core::world::{
     AreaId, AreaMap, BuildingId, CHUNK, Ground, Harbour, PropKind, Stables, Stall, nearest_village,
-    refuge, settlement_area, settlement_centre, tile_centre,
+    refuge, settlement_area, settlement_centre, tile_centre, wayside,
 };
 
 struct Game {
@@ -120,9 +122,10 @@ impl Game {
 
     fn begin_as(&mut self, class: Class) {
         self.create(class);
-        // Nobody is to call out to the hero in the middle of a test.
+        // Nobody is to call out to the hero in the middle of a test, or to rob them.
         let world = self.app.world_mut();
         world.resource_mut::<Session>().skip_prologue();
+        world.resource_mut::<Fate>().is_kind = true;
     }
 
     fn create(&mut self, class: Class) {
@@ -2042,6 +2045,231 @@ fn open_country_on(game: &mut Game, is_right: impl Fn(Ground) -> bool) -> (i32, 
         .flat_map(|x| (612..1912).step_by(7).map(move |y| (x, y)))
         .find(|tile| is_free(*tile))
         .expect("open country")
+}
+
+/// Lets something happen to the hero in the open country.
+fn bring(game: &mut Game, encounter: Encounter) {
+    let tile = open_country(game);
+    game.teleport(tile_centre(tile));
+    game.app.world_mut().resource_mut::<Fate>().bring(encounter);
+    game.wait(1);
+}
+
+/// Lets time pass until something has happened, without any foe except those that belong to it.
+fn wait_until(game: &mut Game, happened: impl Fn(&mut Game) -> bool) {
+    for _ in 0..1500 {
+        if happened(game) {
+            return;
+        }
+        game.app.world_mut().resource_mut::<Session>().hero.health = 1.0e6;
+        game.wait(1);
+    }
+    panic!("nothing has happened");
+}
+
+fn count<T: Component>(game: &mut Game) -> usize {
+    let world = game.app.world_mut();
+    world.query::<&T>().iter(world).count()
+}
+
+fn slay(game: &mut Game, is_meant: impl Fn(&Foe) -> bool) -> usize {
+    let world = game.app.world_mut();
+    let mut foes = world.query::<(Entity, &Foe)>();
+    let all: Vec<_> = foes.iter(world).filter(|(_, foe)| is_meant(foe)).collect();
+    let all: Vec<_> = all.into_iter().map(|(entity, _)| entity).collect();
+    for foe in &all {
+        world.despawn(*foe);
+    }
+    all.len()
+}
+
+#[test]
+fn robbers_can_be_paid_and_leave() {
+    let mut game = Game::start("toll");
+    game.begin();
+    session_of(&mut game).hero.gold = 100;
+    bring(&mut game, Encounter::Robbers);
+    assert!(count::<Robber>(&mut game) >= 3);
+    wait_until(&mut game, |game| {
+        slay(game, |_| true);
+        matches!(game.page(), Some(Page::Robbers(_)))
+    });
+    // They do not go away by themselves.
+    game.press(KeyCode::Escape);
+    assert!(matches!(game.page(), Some(Page::Robbers(_))));
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), None);
+    assert_eq!(game.session().hero.gold, 75);
+    assert_eq!(slay(&mut game, |foe| foe.hunting), 0, "nobody attacks");
+    wait_until(&mut game, |game| {
+        slay(game, |_| true);
+        count::<Robber>(game) == 0
+    });
+    assert_eq!(game.session().hero.gold, 75);
+}
+
+#[test]
+fn robbers_who_hear_no_attack_or_think_better_of_it() {
+    let mut game = Game::start("robbers");
+    game.begin();
+    session_of(&mut game).hero.gold = 100;
+    // The second row refuses, and the third draws a weapon, after which they always fight.
+    for row in [1, 2] {
+        bring(&mut game, Encounter::Robbers);
+        let band = count::<Robber>(&mut game);
+        wait_until(&mut game, |game| {
+            slay(game, |_| true);
+            matches!(game.page(), Some(Page::Robbers(_)))
+        });
+        game.wait(1);
+        (0..row).for_each(|_| game.press(KeyCode::ArrowDown));
+        game.press(KeyCode::Enter);
+        assert_eq!(game.page(), None);
+        assert_eq!(game.session().hero.gold, 100);
+        let attackers = slay(&mut game, |foe| {
+            matches!(foe.kind, FoeKind::Bandit | FoeKind::BanditArcher) && foe.hunting
+        });
+        assert!(attackers == band || row == 1 && attackers == 0);
+        wait_until(&mut game, |game| {
+            slay(game, |_| true);
+            count::<Robber>(game) == 0
+        });
+    }
+}
+
+#[test]
+fn whoever_is_saved_from_their_pursuers_is_grateful() {
+    let mut game = Game::start("hunted");
+    game.begin();
+    bring(&mut game, Encounter::Hunted);
+    assert_eq!(count::<Hunted>(&mut game), 1);
+    let gold = game.session().hero.gold;
+    game.wait(30);
+    assert_eq!(game.session().hero.gold, gold, "it is not over yet");
+    assert!(slay(&mut game, |foe| foe.hunting) > 0);
+    game.wait(2);
+    assert!(game.session().hero.gold > gold);
+    assert_eq!(count::<Hunted>(&mut game), 0);
+    assert!(count::<Walker>(&mut game) > 0, "they go on");
+}
+
+/// Goes up to whoever lies by the way.
+fn bend_down(game: &mut Game) {
+    let world = game.app.world_mut();
+    let mut lying = world.query_filtered::<&Transform, With<Casualty>>();
+    let at = lying.single(world).expect("somebody").translation;
+    game.teleport((at.x + 6.0, at.y - 6.0));
+}
+
+#[test]
+fn the_wounded_can_be_helped() {
+    let mut game = Game::start("wounded");
+    game.begin();
+    bring(&mut game, Encounter::Wounded);
+    bend_down(&mut game);
+    slay(&mut game, |_| true);
+    let (xp, potions) = (game.session().hero.xp, game.session().hero.health_potions);
+    assert!(potions > 0);
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), Some(Page::Wounded));
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), None);
+    assert_eq!(game.session().hero.health_potions, potions - 1);
+    assert!(game.session().hero.xp > xp);
+    assert_eq!(count::<Casualty>(&mut game), 0);
+    assert!(count::<Walker>(&mut game) > 0, "they stand up");
+}
+
+#[test]
+fn not_everybody_who_lies_by_the_way_is_wounded() {
+    let mut game = Game::start("bait");
+    game.begin();
+    bring(&mut game, Encounter::Bait);
+    assert_eq!(count::<Robber>(&mut game), 0);
+    bend_down(&mut game);
+    assert_eq!(count::<Casualty>(&mut game), 0);
+    assert!(count::<Robber>(&mut game) >= 3);
+}
+
+#[test]
+fn people_are_met_on_the_road_and_hunters_in_the_woods() {
+    let mut game = Game::start("travellers");
+    game.begin();
+    skip_to_hour(&mut game, 10.0);
+    let land = map_of(game.session().seed, AreaId::Outdoors);
+    let seed = game.session().seed;
+    let road = wayside(seed, PlaceId::Aldermark, PlaceId::SaltmeadowFarm, 50);
+    let wood = (600..2000)
+        .step_by(9)
+        .flat_map(|x| (600..2000).step_by(9).map(move |y| (x, y)))
+        .find(|(x, y)| {
+            let is_wood = |dx, dy| {
+                let who = Wayfarer::in_the_wilds(&land, (x + dx, y + dy), Daytime::Day);
+                who == Some(Wayfarer::Hunter)
+            };
+            let all_around = (-28..=28).step_by(7);
+            let count = all_around
+                .clone()
+                .flat_map(|dx| all_around.clone().map(move |dy| (dx, dy)))
+                .filter(|(dx, dy)| is_wood(*dx, *dy))
+                .count();
+            !land.is_solid(*x, *y) && count > 60
+        })
+        .expect("a wood");
+    for (place, is_meant) in [
+        (
+            road,
+            (|who| who != Wayfarer::Hunter) as fn(Wayfarer) -> bool,
+        ),
+        (wood, |who| who == Wayfarer::Hunter),
+    ] {
+        game.teleport(tile_centre(place));
+        // Two minutes, in larger steps.
+        let step = TimeUpdateStrategy::ManualDuration(Duration::from_millis(100));
+        game.app.world_mut().insert_resource(step);
+        let mut met = None;
+        for _ in 0..1200 {
+            game.wait(1);
+            slay(&mut game, |_| true);
+            session_of(&mut game).hero.health = 1.0e6;
+            let world = game.app.world_mut();
+            let mut walkers = world.query::<(Entity, &Walker, &Transform)>();
+            let is_in_sight = |at: &Transform| {
+                let (x, y) = tile_centre(place);
+                at.translation.truncate().distance(Vec2::new(x, y)) < 12.0 * 16.0
+            };
+            let walker = walkers
+                .iter(world)
+                .find(|(_, walker, at)| is_meant(walker.who) && is_in_sight(at));
+            met = walker.map(|(entity, walker, at)| (entity, walker.who, at.translation));
+            if met.is_some() {
+                break;
+            }
+        }
+        let (walker, who, start) = met.expect("somebody on their way");
+        // They get on.
+        game.wait(20);
+        let at = |game: &mut Game| {
+            game.app
+                .world()
+                .get::<Transform>(walker)
+                .unwrap()
+                .translation
+        };
+        let now = at(&mut game);
+        assert!(now.distance(start) > 20.0, "{who:?} stands around");
+        // They stop for somebody who walks up to them.
+        game.teleport((now.x + 8.0, now.y - 8.0));
+        let here = at(&mut game);
+        game.wait(20);
+        assert!(at(&mut game).distance(here) < 1.0, "{who:?} walks away");
+        game.press(KeyCode::KeyE);
+        let is_trading = matches!(game.page(), Some(Page::Pedlar(..)));
+        assert_eq!(is_trading, who == Wayfarer::Pedlar);
+        if is_trading {
+            game.press(KeyCode::Escape);
+        }
+    }
 }
 
 #[test]

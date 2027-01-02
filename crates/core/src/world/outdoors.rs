@@ -116,6 +116,54 @@ pub fn wayside(seed: u64, from: PlaceId, to: PlaceId, share: u32) -> (i32, i32) 
     })
 }
 
+/// Somewhere on a road.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Waypoint {
+    pub from: PlaceId,
+    pub to: PlaceId,
+    /// How much of the way from one to the other lies behind it, from 0 to 1.
+    pub share: f32,
+}
+
+impl Waypoint {
+    /// Every few tiles of all roads that are at least and at most so far from a tile.
+    pub fn around(seed: u64, tile: (i32, i32), least: f32, most: f32) -> Vec<Self> {
+        const STEP: f32 = 3.0;
+        // No road winds farther away from the straight line than that.
+        const SWAY: f32 = 32.0;
+        let roads = PlaceId::ROADS.into_iter().filter(|(from, to)| {
+            let (a, b) = (from.info().tile, to.info().tile);
+            distance(a, tile) + distance(tile, b) < distance(a, b) + 2.0 * (most + SWAY)
+        });
+        let all = roads.flat_map(|(from, to)| {
+            let steps = (distance(from.info().tile, to.info().tile) / STEP).ceil();
+            (0..=steps as i32).map(move |step| Self {
+                from,
+                to,
+                share: step as f32 / steps,
+            })
+        });
+        all.filter(|point| (least..=most).contains(&distance(point.tile(seed), tile)))
+            .collect()
+    }
+
+    pub fn tile(self, seed: u64) -> (i32, i32) {
+        let way = all_ways().find(|(_, a, b, _)| (*a, *b) == (self.from, self.to));
+        way.map_or(self.from.info().tile, |(salt, ..)| {
+            along(seed, salt, self.from, self.to, self.share)
+        })
+    }
+
+    /// Farther along by some tiles, or back if there are fewer than none.
+    pub fn onward(self, tiles: f32) -> Self {
+        let length = distance(self.from.info().tile, self.to.info().tile);
+        Self {
+            share: (self.share + tiles / length).clamp(0.0, 1.0),
+            ..self
+        }
+    }
+}
+
 /// Lays a winding, two tiles wide way, bridging water and cutting through rock. A trail leaves
 /// open country as it is, so it only shows where there would be no getting through.
 fn carve_way(

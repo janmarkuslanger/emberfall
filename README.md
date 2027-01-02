@@ -74,6 +74,18 @@ their own: they work, go home and sleep, and so do most of the things that want 
 tells you who is up when. Look at the windows, listen to the people in the street and remember where
 you have knocked in vain. If you have to wait for the morning, there are inns, hay and campfires.
 
+## On the road
+
+Travellers, pilgrims, couriers and pedlars walk the roads from place to place, and hunters go through the
+woods by day. Talk to them: some say where they are going, some have heard of something that is worth a
+quest, and pedlars sell potions. Few are on their way by night. In the country of the orcs, one only meets
+those who have got away.
+
+Every now and then something happens out there, and what it is depends on the country and the hour. Robbers
+want gold: pay, refuse and hope that they think better of it, or strike before they have finished talking.
+Somebody runs from a pack of wolves, and is grateful to whoever stops it. Somebody lies by the wayside and
+needs a health potion, or only says so.
+
 ## Waylights
 
 Once, every city had a light through which one could step into any other. In Aldermark, the last clerk
