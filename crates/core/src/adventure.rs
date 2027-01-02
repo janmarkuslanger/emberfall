@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use crate::boat::Fleet;
@@ -45,6 +47,9 @@ pub struct Adventure {
     pub(crate) graveyard: Graveyard,
     #[serde(default)]
     pub(crate) fleet: Fleet,
+    /// The cities that the hero has been inside of.
+    #[serde(default)]
+    pub(crate) entered: BTreeSet<PlaceId>,
 }
 
 /// What the hero takes from a chest or a fallen foe.
@@ -103,6 +108,7 @@ impl Adventure {
             pet: None,
             graveyard: Graveyard::default(),
             fleet: Fleet::default(),
+            entered: BTreeSet::new(),
         }
     }
 
@@ -310,11 +316,13 @@ impl Adventure {
     pub fn seek_refuge(&mut self) {
         self.beach();
         (self.area, self.position) = refuge(nearest_village(self.outdoors_position()));
+        self.remember_city();
     }
 
     pub fn walk_through(&mut self, portal: Portal) {
         self.area = portal.to;
         self.position = tile_centre(portal.arrival);
+        self.remember_city();
     }
 
     /// Where the hero is on the map of the outdoors, even inside a city or building.

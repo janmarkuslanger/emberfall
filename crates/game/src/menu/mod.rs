@@ -26,9 +26,11 @@ pub use pages::{Moment, Page, Scale};
 pub use quest_log::{next_chapter, task as describe_task};
 
 use crate::controls::{Bindings, Control, Controls};
+use crate::foes::Foe;
 use crate::hud::Toasts;
 use crate::settings::Settings;
 use crate::terrain::Picked;
+use crate::travel::Journey;
 use crate::{Dice, Saves, Scene, Session, Slot};
 
 /// The open page, if any. Gameplay pauses while there is one.
@@ -211,7 +213,7 @@ fn shortcuts(
         if !controls.just_pressed(control) {
             continue;
         }
-        let is_map = |page: &Page| matches!(page, Page::Map(_));
+        let is_map = |page: &Page| matches!(page, Page::Map(_) | Page::Waylights);
         if menu
             .page()
             .is_some_and(|open| *open == page || is_map(open) && is_map(&page))
@@ -229,6 +231,7 @@ fn shortcuts(
                     | Page::Guild(_)
                     | Page::Item(_)
                     | Page::Map(_)
+                    | Page::Waylights
             )
         ) {
             menu.open(page);
@@ -254,6 +257,8 @@ fn carry_out(
     mut settings: ResMut<Settings>,
     mut bindings: ResMut<Bindings>,
     mut dice: Option<ResMut<Dice>>,
+    mut journey: ResMut<Journey>,
+    foes: Query<&Foe>,
 ) {
     for Chosen(action) in chosen.read() {
         // Redraw even if the page stays the same: its contents may have changed.
@@ -351,6 +356,18 @@ fn carry_out(
                     Action::Accept(quest) => {
                         if session.accept(*quest) {
                             toasts.push(format!("New quest: {}", quest.info().title));
+                        }
+                        menu.close();
+                    }
+                    Action::Travel(city) => {
+                        let Some(way) = session.way_by_light(*city) else {
+                            continue;
+                        };
+                        // Otherwise it would be a way out of every fight.
+                        if foes.iter().any(|foe| foe.alert) {
+                            toasts.push("Something is at your heels. It would come along");
+                        } else {
+                            journey.begin_by_light(way);
                         }
                         menu.close();
                     }

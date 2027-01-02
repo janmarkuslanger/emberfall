@@ -13,6 +13,7 @@ mod late;
 mod qaresh;
 mod saltmere;
 mod traitors;
+mod waylight;
 
 use crate::catalogue::catalogue;
 
@@ -354,6 +355,10 @@ catalogue! {
         HornReceipt => islands::HORN_RECEIPT,
         KingsHorn => islands::KINGS_HORN,
         GraveGoodsSack => islands::GRAVE_GOODS_SACK,
+        WayRegister => waylight::WAY_REGISTER,
+        ChippedBowl => waylight::CHIPPED_BOWL,
+        WardensLamp => waylight::WARDENS_LAMP,
+        WaylightPermit => waylight::WAYLIGHT_PERMIT,
         // The guilds.
         GuildCandle => guilds::GUILD_CANDLE,
         VolumeNine => guilds::VOLUME_NINE,

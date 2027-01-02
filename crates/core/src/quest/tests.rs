@@ -114,6 +114,10 @@ fn nobody_leaves_while_another_quest_needs_them() {
                 | Presence::Before(own, _) => {
                     assert_eq!(own, quest, "{person:?}")
                 }
+                Presence::After(first) => assert!(
+                    required(quest).contains(&first),
+                    "{person:?} may not be there yet during {quest:?}"
+                ),
                 Presence::Until(last) | Presence::UntilEnding(last, _) => assert!(
                     last == quest || required(last).contains(&quest),
                     "{person:?} may be gone during {quest:?}"
@@ -321,9 +325,9 @@ fn unique_foes_have_exactly_one_lair() {
 fn every_city_has_many_quests_of_many_kinds() {
     use crate::places::{PlaceId, PlaceKind};
 
-    assert_eq!(QuestId::ALL.len(), 220);
+    assert_eq!(QuestId::ALL.len(), 223);
     let titles: BTreeSet<_> = QuestId::ALL.iter().map(|q| q.info().title).collect();
-    assert_eq!(titles.len(), 220, "two quests share a title");
+    assert_eq!(titles.len(), 223, "two quests share a title");
     let cities = PlaceId::ALL.into_iter();
     for city in cities.filter(|place| place.info().kind == PlaceKind::City) {
         let of_city = QuestId::ALL
