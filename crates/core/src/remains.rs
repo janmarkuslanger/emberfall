@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::adventure::{Adventure, DAY_LENGTH, Spoil};
+use crate::adventure::{Adventure, Spoil};
+use crate::daytime::DAY_LENGTH;
 use crate::foe::FoeKind;
 use crate::hero::Hero;
 use crate::noise::Rng;

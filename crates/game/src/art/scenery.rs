@@ -239,13 +239,16 @@ fn well() -> Canvas {
     c.outline()
 }
 
+/// The glass of a lamp and the flame in it.
+pub(super) const LAMPLIGHT: [Rgb; 2] = [[255, 206, 110], [255, 244, 200]];
+
 fn lamp() -> Canvas {
     let iron: Rgb = [52, 52, 62];
     let mut c = Canvas::new(11, 34);
     c.rect(5, 10, 1, 22, iron);
     c.rect(3, 31, 5, 2, iron);
-    c.rect(3, 3, 5, 7, [255, 206, 110]);
-    c.rect(4, 4, 3, 4, [255, 244, 200]);
+    c.rect(3, 3, 5, 7, LAMPLIGHT[0]);
+    c.rect(4, 4, 3, 4, LAMPLIGHT[1]);
     c.rect(2, 2, 7, 1, iron);
     c.rect(3, 10, 5, 1, iron);
     c.set(5, 1, iron);

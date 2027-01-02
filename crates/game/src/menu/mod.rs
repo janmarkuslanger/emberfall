@@ -6,6 +6,7 @@ mod pack;
 mod pages;
 mod parts;
 mod quest_log;
+mod rest;
 mod skills;
 mod view;
 
@@ -335,6 +336,13 @@ fn carry_out(
                         session.revive();
                         scene.set(Scene::Loading);
                     }
+                    Action::Rest(bedding, until) => {
+                        // The world has moved on while the hero slept, so it is set up anew.
+                        if session.rest(*bedding, *until) {
+                            menu.close();
+                            scene.set(Scene::Loading);
+                        }
+                    }
                     Action::Accept(quest) => {
                         if session.accept(*quest) {
                             toasts.push(format!("New quest: {}", quest.info().title));
@@ -392,7 +400,7 @@ fn carry_out(
                     Action::Steal(person) => {
                         let Some(dice) = &mut dice else { continue };
                         let spoils = session.steal(*person, &mut dice.0);
-                        menu.open(skills::stolen(*person, spoils.as_deref()));
+                        menu.open(skills::stolen(*person, spoils.as_deref(), session));
                     }
                     _ => {}
                 }

@@ -7,7 +7,7 @@ use bevy::asset::{AssetEventSystems, RenderAssetUsages};
 use bevy::image::ImageSampler;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
-use emberfall_core::adventure::DAY_LENGTH;
+use emberfall_core::daytime::{is_between, sunlight};
 use emberfall_core::places::{PlaceId, PlaceKind};
 use emberfall_core::world::{AreaId, Ground, TILE, tile_at, tile_centre};
 
@@ -23,6 +23,14 @@ const HEIGHT: usize = VIEW_HEIGHT as usize / GRAIN as usize + 6;
 /// Above the world and its effects, below the interface.
 const DEPTH: f32 = 45.0;
 const DARK: [f32; 3] = [8.0, 10.0, 22.0];
+/// Tints of the sky while the sun is low.
+const DAWN: [f32; 3] = [104.0, 62.0, 66.0];
+const DUSK: [f32; 3] = [112.0, 48.0, 30.0];
+/// Darkness in the open at noon and at midnight.
+const BY_DAY: f32 = 0.12;
+const BY_NIGHT: f32 = 0.9;
+/// When people put out the light in their windows, and when they light it again.
+pub const LIGHTS_OUT: (u32, u32) = (23, 5);
 /// Share of the darkness that stays out of a city by day.
 const CITY_RELIEF: f32 = 0.85;
 /// How strongly lights colour what they fall on.
@@ -33,6 +41,8 @@ pub struct Light {
     radius: f32,
     colour: Rgb,
     flickers: bool,
+    /// Goes out when people go to bed.
+    is_window: bool,
     /// From 0, dark, to 1, fully lit. Short-lived lights fade with it instead of popping.
     pub strength: f32,
 }
@@ -43,7 +53,15 @@ impl Light {
             radius,
             colour,
             flickers: false,
+            is_window: false,
             strength: 1.0,
+        }
+    }
+
+    pub fn window(radius: f32, colour: Rgb) -> Self {
+        Self {
+            is_window: true,
+            ..Self::steady(radius, colour)
         }
     }
 
@@ -107,11 +125,29 @@ fn spawn_map(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
 }
 
 /// Darkness in the open, from the time of day alone.
-fn darkness_at(clock: f32) -> f32 {
-    // 1 at noon, -1 at midnight.
-    let sun = -(clock / DAY_LENGTH * std::f32::consts::TAU).cos();
-    let night = ((0.25 - sun) / 0.8).clamp(0.0, 1.0);
-    0.5 + 0.42 * night
+fn darkness_at(hour: f32) -> f32 {
+    BY_NIGHT + (BY_DAY - BY_NIGHT) * sunlight(hour)
+}
+
+/// What colour the darkness has under the open sky. It glows while the sun rises and sets.
+fn sky(hour: f32) -> [f32; 3] {
+    let sun = sunlight(hour);
+    let glow = 4.0 * sun * (1.0 - sun);
+    let low = if hour < 12.0 { DAWN } else { DUSK };
+    std::array::from_fn(|i| DARK[i] + (low[i] - DARK[i]) * glow)
+}
+
+/// How much of the light is left in the windows of those who have gone to bed.
+fn window_light(hour: f32) -> f32 {
+    let (out, lit) = LIGHTS_OUT;
+    let until_lit = (lit as f32 - hour).rem_euclid(24.0);
+    let since_out = (hour - out as f32).rem_euclid(24.0);
+    if is_between(hour, LIGHTS_OUT) {
+        // Not all at once.
+        (1.0 - since_out * 2.0).max(1.0 - until_lit * 2.0).max(0.0)
+    } else {
+        1.0
+    }
 }
 
 /// How far a position is inside a place: 1 well within its bounds, falling to 0 outside.
@@ -123,7 +159,7 @@ fn shelter(place: PlaceId, at: Vec2) -> f32 {
 
 /// By night even a city is dark between its lamps.
 fn by_hour(open: f32) -> f32 {
-    (1.45 - open * 0.9).min(1.0)
+    (1.6 - open * 1.2).min(1.0)
 }
 
 fn city_relief(open: f32) -> f32 {
@@ -131,13 +167,13 @@ fn city_relief(open: f32) -> f32 {
 }
 
 /// Settlements keep the dark at bay, cities most of all.
-fn gloom(clock: f32, area: AreaId, ground: Ground, at: Vec2) -> f32 {
-    let open = darkness_at(clock);
+fn gloom(hour: f32, area: AreaId, ground: Ground, at: Vec2) -> f32 {
+    let open = darkness_at(hour);
     match area {
         AreaId::Outdoors => {}
         AreaId::City(_) => return open * (1.0 - city_relief(open)),
-        // Rooms are lit by their own fires at any hour.
-        AreaId::Interior(_) => return 0.5,
+        // Rooms are lit by their own fires at any hour, and by day a little through the windows.
+        AreaId::Interior(_) => return 0.3 + 0.25 * (open - BY_DAY) / (BY_NIGHT - BY_DAY),
         AreaId::Cave(_) => return 0.86,
     }
     let region = match ground {
@@ -186,8 +222,9 @@ fn shine(
     let centre = transform.translation.truncate();
 
     let hero = Vec2::from(session.position);
+    let hour = session.hour();
     let (x, y) = tile_at(hero.x, hero.y);
-    let wanted = gloom(session.clock, land.id(), land.ground(x, y), hero);
+    let wanted = gloom(hour, land.id(), land.ground(x, y), hero);
     // Regions change from tile to tile, but eyes take a moment to adjust.
     if settled.is_none_or(|(area, _)| area != land.id()) {
         *settled = Some((land.id(), wanted));
@@ -196,6 +233,12 @@ fn shine(
         return;
     };
     *ambient += (wanted - *ambient) * (time.delta_secs() * 1.5).min(1.0);
+
+    let shade = match land.id() {
+        AreaId::Outdoors | AreaId::City(_) => sky(hour),
+        AreaId::Interior(_) | AreaId::Cave(_) => DARK,
+    };
+    let windows = window_light(hour);
 
     let half = Vec2::new(WIDTH as f32, HEIGHT as f32) * GRAIN / 2.0;
     let seconds = time.elapsed_secs();
@@ -212,7 +255,7 @@ fn shine(
                 at: place.translation().truncate() + Vec2::Y * 10.0,
                 radius: light.radius * flicker,
                 colour: light.colour.map(f32::from),
-                strength: light.strength,
+                strength: light.strength * if light.is_window { windows } else { 1.0 },
             }
         })
         .filter(|glow| {
@@ -238,13 +281,13 @@ fn shine(
         // No light gets through the walls of a room.
         *pixel = match land.ground(x, y) {
             Ground::Void => [0; 4],
-            _ => veil(*ambient, &glows, at),
+            _ => veil(*ambient, shade, &glows, at),
         };
     }
 }
 
 /// Colour and opacity of the darkness at one spot.
-fn veil(ambient: f32, glows: &[Glow], at: Vec2) -> [u8; 4] {
+fn veil(ambient: f32, shade: [f32; 3], glows: &[Glow], at: Vec2) -> [u8; 4] {
     let (mut lit, mut colour) = (0.0, [0.0; 3]);
     for glow in glows {
         let share = 1.0 - at.distance_squared(glow.at) / (glow.radius * glow.radius);
@@ -264,7 +307,7 @@ fn veil(ambient: f32, glows: &[Glow], at: Vec2) -> [u8; 4] {
     let alpha = dark + tint;
     let mix = |i: usize| {
         let glow = if lit > 0.0 { colour[i] / lit } else { 0.0 };
-        ((DARK[i] * dark + glow * tint) / alpha.max(0.001)) as u8
+        ((shade[i] * dark + glow * tint) / alpha.max(0.001)) as u8
     };
     [mix(0), mix(1), mix(2), (alpha * 255.0) as u8]
 }
@@ -279,23 +322,36 @@ mod tests {
 
     #[test]
     fn cities_are_brighter_than_villages_and_the_wilds() {
-        for clock in [0.0, DAY_LENGTH / 2.0] {
-            let at = |area, place| gloom(clock, area, Ground::Grass, centre_of(place));
+        for hour in [0.0, 6.0, 12.0, 20.0] {
+            let at = |area, place| gloom(hour, area, Ground::Grass, centre_of(place));
             let city = at(AreaId::City(PlaceId::Aldermark), PlaceId::Aldermark);
             let village = at(AreaId::Outdoors, PlaceId::Hearthvale);
             let wilds = at(AreaId::Outdoors, PlaceId::WolfDen);
-            assert!(city < village && village < wilds, "at {clock}");
+            assert!(city < village && village < wilds, "at {hour}");
         }
     }
 
     #[test]
     fn nights_are_darker_than_days_but_never_black() {
-        let at = |clock| {
+        let at = |hour| {
             let hollow = centre_of(PlaceId::SpiderHollow);
-            gloom(clock, AreaId::Outdoors, Ground::Gloom, hollow)
+            gloom(hour, AreaId::Outdoors, Ground::Gloom, hollow)
         };
-        assert!(at(0.0) > at(DAY_LENGTH / 2.0));
+        assert!(at(0.0) > at(20.0) && at(20.0) > at(12.0));
         assert!(at(0.0) <= 0.95);
+    }
+
+    #[test]
+    fn the_sky_glows_only_while_the_sun_is_low() {
+        assert_eq!((sky(0.0), sky(12.0)), (DARK, DARK));
+        assert!(sky(6.0)[0] > 2.0 * DARK[0] && sky(19.5)[0] > 2.0 * DARK[0]);
+    }
+
+    #[test]
+    fn windows_go_dark_when_people_sleep() {
+        assert_eq!((window_light(20.0), window_light(2.0)), (1.0, 0.0));
+        assert!((0.1..0.9).contains(&window_light(23.25)));
+        assert!((0.1..0.9).contains(&window_light(4.75)));
     }
 
     #[test]
@@ -306,7 +362,10 @@ mod tests {
             colour: [255.0, 180.0, 90.0],
             strength: 0.0,
         };
-        assert_eq!(veil(0.9, &[glow], Vec2::ZERO), veil(0.9, &[], Vec2::ZERO));
+        assert_eq!(
+            veil(0.9, DARK, &[glow], Vec2::ZERO),
+            veil(0.9, DARK, &[], Vec2::ZERO)
+        );
     }
 
     #[test]
@@ -317,7 +376,7 @@ mod tests {
             colour: [255.0, 180.0, 90.0],
             strength: 1.0,
         };
-        let opacity = |x| veil(0.9, std::slice::from_ref(&glow), Vec2::X * x)[3];
+        let opacity = |x| veil(0.9, DARK, std::slice::from_ref(&glow), Vec2::X * x)[3];
         assert!(opacity(0.0) < opacity(25.0));
         assert!(opacity(25.0) < opacity(60.0));
     }

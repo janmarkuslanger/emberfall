@@ -1,6 +1,7 @@
 //! Conversations. Whatever is said aloud is a speech; the rows are what the hero can answer.
 
 use emberfall_core::adventure::Adventure;
+use emberfall_core::daytime::Bedding;
 use emberfall_core::items::ItemId;
 use emberfall_core::people::PersonId;
 use emberfall_core::quest::{Clue, Meeting, QuestId, Say, Task};
@@ -80,7 +81,17 @@ fn and_then(view: View, moment: Moment, adventure: &Adventure) -> View {
 
 pub fn talk(person: PersonId, adventure: &Adventure) -> View {
     let (info, journal, level) = (person.info(), &adventure.journal, adventure.hero.level);
-    let view = View::new("", "").person_says(person, info.greeting);
+    let is_open = adventure.is_trading(person);
+    let sells = !adventure.wares_of(person).is_empty();
+    let mut view = View::new("", "").person_says(person, info.greeting);
+    if sells && !is_open {
+        let excuse = if adventure.hour() < 12.0 {
+            "If it is about the wares, nothing is unpacked yet. Come back when the sun is up."
+        } else {
+            "If it is about the wares, I have packed up for today. I am back tomorrow morning."
+        };
+        view = view.person_says(person, excuse);
+    }
     let mut view = answers(view, adventure);
     for (quest, task) in journal.matters_for(person) {
         let stage = journal.stage(quest).unwrap_or(0);
@@ -119,14 +130,20 @@ pub fn talk(person: PersonId, adventure: &Adventure) -> View {
         };
     }
     view = skills::lesson(view, person, adventure);
-    if !adventure.wares_of(person).is_empty() {
+    if person.keeps_an_inn() {
+        view = view.row(
+            "\"I need a bed.\"  [Sleep]",
+            Action::Open(Page::Rest(Bedding::Inn)),
+        );
+    }
+    if is_open && sells {
         view = view.row(
             "\"Show me your wares.\"  [Trade]",
             Action::Open(Page::Shop(person)),
         );
     }
     // Whoever sells weapons knows how to make them better.
-    if !person.info().wares.is_empty() {
+    if is_open && !person.info().wares.is_empty() {
         view = view.row(
             "\"Can you improve my weapons?\"  [Forge]",
             Action::Open(Page::Forge(person)),

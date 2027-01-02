@@ -20,6 +20,7 @@ mod outline;
 mod player;
 mod remains;
 mod road;
+mod routines;
 mod settings;
 mod sound;
 mod storage;
@@ -120,7 +121,7 @@ impl Plugin for EmberfallPlugin {
                     settings::plugin,
                     taming::plugin,
                 ),
-                road::plugin,
+                (road::plugin, routines::plugin),
                 terrain::plugin,
                 travel::plugin,
             ));

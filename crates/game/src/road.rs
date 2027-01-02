@@ -280,7 +280,10 @@ fn meet_on_the_road(
     }
     let (x, y) = tile_at(hero.x, hero.y);
     let is_busy = foes.iter().any(|foe| foe.alert) || !runners.is_empty();
-    if walked.distance < UNEVENTFUL || is_busy || land.roaming_foe((x, y), 0.5).is_none() {
+    if walked.distance < UNEVENTFUL
+        || is_busy
+        || land.roaming_foe((x, y), 0.5, session.daytime()).is_none()
+    {
         return;
     }
     let mut arrive = |turn: f32| {

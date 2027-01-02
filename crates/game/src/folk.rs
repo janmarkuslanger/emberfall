@@ -1,9 +1,8 @@
 //! Villagers, chests, flowers and everything else the hero can walk up to and use.
 
-use std::collections::HashSet;
-
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
+use emberfall_core::daytime::Bedding;
 use emberfall_core::hero::BLESSING_POINTS;
 use emberfall_core::people::PersonId;
 use emberfall_core::places::{PlaceId, PlaceKind};
@@ -13,19 +12,23 @@ use emberfall_core::theft::STRONGBOXES;
 use emberfall_core::world::peril;
 use emberfall_core::world::{AreaId, Portal, chest, distance, tile_at, tile_centre};
 
-use crate::actor::{Actor, shadow, standing_at};
+use crate::actor::{Actor, standing_at};
 use crate::art::Art;
 use crate::controls::{Control, Controls};
+use crate::foes::Foe;
 use crate::hud::Toasts;
 use crate::light::Light;
 use crate::menu::{Menu, Moment, Page};
 use crate::player::{HALF_WIDTH, Player};
+use crate::routines::{self, Commute};
 use crate::terrain::Picked;
 use crate::travel::Journey;
 use crate::{Dice, Land, Play, Scene, Session};
 
 /// Enough to talk across a counter.
 const ARMS_LENGTH: f32 = 34.0;
+/// Nobody sleeps with a foe as near as that.
+const TOO_CLOSE: f32 = 220.0;
 const STROLL_SPEED: f32 = 16.0;
 const STROLL_REACH: f32 = 36.0;
 const BLOOM_HEALS: f32 = 8.0;
@@ -35,6 +38,8 @@ const DISCOVERY_XP: f32 = 15.0;
 #[derive(Component, Clone, Copy)]
 pub enum Interactable {
     Person(PersonId),
+    /// Somebody who is asleep.
+    Sleeper(PersonId),
     Chest(PlaceId),
     /// A locked box in somebody's house.
     Strongbox(PlaceId),
@@ -49,14 +54,26 @@ pub enum Interactable {
     Remains(u32),
     /// Someone without a name, and a number that decides what they say.
     Resident(usize),
+    /// Somewhere to lie down.
+    Rest(Bedding),
 }
 
 /// Ordinary people wander a little around where they belong.
 #[derive(Component)]
-struct Stroller {
+pub struct Stroller {
     home: Vec2,
     walk: Vec2,
     left: f32,
+}
+
+impl Stroller {
+    pub fn around(home: Vec2) -> Self {
+        Self {
+            home,
+            walk: Vec2::ZERO,
+            left: 0.0,
+        }
+    }
 }
 
 /// What pressing the interaction key would do right now.
@@ -71,15 +88,16 @@ pub struct Offer {
 
 /// The mark above a villager that has a quest to give or to end.
 #[derive(Component)]
-struct QuestMark(PersonId);
+pub struct QuestMark(pub PersonId);
 
 pub fn plugin(app: &mut App) {
     app.init_resource::<Prompt>()
         .add_systems(OnEnter(Scene::World), settle)
         .add_systems(
             Update,
-            (gather, interact, discover, stroll)
+            (interact, discover, stroll)
                 .chain()
+                .after(routines::gather)
                 .in_set(Play::Act),
         )
         .add_systems(Update, mark_quests.in_set(Play::Present));
@@ -93,23 +111,6 @@ fn settle(mut commands: Commands, art: Res<Art>, session: Res<Session>, land: Re
             Interactable::Door(*portal),
             Transform::from_xyz(x, y, 0.0),
         ));
-    }
-    for (i, tile) in land.residents().iter().enumerate() {
-        let (x, y) = tile_centre(*tile);
-        let pick = i + tile.0 as usize;
-        commands
-            .spawn((
-                DespawnOnExit(Scene::World),
-                Interactable::Resident(pick),
-                Stroller {
-                    home: Vec2::new(x, y),
-                    walk: Vec2::ZERO,
-                    left: 0.0,
-                },
-                Actor::bundle(art.residents[pick % art.residents.len()].clone()),
-                standing_at(x, y),
-            ))
-            .with_child(shadow(&art, 14.0));
     }
     for place in PlaceId::ALL {
         let (area, tile) = chest(place);
@@ -172,66 +173,13 @@ fn settle(mut commands: Commands, art: Res<Art>, session: Res<Session>, land: Re
     }
 }
 
-/// People come and go with the quests they belong to.
-fn gather(
-    mut commands: Commands,
-    art: Res<Art>,
-    session: Res<Session>,
-    land: Res<Land>,
-    present: Query<(Entity, &Interactable)>,
-) {
-    let wanted = |person: PersonId| {
-        let travels = session
-            .journal
-            .company()
-            .any(|(_, companion)| companion.person == person);
-        person.area() == land.id() && person.is_present(&session.journal) && !travels
-    };
-    let mut met = HashSet::new();
-    for (entity, thing) in &present {
-        if let Interactable::Person(person) = thing {
-            met.insert(*person);
-            if !wanted(*person) {
-                commands.entity(entity).despawn();
-            }
-        }
-    }
-    for person in PersonId::ALL {
-        if met.contains(&person) || !wanted(person) {
-            continue;
-        }
-        let (x, y) = tile_centre(person.tile());
-        let size = if person.info().is_child { 0.78 } else { 1.0 };
-        commands
-            .spawn((
-                DespawnOnExit(Scene::World),
-                Interactable::Person(person),
-                Actor::bundle(art.people[&person].clone()),
-                standing_at(x, y).with_scale(Vec2::splat(size).extend(1.0)),
-            ))
-            .with_children(|parent| {
-                parent.spawn(shadow(&art, 14.0));
-                parent.spawn((
-                    QuestMark(person),
-                    Text2d::default(),
-                    TextFont {
-                        font_size: FontSize::Px(48.0),
-                        weight: FontWeight::BOLD,
-                        ..default()
-                    },
-                    TextColor(Color::srgb(1.0, 0.82, 0.3)),
-                    Transform::from_xyz(0.0, 33.0, 1.0).with_scale(Vec3::splat(0.3)),
-                ));
-            });
-    }
-}
-
 fn interact(
     mut commands: Commands,
     controls: Controls,
     art: Res<Art>,
     player: Single<&Transform, With<Player>>,
     mut things: Query<(Entity, &Interactable, &GlobalTransform, Option<&mut Sprite>)>,
+    foes: Query<(&Foe, &Transform), Without<Player>>,
     mut session: ResMut<Session>,
     mut prompt: ResMut<Prompt>,
     mut menu: ResMut<Menu>,
@@ -251,6 +199,7 @@ fn interact(
         // what the hero has left behind on purpose.
         .min_by(|a, b| {
             let rank = |thing: &Interactable| match thing {
+                Interactable::Rest(_) => 3,
                 Interactable::Resident(_) => 2,
                 Interactable::Remains(id) => {
                     session.body(*id).is_some_and(|body| body.is_searched) as u8
@@ -264,15 +213,28 @@ fn interact(
         prompt.0 = None;
         return;
     };
+    let is_locked = match thing {
+        Interactable::Door(Portal {
+            to: AreaId::Interior(building),
+            ..
+        }) => session.is_locked(building),
+        _ => false,
+    };
+    let can_pick = session.hero.knows(SkillId::Lockpicking);
     let offer = match thing {
         Interactable::Person(person) => {
             let person = person.info();
             format!("Talk to {}, {}", person.name, person.role)
         }
-        Interactable::Chest(_) => "Open chest".into(),
-        Interactable::Strongbox(_) if session.hero.knows(SkillId::Lockpicking) => {
-            "Pick the lock".into()
+        Interactable::Sleeper(person) => {
+            let person = person.info();
+            format!("Look at {}, {}", person.name, person.role)
         }
+        Interactable::Rest(Bedding::Fire) => "Rest by the fire".into(),
+        Interactable::Rest(Bedding::Hay) => "Sleep in the hay".into(),
+        Interactable::Rest(_) => "Lie down".into(),
+        Interactable::Chest(_) => "Open chest".into(),
+        Interactable::Strongbox(_) if can_pick => "Pick the lock".into(),
         Interactable::Strongbox(_) => "Look at the strongbox".into(),
         Interactable::Shrine(_) => "Pray at the altar".into(),
         Interactable::Door(portal) => match (session.area, portal.to) {
@@ -280,6 +242,8 @@ fn interact(
                 format!("Enter {}", to.name())
             }
             (AreaId::Interior(_), _) => "Leave".into(),
+            // Others find out when they try.
+            (_, to) if is_locked && can_pick => format!("Pick the lock of the {}", to.name()),
             (from, AreaId::Outdoors) => format!("Leave {}", from.name()),
             (_, to) => format!("Enter the {}", to.name()),
         },
@@ -315,7 +279,19 @@ fn interact(
     };
     match thing {
         Interactable::Person(person) => menu.open(Page::Talk(person)),
+        Interactable::Sleeper(person) => menu.open(Page::Asleep(person)),
+        Interactable::Door(_) if is_locked && !can_pick => {
+            toasts.push("The door is locked. You knock, and nothing stirs");
+        }
         Interactable::Door(portal) => journey.begin(portal),
+        Interactable::Rest(bedding) => {
+            let is_near = |at: &Transform| at.translation.truncate().distance(hero) < TOO_CLOSE;
+            if foes.iter().any(|(foe, at)| foe.alert || is_near(at)) {
+                toasts.push("Something is moving out there. You stay awake");
+            } else {
+                menu.open(Page::Rest(bedding));
+            }
+        }
         Interactable::Trace(moment) => menu.open(Page::Found(moment)),
         Interactable::Find(quest) => menu.open(Page::Find(quest)),
         Interactable::Remains(id) => {
@@ -372,7 +348,10 @@ fn stroll(
     land: Res<Land>,
     player: Single<&Transform, With<Player>>,
     mut dice: ResMut<Dice>,
-    mut strollers: Query<(&mut Stroller, &mut Actor, &mut Transform), Without<Player>>,
+    mut strollers: Query<
+        (&mut Stroller, &mut Actor, &mut Transform),
+        (Without<Player>, Without<Commute>),
+    >,
 ) {
     let hero = player.translation.truncate();
     for (mut stroller, mut actor, mut transform) in &mut strollers {

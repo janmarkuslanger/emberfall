@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use bevy::prelude::*;
 use emberfall_core::foe::FoeKind;
 use emberfall_core::items::Icon;
-use emberfall_core::people::PersonId;
+use emberfall_core::people::{Berth, PersonId};
 use emberfall_core::quest::Clue;
 use emberfall_core::remains::Trophy;
 use emberfall_core::weapon::{Element, WeaponId, WeaponKind};
@@ -90,8 +90,13 @@ pub struct Art {
     pub props: HashMap<PropKind, Handle<Image>>,
     /// Buildings in the style of a region.
     pub local_props: HashMap<(Finish, PropKind), Handle<Image>>,
+    /// Buildings and lamps without light in them, by the picture that has it.
+    pub unlit: HashMap<AssetId<Image>, Handle<Image>>,
     /// People without a name.
     pub residents: [Poses; 8],
+    /// Everybody who sleeps, the way they do it.
+    pub sleepers: HashMap<PersonId, Handle<Image>>,
+    pub sleeping_residents: [Handle<Image>; 8],
     pub altar: Handle<Image>,
     pub spent_altar: Handle<Image>,
     pub target_ring: Handle<Image>,
@@ -129,13 +134,37 @@ impl FromWorld for Art {
         let people =
             PersonId::ALL.map(|person| (person, Poses::of(&Look::of_person(person), images)));
         let residents = std::array::from_fn(|i| Poses::of(&Look::of_resident(i), images));
-        let props = PropKind::ALL.map(|kind| (kind, images.add(scenery::prop(kind).into_figure())));
+        let sleepers = PersonId::ALL.into_iter().filter_map(|person| {
+            let look = Look::of_person(person);
+            let canvas = match person.berth()? {
+                Berth::Bed(..) => people::in_bed(&look),
+                Berth::Floor(..) | Berth::Rough => people::bedded_down(&look),
+            };
+            Some((person, images.add(canvas.into_figure())))
+        });
+        let sleepers = sleepers.collect();
+        let sleeping_residents =
+            std::array::from_fn(|i| images.add(people::in_bed(&Look::of_resident(i)).into_image()));
+        let mut unlit = HashMap::new();
+        let props = PropKind::ALL.map(|kind| {
+            let canvas = scenery::prop(kind);
+            let dark = (kind.is_building() || kind == PropKind::Lamp).then(|| canvas.clone());
+            let image = images.add(canvas.into_figure());
+            unlit.extend(dark.map(|canvas| {
+                let dark = images.add(buildings::unlit(canvas).into_image());
+                (image.id(), dark)
+            }));
+            (kind, image)
+        });
         let local_props = Finish::ALL
             .into_iter()
             .flat_map(|finish| PropKind::ALL.map(|kind| (finish, kind)))
             .filter_map(|(finish, kind)| {
                 let canvas = buildings::building(kind, Some(finish))?;
-                Some(((finish, kind), images.add(canvas.into_image())))
+                let dark = images.add(buildings::unlit(canvas.clone()).into_image());
+                let image = images.add(canvas.into_image());
+                unlit.insert(image.id(), dark);
+                Some(((finish, kind), image))
             })
             .collect();
         let drawn_bows = WeaponId::ALL
@@ -157,7 +186,10 @@ impl FromWorld for Art {
             weapons: weapons.into(),
             drawn_bows,
             local_props,
+            unlit,
             residents,
+            sleepers,
+            sleeping_residents,
             altar: add(scenery::altar(true)),
             spent_altar: add(scenery::altar(false)),
             target_ring: add(scenery::target_ring()),

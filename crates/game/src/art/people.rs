@@ -285,6 +285,39 @@ impl Look {
 }
 
 /// Draws one pose. `step` is 0 when standing and 1 or 2 for the two halves of a stride.
+/// Somebody asleep, drawn on top of the picture of a bed and as large as that.
+pub fn in_bed(look: &Look) -> Canvas {
+    const BLANKET: Rgb = [134, 66, 68];
+    let mut c = Canvas::new(16, 32);
+    c.rect(5, 14, 6, 12, BLANKET);
+    c.rect(4, 15, 8, 9, BLANKET);
+    c.rect(5, 15, 2, 9, shade(BLANKET, 1.2));
+    c.paste(&dreaming(look), (3, 1, 12, 9), (2, 3));
+    c
+}
+
+/// Somebody asleep on the ground, under a blanket.
+pub fn bedded_down(look: &Look) -> Canvas {
+    let blanket = shade(look.cloth, 0.85);
+    let mut c = dreaming(look).turned();
+    c.rect(9, 2, 15, 14, blanket);
+    c.rect(8, 4, 1, 10, blanket);
+    c.rect(10, 5, 13, 3, shade(blanket, 1.2));
+    c.rect(9, 2, 1, 14, shade(blanket, 1.35));
+    c
+}
+
+/// With closed eyes and nothing on their head.
+fn dreaming(look: &Look) -> Canvas {
+    let look = Look {
+        eyes: shade(look.skin, 0.55),
+        headgear: Headgear::None,
+        fur: None,
+        ..*look
+    };
+    humanoid(&look, false, 0)
+}
+
 pub fn humanoid(look: &Look, back: bool, step: usize) -> Canvas {
     let mut c = Canvas::new(18, 25);
     let dark = shade(look.cloth, 0.7);
