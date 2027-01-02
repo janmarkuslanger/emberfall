@@ -74,6 +74,16 @@ pub struct AreaMap {
     residents: Vec<(i32, i32)>,
     horses: Vec<(i32, i32)>,
     stalls: Vec<Stall>,
+    stables: Option<Stables>,
+}
+
+/// What belongs to the stables of a city.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stables {
+    /// Where whoever sells the horses stands.
+    pub groom: (i32, i32),
+    /// Where a horse waits for its new owner.
+    pub post: (i32, i32),
 }
 
 /// A stall and what is sold there.
@@ -165,6 +175,7 @@ impl AreaMap {
             residents: vec![],
             horses: vec![],
             stalls: vec![],
+            stables: None,
         }
     }
 
@@ -196,6 +207,10 @@ impl AreaMap {
 
     pub fn stalls(&self) -> &[Stall] {
         &self.stalls
+    }
+
+    pub fn stables(&self) -> Option<Stables> {
+        self.stables
     }
 
     /// What is sold at a stall of this area.

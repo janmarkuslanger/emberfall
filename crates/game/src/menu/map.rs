@@ -5,7 +5,7 @@ use bevy::prelude::*;
 use emberfall_core::adventure::Adventure;
 use emberfall_core::places::{PlaceId, PlaceKind};
 use emberfall_core::survey::{ACROSS, SQUARE, Survey, UP};
-use emberfall_core::world::{AreaId, HEIGHT, TILE, WIDTH, is_open_sea};
+use emberfall_core::world::{AreaId, HEIGHT, TILE, WIDTH, is_open_sea, outdoors_position};
 
 use super::pages::Scale;
 use super::parts::{GOLD, text};
@@ -231,6 +231,16 @@ pub(super) fn map_picture(
             for goal in &goals {
                 let name = goal.is_named.then_some(goal.place.info().name);
                 pin(goal.at, GOAL_SIZE, GOLD, name);
+            }
+            if let Some((_, area, at)) = session.horse().filter(|_| !session.is_riding()) {
+                let at = Vec2::from(outdoors_position(area, at)) / TILE;
+                // A line above the name of the place it may stand in.
+                pin(
+                    on_map(at),
+                    7.0,
+                    Color::srgb(0.55, 0.32, 0.18),
+                    Some("Your horse\n"),
+                );
             }
             pin(on_map(hero), 9.0, Color::srgb(0.9, 0.2, 0.2), None);
         });

@@ -28,6 +28,7 @@ mod road;
 mod routines;
 mod settings;
 mod sound;
+mod steed;
 mod storage;
 mod taming;
 mod terrain;
@@ -136,6 +137,7 @@ impl Plugin for EmberfallPlugin {
                     market::plugin,
                     road::plugin,
                     routines::plugin,
+                    steed::plugin,
                     watch::plugin,
                 ),
                 terrain::plugin,
@@ -176,6 +178,7 @@ fn load_world(
         session.seek_refuge();
         land = enter(session.area);
     }
+    session.free_horse(&land);
     commands.insert_resource(Dice(Rng::new(seed ^ session.clock.to_bits() as u64)));
     commands.insert_resource(Land(land));
     scene.set(Scene::World);

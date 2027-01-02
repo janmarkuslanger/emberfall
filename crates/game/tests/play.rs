@@ -18,6 +18,7 @@ use emberfall_core::adventure::Adventure;
 use emberfall_core::daytime::{Bedding, Daytime, HOUR};
 use emberfall_core::foe::FoeKind;
 use emberfall_core::hero::Class;
+use emberfall_core::horse::Breed;
 use emberfall_core::law::Crime;
 use emberfall_core::noise::Rng;
 use emberfall_core::people::PersonId;
@@ -29,8 +30,8 @@ use emberfall_core::theft::{Pocket, STRONGBOXES};
 use emberfall_core::weapon::WeaponId;
 use emberfall_core::world::distance;
 use emberfall_core::world::{
-    AreaId, AreaMap, BuildingId, CHUNK, Ground, Harbour, PropKind, Stall, nearest_village, refuge,
-    settlement_area, settlement_centre, tile_centre,
+    AreaId, AreaMap, BuildingId, CHUNK, Ground, Harbour, PropKind, Stables, Stall, nearest_village,
+    refuge, settlement_area, settlement_centre, tile_centre,
 };
 
 struct Game {
@@ -807,6 +808,141 @@ fn a_boat_takes_the_hero_to_an_island_and_waits_there() {
     assert_eq!(game.scene(), Scene::World);
     assert_eq!(game.session().aboard(), Some(quay));
     assert!(Vec2::from(game.session().position).distance(boat.into()) < 4.0);
+}
+
+/// Brings the hero to the groom of a city at noon.
+fn visit_stables(game: &mut Game, city: PlaceId) -> Stables {
+    let area = AreaId::City(city);
+    let land = map_of(game.session().seed, area);
+    let stables = land.stables().expect("stables");
+    let (x, y) = stables.groom;
+    let tile = (x, y - 1);
+    let place = city;
+    travel_to(game, Goal { place, area, tile });
+    skip_to_hour(game, 12.0);
+    game.teleport(tile_centre(tile));
+    stables
+}
+
+/// How far the hero gets to the north within a second, over the same ground every time.
+fn run_north(game: &mut Game, from: (i32, i32)) -> f32 {
+    game.teleport(tile_centre(from));
+    let before = game.hero_position();
+    game.key(KeyCode::KeyW, ButtonState::Pressed);
+    game.wait(60);
+    game.key(KeyCode::KeyW, ButtonState::Released);
+    game.hero_position().y - before.y
+}
+
+#[test]
+fn a_horse_can_be_bought_ridden_and_left_where_it_is() {
+    let mut game = Game::start("horse");
+    game.begin();
+    let city = PlaceId::Saltmere;
+    let Stables { post, .. } = visit_stables(&mut game, city);
+    session_of(&mut game).hero.gold = 200;
+    assert!(can_read(&mut game, "Talk to the groom"));
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), Some(Page::Stables(post)));
+    let price = game.session().price_of_horse(Breed::Cob);
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), None);
+    assert_eq!(game.session().hero.gold, 200 - price);
+    let bought = Some((Breed::Cob, AreaId::City(city), tile_centre(post)));
+    assert_eq!(game.session().horse(), bought);
+
+    // It is closer than anything else, and carries the hero through the gate.
+    game.teleport(tile_centre(post));
+    assert!(can_read(&mut game, "Get on the brown cob"));
+    game.press(KeyCode::KeyE);
+    assert!(game.session().is_riding());
+    game.pass_door_to(AreaId::Outdoors);
+    assert!(game.session().is_riding());
+
+    // Between trees, a horse has to look where it steps.
+    let rider = game.session().adventure.clone();
+    let is_slow = |ground| rider.riding_speed(ground) < rider.riding_speed(Ground::Grass);
+    let (x, y) = open_country_on(&mut game, is_slow);
+    let in_the_woods = run_north(&mut game, (x, y - 8));
+    let (x, y) = open_country_on(&mut game, |ground| !is_slow(ground));
+    let start = (x, y - 8);
+    let ridden = run_north(&mut game, start);
+    // Nobody swings a sword up there.
+    game.press(KeyCode::KeyJ);
+    assert!(can_read(&mut game, "Nobody fights from horseback"));
+    assert!(can_read(&mut game, "Get off the horse"));
+    game.press(KeyCode::KeyE);
+    assert!(!game.session().is_riding());
+    let left = game.session().horse();
+    let walked = run_north(&mut game, start);
+    assert!(walked > 30.0, "{walked}");
+    assert!(
+        ridden > 1.6 * walked,
+        "{ridden} on horseback, {walked} on foot"
+    );
+    let between = 1.2 * walked..0.9 * ridden;
+    assert!(
+        between.contains(&in_the_woods),
+        "{in_the_woods} in the woods"
+    );
+    assert_eq!(game.session().horse(), left, "it has not stayed there");
+
+    // Neither does it go anywhere while nobody plays.
+    game.press(KeyCode::KeyP);
+    let mut game = Game::start_with(game.saves.clone());
+    game.press(KeyCode::Enter);
+    game.press(KeyCode::Enter);
+    game.wait(5);
+    assert_eq!(game.scene(), Scene::World);
+    assert_eq!(game.session().horse(), left);
+    game.teleport(left.unwrap().2);
+    game.press(KeyCode::KeyE);
+    assert!(game.session().is_riding());
+    // The fastest way down is the one that helps in a fight.
+    game.press(KeyCode::ShiftLeft);
+    assert!(!game.session().is_riding());
+}
+
+#[test]
+fn a_horse_waits_in_front_of_a_house_and_is_brought_to_any_stable() {
+    let mut game = Game::start("groom");
+    game.begin();
+    let Stables { post, .. } = visit_stables(&mut game, PlaceId::Ironmoor);
+    session_of(&mut game).hero.gold = 1000;
+    assert!(session_of(&mut game).buy_horse(Breed::Palfrey, tile_centre(post)));
+    game.teleport(tile_centre(post));
+    game.press(KeyCode::KeyE);
+    assert!(game.session().is_riding());
+    let tavern = BuildingId::find(PlaceId::Ironmoor, PropKind::Tavern).expect("a tavern");
+    game.pass_door_to(AreaId::Interior(tavern));
+    assert!(!game.session().is_riding(), "on horseback in the taproom");
+    let (_, area, at) = game.session().horse().unwrap();
+    assert_eq!(area, AreaId::City(PlaceId::Ironmoor));
+    let door = game.session().position;
+    game.pass_door_to(area);
+    assert_ne!(game.session().position, door);
+    let hero = Vec2::from(game.session().position);
+    assert!(hero.distance(at.into()) < 40.0, "it has gone for a walk");
+
+    let Stables { post, .. } = visit_stables(&mut game, PlaceId::Frosthold);
+    let gold = game.session().hero.gold;
+    let price = game.session().price_of_fetching(tile_centre(post));
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), Some(Page::Stables(post)));
+    // The last but one thing on the list.
+    game.press(KeyCode::ArrowUp);
+    game.press(KeyCode::ArrowUp);
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), None);
+    assert_eq!(game.session().hero.gold, gold - price.unwrap());
+    let here = AreaId::City(PlaceId::Frosthold);
+    let fetched = Some((Breed::Palfrey, here, tile_centre(post)));
+    assert_eq!(game.session().horse(), fetched);
+
+    // By night, there is nobody to talk to.
+    skip_to_hour(&mut game, 23.0);
+    game.wait(2);
+    assert!(!can_read(&mut game, "Talk to the groom"));
 }
 
 #[test]
@@ -1916,9 +2052,15 @@ fn walk_until(game: &mut Game, happened: impl Fn(&mut Game) -> bool) {
 
 /// Somewhere without people, doors or lairs, and with room to walk.
 fn open_country(game: &mut Game) -> (i32, i32) {
+    open_country_on(game, |_| true)
+}
+
+/// The same, where the ground is of a certain kind.
+fn open_country_on(game: &mut Game, is_right: impl Fn(Ground) -> bool) -> (i32, i32) {
     let map = map_of(game.session().seed, AreaId::Outdoors);
     let is_free = |(x, y): (i32, i32)| {
-        map.roaming_foe((x, y), 0.5, Daytime::Day).is_some()
+        (-9..=9).all(|dy| is_right(map.ground(x, y + dy)))
+            && map.roaming_foe((x, y), 0.5, Daytime::Day).is_some()
             && (-1..=1).all(|dx| (-9..=9).all(|dy| !map.is_solid(x + dx, y + dy)))
             && PlaceId::ALL.into_iter().all(|place| {
                 let (px, py) = place.info().tile;
