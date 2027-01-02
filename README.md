@@ -261,7 +261,8 @@ and applies to every hero.
 Whatever you would talk to, open or pick with E has a bright outline.
 
 Bows, magic and mages aim at the nearest foe in sight, marked by a ring on the ground. Every kind
-of country, cities, villages, houses, caves, ruins and the land of the orcs have music of their own. Foes call out when
+of country, cities, villages, houses, caves, ruins and the land of the orcs have music of their own, and under the
+open sky it gives way to a more threatening one when it gets dark. Foes call out when
 they notice you, and in a fight somebody shouts now and then. All sounds are made in code, like the music.
 
 **Settings** in the title or pause menu sets the volume of music and sounds and turns full screen, the
