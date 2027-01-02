@@ -86,9 +86,9 @@ pub fn talk(person: PersonId, adventure: &Adventure) -> View {
     let mut view = View::new("", "").person_says(person, info.greeting);
     if sells && !is_open {
         let excuse = if adventure.hour() < 12.0 {
-            "If it is about the wares, let me wake up first. Nothing is unpacked yet."
+            "If it is about the wares, nothing is unpacked yet. Come back when the sun is up."
         } else {
-            "If it is about the wares, those are packed away. I do not sell what I cannot see."
+            "If it is about the wares, I have packed up for today. I am back tomorrow morning."
         };
         view = view.person_says(person, excuse);
     }
