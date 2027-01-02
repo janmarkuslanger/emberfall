@@ -786,6 +786,64 @@ fn a_boat_takes_the_hero_to_an_island_and_waits_there() {
 }
 
 #[test]
+fn a_permit_takes_the_hero_to_cities_they_have_entered_and_out_of_no_fight() {
+    let mut game = Game::start("waylight");
+    game.begin();
+    let travel = |game: &mut Game| {
+        game.press(KeyCode::KeyM);
+        // The scale of the map comes first.
+        game.press(KeyCode::ArrowDown);
+        game.press(KeyCode::Enter);
+    };
+    // Without a permit, the map has nothing of the sort.
+    travel(&mut game);
+    assert_eq!(game.page(), None);
+
+    for quest in [
+        QuestId::TheOfficeOfWays,
+        QuestId::BackForSupper,
+        QuestId::PermitNumberOne,
+    ] {
+        let mut session = game.app.world_mut().resource_mut::<Session>();
+        session.hero.level = 9;
+        assert!(session.accept(quest));
+        while !session.journal.is_done(quest) {
+            skip_task(&mut session, quest, 0);
+        }
+    }
+    // Nobody has been anywhere yet, so the only row leads back.
+    travel(&mut game);
+    assert_eq!(game.page(), Some(Page::Waylights));
+    assert!(game.session().waylights().is_empty());
+    game.press(KeyCode::Escape);
+
+    let (city, village) = (PlaceId::Aldermark, game.session().area);
+    game.pass_door_to(AreaId::City(city));
+    game.pass_door_to(village);
+    assert_eq!(game.session().waylights(), [city]);
+
+    // A wolf that has seen the hero keeps them where they are.
+    let at = game.hero_position().truncate() + Vec2::new(60.0, 0.0);
+    let mut wolf = Foe::new(FoeKind::Wolf, at, 1.0);
+    wolf.alert = true;
+    let wolf = game.app.world_mut().spawn(wolf).id();
+    travel(&mut game);
+    game.press(KeyCode::Enter);
+    game.wait(30);
+    assert_eq!(game.page(), None);
+    assert_eq!(game.session().area, village);
+
+    game.app.world_mut().despawn(wolf);
+    travel(&mut game);
+    game.press(KeyCode::Enter);
+    game.wait(30);
+    assert_eq!(game.scene(), Scene::World);
+    assert_eq!((game.session().area, game.session().position), refuge(city));
+    let position = game.hero_position().truncate();
+    assert!(position.distance(Vec2::from(refuge(city).1)) < 2.0);
+}
+
+#[test]
 fn every_hero_has_a_run_of_their_own() {
     let mut game = Game::start("heroes");
     let [first, second, ..] = Slot::ALL;

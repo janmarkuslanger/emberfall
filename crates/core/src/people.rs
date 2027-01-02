@@ -10,6 +10,7 @@ mod late;
 mod qaresh;
 mod saltmere;
 mod traitors;
+mod waylight;
 
 pub use habits::{Berth, absence, spare_beds};
 
@@ -42,6 +43,8 @@ pub enum Presence {
     Before(QuestId, usize),
     /// Until a quest is done.
     Until(QuestId),
+    /// Once a quest is done.
+    After(QuestId),
     /// Until a quest is done in a certain way.
     UntilEnding(QuestId, usize),
 }
@@ -864,6 +867,10 @@ catalogue! {
         Samira => soul("Samira", "Boat builder", Female, Human, DhowHarbour, (-2, -2), "I built it for fishing, but the fish are afraid of it. Take it. An island lies to the south-east, and the sailors say that they feel better after they have slept there."),
         Hakon => soul("Hakon", "Whaler", Male, Human, IcebreakLanding, (2, -2), "They buried their kings out there, north-west, where nobody can rob them without a boat. I have a boat. I am not stupid. You can have it."),
         Aldith => soul("Aldith", "Keeper of herons", Female, Elf, HeronIsle, (1, -4), "A visitor! And dry up to the knees. The herons told me that somebody would come. They tell me that every day, but still."),
+        // The Office of Ways.
+        Hedwig => waylight::HEDWIG,
+        AnsbertInRing => waylight::ANSBERT_IN_RING,
+        AnsbertAtOffice => waylight::ANSBERT_AT_OFFICE,
     }
 }
 
@@ -920,6 +927,7 @@ impl PersonId {
                 !journal.is_done(quest) && journal.stage(quest).is_none_or(|stage| stage < end)
             }
             Presence::Until(quest) => !journal.is_done(quest),
+            Presence::After(quest) => journal.is_done(quest),
             Presence::UntilEnding(quest, ending) => journal.ending_of(quest) != Some(ending),
         };
         let travels = |journal: &Journal| {

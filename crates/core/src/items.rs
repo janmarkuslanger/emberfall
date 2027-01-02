@@ -11,6 +11,7 @@ mod late;
 mod qaresh;
 mod saltmere;
 mod traitors;
+mod waylight;
 
 use crate::catalogue::catalogue;
 
@@ -339,5 +340,9 @@ catalogue! {
         FreightPaper => finds::FREIGHT_PAPER,
         LetterFromBelow => finds::LETTER_FROM_BELOW,
         BookOfTheMothers => finds::BOOK_OF_THE_MOTHERS,
+        WayRegister => waylight::WAY_REGISTER,
+        ChippedBowl => waylight::CHIPPED_BOWL,
+        WardensLamp => waylight::WARDENS_LAMP,
+        WaylightPermit => waylight::WAYLIGHT_PERMIT,
     }
 }

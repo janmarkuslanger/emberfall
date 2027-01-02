@@ -39,6 +39,8 @@ pub enum Page {
     /// One quest of the log in full.
     Entry(QuestId),
     Map(Scale),
+    /// The cities that the hero can travel to by waylight.
+    Waylights,
     Talk(PersonId),
     /// Somebody who is asleep.
     Asleep(PersonId),
@@ -122,6 +124,8 @@ pub enum Action {
     /// Sleeps until an hour of the day.
     Rest(Bedding, u32),
     Accept(QuestId),
+    /// Goes to a city by waylight.
+    Travel(PlaceId),
     Track(QuestId),
     /// One thing on a body: the number of the body, and that of the thing.
     Take(u32, usize),
@@ -492,6 +496,24 @@ fn press_key(control: Control, bindings: &Bindings) -> View {
     .row("Cancel (Esc)", Action::Open(Page::Keys))
 }
 
+fn waylights(adventure: &Adventure) -> View {
+    let cities = adventure.waylights();
+    let about = if adventure.aboard().is_some() {
+        "The light does not like water. Go ashore first."
+    } else if cities.is_empty() {
+        "The light only leads to cities that you have entered before, and there is no other yet."
+    } else {
+        "The light leads to every city that you have entered before. Where do you want to go?"
+    };
+    let view = View::new("Waylights", about);
+    cities
+        .into_iter()
+        .fold(view, |view, city| {
+            view.row(city.info().name, Action::Travel(city))
+        })
+        .row("Back", Action::Open(Page::Map(Scale::World)))
+}
+
 /// Pages shown over a running adventure.
 pub fn world_page(
     page: &Page,
@@ -520,13 +542,16 @@ pub fn world_page(
                 Scale::Surroundings => (Scale::World, "Show the whole world"),
                 Scale::World => (Scale::Surroundings, "Show the surroundings"),
             };
+            let mut view = View::new("Map", found).row(label, Action::Open(Page::Map(other)));
+            if adventure.has_waylight_permit() {
+                view = view.row("Travel by waylight", Action::Open(Page::Waylights));
+            }
             View {
                 picture: Some(Picture::Map(*scale)),
-                ..View::new("Map", found)
-                    .row(label, Action::Open(Page::Map(other)))
-                    .row("Close", Action::Close)
+                ..view.row("Close", Action::Close)
             }
         }
+        Page::Waylights => waylights(adventure),
         Page::Talk(person) => dialogue::talk(*person, adventure),
         Page::Asleep(person) => rest::asleep(*person, adventure),
         Page::Rest(bedding) => rest::rest(*bedding, adventure),
@@ -717,6 +742,7 @@ mod tests {
             Page::Skills,
             Page::Journal,
             Page::Map(Scale::World),
+            Page::Waylights,
             Page::Settings,
             Page::Keys,
             Page::PressKey(Control::Dash),

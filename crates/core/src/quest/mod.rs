@@ -482,7 +482,9 @@ impl Quest {
     }
 }
 
-use tales::{aldermark, cities, country, finds, frosthold, late, saltmere, traitors, wilds, wyrm};
+use tales::{
+    aldermark, cities, country, finds, frosthold, late, saltmere, traitors, waylight, wilds, wyrm,
+};
 
 catalogue! {
     QuestId: Quest {
@@ -685,7 +687,10 @@ catalogue! {
         IAmNotBrotherEgmont => finds::shattered_peaks::I_AM_NOT_BROTHER_EGMONT,
         DoNotThaw => finds::pale_waste::DO_NOT_THAW,
         TheManInTheSummerShirt => finds::pale_waste::THE_MAN_IN_THE_SUMMER_SHIRT,
-
+        // The waylights.
+        TheOfficeOfWays => waylight::THE_OFFICE_OF_WAYS,
+        BackForSupper => waylight::BACK_FOR_SUPPER,
+        PermitNumberOne => waylight::PERMIT_NUMBER_ONE,
     }
 }
 

@@ -347,9 +347,16 @@ fn hear_doors(
     mut was_leaving: Local<bool>,
     mut cues: ResMut<Cues>,
 ) {
+    let is_by_light = is_leaving
+        .as_ref()
+        .is_some_and(|journey| journey.is_by_light());
     let is_leaving = is_leaving.is_some_and(|journey| !travel::is_staying(journey));
     if is_leaving && !*was_leaving {
-        cues.0.insert(Sound::Door);
+        cues.0.insert(if is_by_light {
+            Sound::Spell(Element::Wind)
+        } else {
+            Sound::Door
+        });
     }
     *was_leaving = is_leaving;
 }
