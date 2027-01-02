@@ -140,6 +140,8 @@ pub struct Art {
     pub people: HashMap<PersonId, Poses>,
     /// What looks the same everywhere. For all the rest, see `Facades`.
     pub props: HashMap<PropKind, Handle<Image>>,
+    /// By whether a board points west, one east, and one straight ahead or back.
+    pub signposts: HashMap<(bool, bool, bool), Handle<Image>>,
     /// A lamp by day.
     pub unlit_lamp: Handle<Image>,
     /// People without a name.
@@ -234,6 +236,12 @@ impl FromWorld for Art {
         let props = common
             .map(|kind| (kind, images.add(scenery::prop(kind).into_figure())))
             .collect();
+        let sides = (0..8).map(|i| (i & 1 > 0, i & 2 > 0, i & 4 > 0));
+        let signposts = sides.map(|(west, east, ahead)| {
+            let canvas = scenery::signpost(west, east, ahead);
+            ((west, east, ahead), images.add(canvas.into_figure()))
+        });
+        let signposts = signposts.collect();
         let unlit_lamp = buildings::unlit(scenery::prop(PropKind::Lamp));
         let drawn_bows = WeaponId::ALL
             .into_iter()
@@ -266,6 +274,7 @@ impl FromWorld for Art {
             unlit_lamp: add(unlit_lamp),
             weapons: weapons.into(),
             drawn_bows,
+            signposts,
             residents,
             sellers: sellers.into(),
             groom,

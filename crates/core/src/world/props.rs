@@ -97,6 +97,8 @@ pub enum PropKind {
     Palisade,
     /// A ship that is being built, and never looks as if it were to come back.
     Hull,
+    /// Says which way leads where.
+    Signpost,
     // Buildings. Each has a door and a room behind it.
     /// A log house.
     House,
@@ -179,7 +181,7 @@ pub struct Prop {
 }
 
 impl PropKind {
-    pub const ALL: [Self; 81] = [
+    pub const ALL: [Self; 82] = [
         Self::Pine,
         Self::SnowyPine,
         Self::Birch,
@@ -206,6 +208,7 @@ impl PropKind {
         Self::WarBanner,
         Self::Palisade,
         Self::Hull,
+        Self::Signpost,
         Self::House,
         Self::TownHouse,
         Self::Cottage,
@@ -357,6 +360,7 @@ impl PropKind {
                 Self::Campfire
                     | Self::Stump
                     | Self::WarBanner
+                    | Self::Signpost
                     | Self::Lamp
                     | Self::Well
                     | Self::Fountain
