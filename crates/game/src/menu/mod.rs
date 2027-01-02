@@ -26,8 +26,10 @@ use emberfall_core::places::PlaceId;
 pub use guilds::promotion;
 pub use law::wanted;
 pub use map::{cut, fog};
+pub use pack::at_hand;
 use pages::{Action, Draft};
-pub use pages::{Moment, Page, Scale};
+pub use pages::{Moment, Page, Scale, Slotted};
+pub use parts::{slot_content, slot_frame};
 pub use quest_log::{next_chapter, task as describe_task};
 
 use crate::controls::{Bindings, Control, Controls};
@@ -209,7 +211,7 @@ fn shortcuts(
     for (control, action) in [
         (Control::Save, Action::Save),
         (Control::Minimap, Action::ToggleMinimap),
-        (Control::Quests, Action::ToggleQuestList),
+        (Control::Quests, Action::ToggleGoal),
     ] {
         if controls.just_pressed(control) && menu.0.is_none() {
             chosen.write(Chosen(action));
@@ -235,6 +237,8 @@ fn shortcuts(
             menu.page(),
             None | Some(
                 Page::Pack
+                    | Page::ChooseWeapon(_)
+                    | Page::ChooseUsable(_)
                     | Page::Skills
                     | Page::Skill(_)
                     | Page::Journal
@@ -333,8 +337,8 @@ fn carry_out(
                 settings.minimap = !settings.minimap;
                 keep_settings(&saves, &settings, &mut menu);
             }
-            Action::ToggleQuestList => {
-                settings.quest_list = !settings.quest_list;
+            Action::ToggleGoal => {
+                settings.goal = !settings.goal;
                 keep_settings(&saves, &settings, &mut menu);
             }
             Action::ToggleAutosave => {
@@ -425,6 +429,14 @@ fn carry_out(
                     }
                     Action::Equip(weapon) => {
                         session.hero.equip(*weapon);
+                    }
+                    Action::Arm(slot, weapon) => {
+                        session.hero.arm(*slot, *weapon);
+                        menu.open(Page::Pack);
+                    }
+                    Action::Put(slot, usable) => {
+                        session.hero.belt.put(*slot, *usable);
+                        menu.open(Page::Pack);
                     }
                     Action::DrinkHealth => {
                         session.hero.drink_health();
