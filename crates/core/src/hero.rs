@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use std::collections::BTreeMap;
 
+use crate::belt::Belt;
 use crate::coat::Coat;
 use crate::guild::GuildId;
 use crate::practice::Practice;
@@ -239,6 +240,9 @@ pub struct Hero {
     pub mana: f32,
     pub weapons: Vec<WeaponId>,
     pub equipped: WeaponId,
+    /// What is at hand besides that.
+    #[serde(default)]
+    pub belt: Belt,
     /// How often each weapon has been improved.
     #[serde(default)]
     pub upgrades: BTreeMap<WeaponId, u32>,
@@ -294,6 +298,7 @@ impl Hero {
             mana: attributes.mana as f32,
             equipped: weapon,
             weapons: vec![weapon],
+            belt: Belt::default(),
             upgrades: BTreeMap::new(),
             ore: 0,
             hides: 0,
@@ -547,6 +552,7 @@ impl Hero {
         self.weapons.remove(place);
         self.upgrades.remove(&weapon);
         self.gold += self.resale(weapon);
+        self.tidy_belt();
         true
     }
 
@@ -576,7 +582,7 @@ impl Hero {
     pub fn equip(&mut self, weapon: WeaponId) -> bool {
         let allowed = self.weapons.contains(&weapon) && weapon.usable_by(self.class);
         if allowed {
-            self.equipped = weapon;
+            self.draw_weapon(weapon);
         }
         allowed
     }

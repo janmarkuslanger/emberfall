@@ -1,9 +1,12 @@
 //! What the hero carries, and what traders sell.
 
 use emberfall_core::adventure::{Adventure, Spoil, Ware};
+use emberfall_core::belt::{Belt, Usable};
 use emberfall_core::coat::{COAT_PRICE, Coat};
-use emberfall_core::hero::Attribute;
+use emberfall_core::hero::{Attribute, Hero};
 use emberfall_core::people::PersonId;
+use emberfall_core::skill::SkillId;
+use emberfall_core::weapon::WeaponId;
 
 use super::law::wanted;
 use super::pages::{Action, Page, SLOTS_IN_A_ROW, Slotted, Thing, View};
@@ -56,41 +59,176 @@ fn describe(coat: Coat) -> String {
     format!("{}: {kept_off:.0} % less damage", coat.name())
 }
 
-/// The slots of the pack: weapons, potions, trophies, then whatever quests have brought.
+fn thing_of(usable: Usable) -> Thing {
+    match usable {
+        Usable::HealthPotion => Thing::HealthPotion,
+        Usable::ManaPotion => Thing::ManaPotion,
+        Usable::Apple => Thing::Apple,
+        Usable::Rope => Thing::Rope,
+    }
+}
+
+/// Something to use, and how much of it the hero has.
+fn supply(hero: &Hero, usable: Usable) -> Slotted {
+    let count = hero.supply_of(usable);
+    Slotted {
+        count: (usable != Usable::Rope).then_some(count),
+        is_faint: count == 0,
+        ..Slotted::new(thing_of(usable))
+    }
+}
+
+/// A rope is nothing to those who have never learned what to do with it.
+fn knows_use_of(hero: &Hero, usable: Usable) -> bool {
+    usable != Usable::Rope || hero.knows(SkillId::Taming)
+}
+
+/// What can be reached without opening the pack: the two weapons, then the four things to use.
+pub fn at_hand(hero: &Hero) -> [Slotted; Belt::WEAPONS + Belt::USABLES] {
+    let arms = hero.arms();
+    let usables = hero.belt.usables();
+    std::array::from_fn(|i| {
+        let slot = match i.checked_sub(Belt::WEAPONS) {
+            None => {
+                let is_drawn = i == hero.slot_in_hand();
+                Slotted {
+                    is_marked: is_drawn,
+                    // It stands where there is something to switch to.
+                    key: (!is_drawn && arms[i].is_some()).then_some(Control::SwitchWeapon),
+                    ..Slotted::new(arms[i].map_or(Thing::Nothing, Thing::Weapon))
+                }
+            }
+            Some(number) => {
+                let held = usables[number].filter(|usable| knows_use_of(hero, *usable));
+                Slotted {
+                    key: Some(Control::USABLES[number]),
+                    ..held.map_or(Slotted::new(Thing::Nothing), |held| supply(hero, held))
+                }
+            }
+        };
+        Slotted {
+            is_at_hand: true,
+            ..slot
+        }
+    })
+}
+
+/// The same slots on the page of the pack, where choosing one leads to what else could be in it.
+fn with_things_at_hand(view: View, hero: &Hero) -> View {
+    let arms = hero.arms();
+    let usables = hero.belt.usables();
+    let slots = at_hand(hero).into_iter().enumerate();
+    slots.fold(view, |view, (i, slot)| {
+        let (text, page) = match i.checked_sub(Belt::WEAPONS) {
+            None => {
+                let what = match arms[i] {
+                    Some(weapon) => format!("{}, choose to change it", hero.label_of(weapon)),
+                    None => "nothing yet, choose to fill it".into(),
+                };
+                let name = name_of_slot(i);
+                (format!("{name}: {what}"), Page::ChooseWeapon(i))
+            }
+            Some(number) => {
+                let what = match usables[number] {
+                    Some(held) if slot.thing != Thing::Nothing => {
+                        format!("{}, choose to change it", held.name())
+                    }
+                    _ => "nothing, choose to fill it".into(),
+                };
+                let text = format!("Slot {}: {what}", number + 1);
+                (text, Page::ChooseUsable(number))
+            }
+        };
+        view.slot(text, slot, Some(Action::Open(page)))
+    })
+}
+
+fn name_of_slot(weapon: usize) -> &'static str {
+    match weapon {
+        0 => "Primary weapon",
+        _ => "Secondary weapon",
+    }
+}
+
+pub fn choose_weapon(slot: usize, adventure: &Adventure, bindings: &Bindings) -> View {
+    let hero = &adventure.hero;
+    let about = format!(
+        "{} switches between your two weapons.",
+        bindings.label(Control::SwitchWeapon)
+    );
+    let mut view = View::new(name_of_slot(slot), about);
+    let chosen = hero.arms().get(slot).copied().flatten();
+    for weapon in &hero.weapons {
+        if weapon.usable_by(hero.class) {
+            let content = Slotted {
+                is_marked: chosen == Some(*weapon),
+                ..Slotted::new(Thing::Weapon(*weapon))
+            };
+            let action = Action::Arm(slot, *weapon);
+            view = view.slot(describe_weapon(hero, *weapon), content, Some(action));
+        }
+    }
+    view.row("Back to the pack", Action::Open(Page::Pack))
+}
+
+pub fn choose_usable(slot: usize, adventure: &Adventure, bindings: &Bindings) -> View {
+    let hero = &adventure.hero;
+    let key = Control::USABLES.get(slot).copied();
+    let key = key.map_or("Nothing", |control| bindings.label(control));
+    let mut view = View::new(
+        format!("Slot {}", slot + 1),
+        format!("{key} uses what lies here."),
+    );
+    let chosen = hero.belt.usables().get(slot).copied().flatten();
+    for usable in Usable::ALL {
+        if knows_use_of(hero, usable) {
+            let content = Slotted {
+                is_marked: chosen == Some(usable),
+                ..supply(hero, usable)
+            };
+            let action = Action::Put(slot, Some(usable));
+            view = view.slot(usable.name(), content, Some(action));
+        }
+    }
+    view.row("Leave it empty", Action::Put(slot, None))
+        .row("Back to the pack", Action::Open(Page::Pack))
+}
+
+fn describe_weapon(hero: &Hero, weapon: WeaponId) -> String {
+    let stats = weapon.stats();
+    let mana = if stats.mana > 0.0 {
+        format!(", {:.0} mana", stats.mana)
+    } else {
+        String::new()
+    };
+    let note = if weapon == hero.equipped {
+        "  (equipped)"
+    } else if !weapon.usable_by(hero.class) {
+        "  (samurai only)"
+    } else if hero.class.favours(stats.kind) {
+        "  (your class fights well with it)"
+    } else {
+        ""
+    };
+    format!(
+        "{}: {}, {:.0} damage{mana}{note}",
+        hero.label_of(weapon),
+        stats.kind.label(),
+        hero.strike_damage(weapon)
+    )
+}
+
+/// The slots of the pack: weapons, potions, trophies, then whatever quests have brought. Below them
+/// is what is at hand.
 fn contents(mut view: View, adventure: &Adventure) -> View {
     let hero = &adventure.hero;
-    let just = |thing| Slotted {
-        thing,
-        count: None,
-        is_marked: false,
-        is_faint: false,
-    };
+    let just = Slotted::new;
     for weapon in &hero.weapons {
-        let stats = weapon.stats();
-        let mana = if stats.mana > 0.0 {
-            format!(", {:.0} mana", stats.mana)
-        } else {
-            String::new()
-        };
-        let note = if *weapon == hero.equipped {
-            "  (equipped)"
-        } else if !weapon.usable_by(hero.class) {
-            "  (samurai only)"
-        } else if hero.class.favours(stats.kind) {
-            "  (your class fights well with it)"
-        } else {
-            ""
-        };
-        let text = format!(
-            "{}: {}, {:.0} damage{mana}{note}",
-            hero.label_of(*weapon),
-            stats.kind.label(),
-            hero.strike_damage(*weapon)
-        );
         let slot = Slotted {
             is_marked: *weapon == hero.equipped,
             ..just(Thing::Weapon(*weapon))
         };
+        let text = describe_weapon(hero, *weapon);
         view = view.slot(text, slot, Some(Action::Equip(*weapon)));
     }
     for (name, use_of_it, thing, count, action) in [
@@ -150,7 +288,8 @@ fn contents(mut view: View, adventure: &Adventure) -> View {
     let slots = (used + 1)
         .next_multiple_of(SLOTS_IN_A_ROW)
         .max(3 * SLOTS_IN_A_ROW);
-    (used..slots).fold(view, |view, _| view.slot("", just(Thing::Nothing), None))
+    let view = (used..slots).fold(view, |view, _| view.slot("", just(Thing::Nothing), None));
+    with_things_at_hand(view, hero)
 }
 
 pub fn shop(person: PersonId, adventure: &Adventure) -> View {
@@ -312,6 +451,7 @@ mod tests {
                 .rows
                 .iter()
                 .filter_map(|row| row.slot)
+                .filter(|slot| !slot.is_at_hand)
                 .collect()
         };
         let before = slots(&adventure);
