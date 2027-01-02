@@ -1,6 +1,7 @@
 //! Conversations. Whatever is said aloud is a speech; the rows are what the hero can answer.
 
 use emberfall_core::adventure::Adventure;
+use emberfall_core::daytime::{Bedding, TRADE};
 use emberfall_core::items::ItemId;
 use emberfall_core::people::PersonId;
 use emberfall_core::quest::{Clue, Meeting, QuestId, Say, Task};
@@ -119,14 +120,26 @@ pub fn talk(person: PersonId, adventure: &Adventure) -> View {
         };
     }
     view = skills::lesson(view, person, adventure);
-    if !adventure.wares_of(person).is_empty() {
+    if person.keeps_an_inn() {
         view = view.row(
-            "\"Show me your wares.\"  [Trade]",
-            Action::Open(Page::Shop(person)),
+            "\"I need a bed.\"  [Sleep]",
+            Action::Open(Page::Rest(Bedding::Inn)),
         );
     }
+    let is_open = adventure.is_trading(person);
+    if !adventure.wares_of(person).is_empty() {
+        view = if is_open {
+            view.row(
+                "\"Show me your wares.\"  [Trade]",
+                Action::Open(Page::Shop(person)),
+            )
+        } else {
+            let (from, to) = TRADE;
+            view.note(format!("{} trades from {from}:00 to {to}:00.", info.name))
+        };
+    }
     // Whoever sells weapons knows how to make them better.
-    if !person.info().wares.is_empty() {
+    if is_open && !person.info().wares.is_empty() {
         view = view.row(
             "\"Can you improve my weapons?\"  [Forge]",
             Action::Open(Page::Forge(person)),

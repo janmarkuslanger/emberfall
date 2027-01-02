@@ -87,6 +87,11 @@ impl Canvas {
 
     /// Somebody on their side, with their head to the left.
     pub fn lying_down(&self, blood: Rgb) -> Self {
+        self.turned().lifeless(blood)
+    }
+
+    /// A quarter turn that brings the top to the left.
+    pub fn turned(&self) -> Self {
         let mut turned = Self::new(self.height, self.width);
         for y in 0..turned.height {
             for x in 0..turned.width {
@@ -94,7 +99,34 @@ impl Canvas {
                 turned.pixels[(y * turned.width + x) as usize] = self.pixels[from];
             }
         }
-        turned.lifeless(blood)
+        turned
+    }
+
+    /// With some colours replaced by another one.
+    pub fn recoloured(mut self, from: &[Rgb], [r, g, b]: Rgb) -> Self {
+        for pixel in &mut self.pixels {
+            if pixel[3] > 0 && from.contains(&[pixel[0], pixel[1], pixel[2]]) {
+                *pixel = [r, g, b, pixel[3]];
+            }
+        }
+        self
+    }
+
+    /// Copies a part of another picture, given by its corner and size, to a place on this one.
+    pub fn paste(
+        &mut self,
+        from: &Self,
+        (x, y, width, height): (i32, i32, i32, i32),
+        to: (i32, i32),
+    ) {
+        for dy in 0..height {
+            for dx in 0..width {
+                let pixel = from.index(x + dx, y + dy).map(|i| from.pixels[i]);
+                if let Some([r, g, b, alpha @ (1..)]) = pixel {
+                    self.set_alpha(to.0 + dx, to.1 + dy, [r, g, b], alpha);
+                }
+            }
+        }
     }
 
     /// Something with its legs in the air.

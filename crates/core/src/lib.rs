@@ -5,6 +5,7 @@
 pub mod adventure;
 mod catalogue;
 pub mod coat;
+pub mod daytime;
 pub mod foe;
 pub mod hero;
 pub mod items;

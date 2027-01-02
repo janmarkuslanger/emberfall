@@ -264,6 +264,7 @@ fn call_out(
         info.hails
             && session.journal.is_available(*quest, session.hero.level)
             && info.giver.area() == session.area
+            && !session.is_asleep(info.giver)
             && hero.distance(tile_centre(info.giver.tile()).into()) < EARSHOT
     });
     if let Some(quest) = caller {

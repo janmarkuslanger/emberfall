@@ -1,6 +1,7 @@
 //! What each menu page says and offers, as plain data.
 
 use emberfall_core::adventure::{Adventure, Ware};
+use emberfall_core::daytime::Bedding;
 use emberfall_core::hero::{Attributes, Class, Gender, Hero, Race};
 use emberfall_core::items::{Icon, ItemId};
 use emberfall_core::people::PersonId;
@@ -10,7 +11,7 @@ use emberfall_core::remains::Trophy;
 use emberfall_core::skill::SkillId;
 use emberfall_core::weapon::WeaponId;
 
-use super::{dialogue, pack, quest_log, skills};
+use super::{dialogue, pack, quest_log, rest, skills};
 use crate::controls::{Bindings, Control};
 use crate::settings::Settings;
 use crate::storage::Slot;
@@ -37,6 +38,10 @@ pub enum Page {
     Entry(QuestId),
     Map(Scale),
     Talk(PersonId),
+    /// Somebody who is asleep.
+    Asleep(PersonId),
+    /// How long to sleep or wait.
+    Rest(Bedding),
     /// A quest on offer, from a line of the conversation on.
     Offer(QuestId, usize),
     /// A conversation about a quest, from a line on.
@@ -112,6 +117,8 @@ pub enum Action {
     LeaveToTitle,
     Exit,
     Revive,
+    /// Sleeps until an hour of the day.
+    Rest(Bedding, u32),
     Accept(QuestId),
     Track(QuestId),
     /// One thing on a body: the number of the body, and that of the thing.
@@ -512,6 +519,8 @@ pub fn world_page(
             }
         }
         Page::Talk(person) => dialogue::talk(*person, adventure),
+        Page::Asleep(person) => rest::asleep(*person, adventure),
+        Page::Rest(bedding) => rest::rest(*bedding, adventure),
         Page::Offer(quest, from) => dialogue::offer(*quest, *from, adventure),
         Page::Said(moment, from) => dialogue::said(*moment, *from, adventure),
         Page::Answer(moment, reply) => dialogue::answer(*moment, *reply, adventure),

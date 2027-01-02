@@ -3,12 +3,14 @@
 use emberfall_core::world::{PropKind, Region};
 
 use super::canvas::{Canvas, Rgb, shade};
-use super::scenery::{SNOW, STONE, WOOD};
+use super::scenery::{LAMPLIGHT, SNOW, STONE, WOOD};
 
 const PLASTER: Rgb = [172, 156, 130];
 const SLATE: Rgb = [70, 82, 108];
 const DARK_WOOD: Rgb = [58, 40, 30];
 const WINDOW: Rgb = [250, 196, 96];
+/// A window without a light behind it.
+const GLASS: Rgb = [66, 78, 96];
 
 /// How people build in parts of the country that have their own ways.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -87,6 +89,12 @@ struct Style {
 }
 
 /// `None` for anything that is not a building.
+/// The same building, or lamp, with no light in it.
+pub fn unlit(canvas: Canvas) -> Canvas {
+    let [glass, flame] = LAMPLIGHT;
+    canvas.recoloured(&[WINDOW, glass, flame], GLASS)
+}
+
 pub fn building(kind: PropKind, finish: Option<Finish>) -> Option<Canvas> {
     let plain = Style {
         walls: PLASTER,

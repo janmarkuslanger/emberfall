@@ -3,6 +3,7 @@
 use bevy::prelude::*;
 use emberfall_core::adventure::Progress;
 use emberfall_core::adventure::Spoil;
+use emberfall_core::daytime::clock_face;
 use emberfall_core::places::PlaceId;
 use emberfall_core::quest::{Event, Goal, QuestId};
 use emberfall_core::skill::SkillId;
@@ -12,7 +13,7 @@ use emberfall_core::world::{AreaId, TILE, tile_centre, way_in};
 
 use crate::controls::{Control, Controls};
 use crate::folk::Prompt;
-use crate::menu::{describe_task, next_chapter};
+use crate::menu::{describe_task, next_chapter, obstacle};
 use crate::minimap::minimap;
 use crate::remains::describe;
 use crate::{Play, Scene, Session};
@@ -83,6 +84,7 @@ enum Label {
     Mana,
     Status,
     Pack,
+    Clock,
     Quest,
     Prompt,
     Toasts,
@@ -226,6 +228,7 @@ fn spawn(mut commands: Commands) {
             },
         ))
         .with_children(|parent| {
+            parent.spawn((label(Label::Clock, 15.0, pale, Justify::Right), plate()));
             parent.spawn(minimap());
             parent.spawn((label(Label::Quest, 14.0, gold, Justify::Right), plate()));
         });
@@ -299,6 +302,10 @@ fn update_labels(
                 controls.label(Control::ManaPotion),
                 hero.mana_potions
             ),
+            Label::Clock => {
+                let daytime = session.daytime().label();
+                format!("{daytime}  {}", clock_face(session.hour()))
+            }
             Label::Quest => session
                 .tracked
                 .map(|quest| quest_marker(&session, quest))
@@ -341,7 +348,10 @@ fn quest_marker(session: &Session, quest: QuestId) -> String {
     let journal = &session.journal;
     let mut lines = vec![quest.info().title.to_string()];
     let tasks = journal.open_tasks(quest).take(MAX_TASKS);
-    lines.extend(tasks.map(|(_, task)| describe_task(task, journal.count(quest))));
+    lines.extend(tasks.map(|(_, task)| {
+        let text = describe_task(task, journal.count(quest));
+        text + &obstacle(session, task)
+    }));
     let nearest = journal
         .goals(quest)
         .into_iter()

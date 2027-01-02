@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
+use emberfall_core::daytime::Daytime;
 use emberfall_core::foe::{FoeKind, Tactic};
 use emberfall_core::people::PersonId;
 use emberfall_core::places::{PlaceId, PlaceKind};
@@ -27,6 +28,11 @@ const GARRISON_ARRIVES: f32 = 32.0 * TILE;
 const GARRISON_LEAVES: f32 = 50.0 * TILE;
 const MAX_ROAMING: usize = 6;
 const SECONDS_BETWEEN_ROAMERS: f32 = 3.0;
+/// The same by night.
+const MAX_PROWLING: usize = 9;
+const SECONDS_BETWEEN_PROWLERS: f32 = 2.0;
+/// How much stronger whatever roams by night is. It is worth more, too.
+const NIGHT_PERIL: f32 = 1.25;
 
 #[derive(Component)]
 pub struct Foe {
@@ -188,7 +194,11 @@ pub fn spawn_foe(
     // Somebody who has watched the hero fight is a match for them, whatever the land is like.
     let peril = match person {
         Some(_) => 1.0 + 0.08 * (session.hero.level - 1) as f32,
-        None => peril(session.seed, session.area, at.into()),
+        None => {
+            let roams_by_night = origin == Origin::Roaming && session.daytime() == Daytime::Night;
+            let share = if roams_by_night { NIGHT_PERIL } else { 1.0 };
+            peril(session.seed, session.area, at.into()) * share
+        }
     };
     let poses = person.map_or(&art.foes[&kind], |(person, _)| &art.people[&person]);
     let stats = kind.stats();
@@ -308,14 +318,19 @@ fn send_roamers(
         }
     }
     *wait -= time.delta_secs();
-    if *wait > 0.0 || roaming >= MAX_ROAMING {
+    let daytime = session.daytime();
+    let (most, pause) = match daytime {
+        Daytime::Night => (MAX_PROWLING, SECONDS_BETWEEN_PROWLERS),
+        _ => (MAX_ROAMING, SECONDS_BETWEEN_ROAMERS),
+    };
+    if *wait > 0.0 || roaming >= most {
         return;
     }
-    *wait = SECONDS_BETWEEN_ROAMERS;
+    *wait = pause;
     let direction = Vec2::from_angle(dice.range(0.0, std::f32::consts::TAU));
     let at = hero + direction * dice.range(OUT_OF_SIGHT, OUT_OF_SIGHT * 1.4);
     let tile = tile_at(at.x, at.y);
-    if let Some(kind) = land.roaming_foe(tile, dice.unit()) {
+    if let Some(kind) = land.roaming_foe(tile, dice.unit(), daytime) {
         let at = tile_centre(tile).into();
         spawn_foe(
             &mut commands,

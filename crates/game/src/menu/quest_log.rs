@@ -75,6 +75,15 @@ pub fn task(task: &Task, count: u32) -> String {
     }
 }
 
+/// What is in the way of a task at this hour, in brackets, or nothing.
+pub fn obstacle(adventure: &Adventure, task: &Task) -> String {
+    let person = task.conversation().map(|(person, _)| person);
+    let reason = task
+        .goal()
+        .and_then(|goal| adventure.obstacle(goal.area, person));
+    reason.map_or_else(String::new, |reason| format!("  ({reason})"))
+}
+
 /// Who the main story goes on with, and when.
 pub fn next_chapter(adventure: &Adventure) -> Option<(PersonId, String)> {
     let chapter = adventure.journal.next_chapter()?.info();
@@ -82,7 +91,9 @@ pub fn next_chapter(adventure: &Adventure) -> Option<(PersonId, String)> {
     let text = if adventure.hero.level < chapter.level {
         format!("The story goes on at level {}: {giver}", chapter.level)
     } else {
-        format!("The story goes on. Speak to {giver}")
+        let asleep = adventure.obstacle(chapter.giver.area(), Some(chapter.giver));
+        let asleep = asleep.map_or_else(String::new, |reason| format!("  ({reason})"));
+        format!("The story goes on. Speak to {giver}{asleep}")
     };
     Some((chapter.giver, text))
 }
@@ -148,7 +159,12 @@ pub fn entry(quest: QuestId, adventure: &Adventure) -> View {
     }
     for (_, what, done) in journal.tasks(quest) {
         let mark = if done { "x" } else { " " };
-        let text = task(what, journal.count(quest));
+        let obstacle = if done {
+            String::new()
+        } else {
+            obstacle(adventure, what)
+        };
+        let text = task(what, journal.count(quest)) + &obstacle;
         view = view.highlight(format!("  [{mark}] {text}"));
     }
     if let Some(ending) = journal.ending(quest) {

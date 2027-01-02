@@ -4,7 +4,8 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::adventure::{Adventure, DAY_LENGTH, Spoil};
+use crate::adventure::{Adventure, Spoil};
+use crate::daytime::DAY_LENGTH;
 use crate::noise::Rng;
 use crate::people::PersonId;
 use crate::places::PlaceId;
@@ -56,6 +57,7 @@ impl Adventure {
         if !self.hero.knows(SkillId::Theft) || person.info().is_child {
             return None;
         }
+        let asleep = if self.is_asleep(person) { 0.25 } else { 0.0 };
         // The same person can be met in several places.
         let person = person.identity();
         Some(if self.thefts.robbed.contains(&person) {
@@ -64,7 +66,7 @@ impl Adventure {
             Pocket::Guarded
         } else {
             let nimble = 0.015 * (self.hero.attributes.speed - 10) as f32;
-            Pocket::Open((0.4 + nimble).clamp(0.25, 0.85))
+            Pocket::Open((0.4 + nimble).clamp(0.25, 0.85) + asleep)
         })
     }
 
@@ -137,6 +139,7 @@ impl Adventure {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::daytime::HOUR;
     use crate::hero::{Class, Gender, Hero, Race};
     use crate::quest::{QuestId, Task};
     use crate::world::{AreaId, AreaMap};
@@ -187,6 +190,19 @@ mod tests {
             }
         }
         assert!(successes > 10 && failures > 10, "{successes} {failures}");
+    }
+
+    #[test]
+    fn it_is_easier_to_steal_from_somebody_who_is_asleep() {
+        let mut adventure = thief();
+        let mut chance_at = |hour: f32| {
+            adventure.clock = hour * HOUR;
+            match adventure.pocket_of(PersonId::Maren) {
+                Some(Pocket::Open(chance)) => chance,
+                pocket => panic!("{pocket:?}"),
+            }
+        };
+        assert!(chance_at(3.0) > chance_at(12.0) + 0.2);
     }
 
     #[test]
