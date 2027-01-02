@@ -251,6 +251,7 @@ can be loaded; older ones are refused.
 
 `site` is the landing page, https://janmarkuslanger.github.io/emberfall/: plain HTML, CSS and
 JavaScript without a build step. Its pictures and its videos were recorded from the game.
+`media/music.mp3` blends three pieces from `src/music`: the woods, the city and the coast.
 Every push to `main` that changes it publishes it on GitHub Pages. To look at it locally:
 
 ```sh
