@@ -4,6 +4,7 @@
 mod actor;
 mod ambience;
 mod art;
+mod boat;
 mod combat;
 mod controls;
 mod foes;
@@ -114,6 +115,7 @@ impl Plugin for EmberfallPlugin {
                 player::plugin,
                 held::plugin,
                 (
+                    boat::plugin,
                     hints::plugin,
                     minimap::plugin,
                     outline::plugin,
@@ -150,7 +152,12 @@ fn load_world(
     let mut land = enter(session.area);
     // A save from an edited file could stand inside a wall.
     let (x, y) = session.position;
-    if !land.fits(x, y, player::HALF_WIDTH) {
+    let is_safe = if session.aboard().is_some() {
+        land.floats(x, y)
+    } else {
+        land.fits(x, y, player::HALF_WIDTH)
+    };
+    if !is_safe {
         session.seek_refuge();
         land = enter(session.area);
     }

@@ -220,6 +220,7 @@ fn shortcuts(
             None | Some(
                 Page::Pack
                     | Page::Skills
+                    | Page::Skill(_)
                     | Page::Journal
                     | Page::Entry(_)
                     | Page::Item(_)
@@ -385,6 +386,9 @@ fn carry_out(
                     }
                     Action::DrinkMana => {
                         session.hero.drink_mana();
+                    }
+                    Action::EatApple => {
+                        session.hero.eat_apple();
                     }
                     Action::Train(trainer) => {
                         session.train(*trainer);

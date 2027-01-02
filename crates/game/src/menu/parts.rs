@@ -9,6 +9,8 @@ const SLOT_SIZE: f32 = 52.0;
 pub(super) const PALE: Color = Color::srgb(0.88, 0.88, 0.84);
 const DIM: Color = Color::srgb(0.56, 0.57, 0.6);
 pub(super) const GOLD: Color = Color::srgb(0.93, 0.79, 0.47);
+/// What makes the picture of something the hero does not have look far away.
+const FAINT: Color = Color::srgba(0.45, 0.47, 0.55, 0.4);
 const BLUE: Color = Color::srgb(0.55, 0.75, 0.95);
 
 /// A selectable line and its position among the rows of the page.
@@ -102,11 +104,13 @@ pub(super) fn slot_content(field: &mut ChildSpawnerCommands, slot: Slotted, art:
         Thing::Weapon(weapon) => (&art.weapons[&weapon], px(44), auto()),
         Thing::HealthPotion => (&art.health_potion, px(36), px(36)),
         Thing::ManaPotion => (&art.mana_potion, px(36), px(36)),
+        Thing::Apple => (&art.apple, px(36), px(36)),
         Thing::Item(icon) => (&art.items[&icon], px(36), px(36)),
         Thing::Trophy(trophy) => (&art.trophies[&trophy], px(36), px(36)),
+        Thing::Skill(skill) => (&art.skills[&skill], px(36), px(36)),
     };
     field.spawn((
-        ImageNode::new(image.clone()),
+        ImageNode::new(image.clone()).with_color(if slot.is_faint { FAINT } else { Color::WHITE }),
         Node {
             width,
             height,

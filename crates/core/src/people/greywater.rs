@@ -10,6 +10,7 @@ pub const SMALL_TALK: &[&str] = &[
     "The eeler east of here talks to his traps. Lately he says that something talks back.",
     "There are stones to the north that lean a little further every year. Nobody has seen them do it.",
     "An abbey went under in the west, in one night, monks and all. The roof still shows at low tide.",
+    "West of the smugglers there is a landing with a boat that nobody wants. Ask yourself why.",
     "Peat keeps everything. Butter, boots, people. Ask at the Bog Graves, they will not interrupt you.",
     "If you hear voices in the Smugglers' Hole, they are discussing the price of you.",
 ];

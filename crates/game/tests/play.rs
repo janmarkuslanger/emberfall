@@ -26,8 +26,8 @@ use emberfall_core::skill::SkillId;
 use emberfall_core::theft::{Pocket, STRONGBOXES};
 use emberfall_core::world::distance;
 use emberfall_core::world::{
-    AreaId, AreaMap, BuildingId, CHUNK, PropKind, nearest_village, refuge, settlement_area,
-    settlement_centre, tile_centre,
+    AreaId, AreaMap, BuildingId, CHUNK, Ground, Harbour, PropKind, nearest_village, refuge,
+    settlement_area, settlement_centre, tile_centre,
 };
 
 struct Game {
@@ -626,6 +626,163 @@ fn a_changed_key_works_at_once_and_after_a_restart() {
     let mut again = Game::start_with(game.saves.clone());
     again.begin();
     assert!(is_dashing(&mut again, KeyCode::KeyG));
+}
+
+#[test]
+fn the_hand_that_walks_can_also_use_the_menus() {
+    let mut game = Game::start("walking-keys");
+    // On the page where a hero gets a name, the same keys are letters.
+    game.press(KeyCode::KeyE);
+    assert!(matches!(game.page(), Some(Page::Create(_))));
+    game.press(KeyCode::KeyS);
+    game.press(KeyCode::KeyE);
+    assert!(matches!(game.page(), Some(Page::Create(_))));
+    game.press(KeyCode::Escape);
+
+    let mut game = Game::start("walking-keys-pack");
+    game.begin();
+    let start = game.session().position;
+    let potions = game.session().hero.health_potions;
+    game.app.world_mut().resource_mut::<Session>().hero.health = 10.0;
+    game.press(KeyCode::KeyI);
+    assert_eq!(game.page(), Some(Page::Pack));
+    // From the sword to the health potions beside it.
+    game.press(KeyCode::KeyD);
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), Some(Page::Pack));
+    assert_eq!(game.session().hero.health_potions, potions - 1);
+    assert_eq!(game.session().position, start);
+}
+
+#[test]
+fn a_skill_is_deepened_on_its_own_page() {
+    let mut game = Game::start("skill-page");
+    game.begin();
+    {
+        let hero = &mut game.app.world_mut().resource_mut::<Session>().hero;
+        hero.skills.insert(SkillId::Haggling, 1);
+        hero.skill_points = 1;
+    }
+    game.press(KeyCode::KeyK);
+    // What the hero knows comes first. Looking at it costs nothing.
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::Skill(SkillId::Haggling)));
+    assert_eq!(game.session().hero.rank(SkillId::Haggling), 1);
+    game.press(KeyCode::Enter);
+    assert_eq!(game.session().hero.rank(SkillId::Haggling), 2);
+    assert_eq!(game.session().hero.skill_points, 0);
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), Some(Page::Skills));
+}
+
+#[test]
+fn apples_can_be_picked_once_and_given_to_a_horse() {
+    let mut game = Game::start("apples");
+    game.begin();
+    let farm = PlaceId::GoldenfieldFarm.info().tile;
+    let land = map_of(game.session().seed, AreaId::Outdoors);
+    let chunks = (-2..=2).flat_map(|y| (-2..=2).map(move |x| (x, y)));
+    let trees = chunks.flat_map(|(x, y)| {
+        let chunk = ((farm.0).div_euclid(16) + x, (farm.1).div_euclid(16) + y);
+        land.props_in_chunk(chunk).to_vec()
+    });
+    let tree = trees
+        .filter(|prop| prop.kind == PropKind::AppleTree)
+        .find(|prop| land.ground(prop.tile.0, prop.tile.1 - 1) != Ground::Water)
+        .expect("an orchard")
+        .tile;
+    game.teleport(tile_centre((tree.0, tree.1 - 1)));
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.session().hero.apples, 3);
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.session().hero.apples, 3, "the tree is bare");
+
+    let horse = land
+        .horses()
+        .iter()
+        .copied()
+        .min_by(|a, b| distance(*a, farm).total_cmp(&distance(*b, farm)))
+        .unwrap();
+    game.teleport(tile_centre((horse.0 + 1, horse.1)));
+    for left in [2, 1, 0, 0] {
+        game.press(KeyCode::KeyE);
+        assert_eq!(game.session().hero.apples, left);
+    }
+}
+
+#[test]
+fn a_boat_takes_the_hero_to_an_island_and_waits_there() {
+    let mut game = Game::start("boat");
+    game.begin();
+    let quay = PlaceId::SaltmereQuay;
+    let mooring = Harbour::of(quay).unwrap().mooring();
+    game.teleport(tile_centre((mooring.0, mooring.1 + 1)));
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.session().aboard(), Some(quay));
+    assert_eq!(game.session().position, tile_centre(mooring));
+
+    // Nothing but water: there is no getting out, and no walking on it either.
+    let isle = PlaceId::HeronIsle.info().tile;
+    let land = map_of(game.session().seed, AreaId::Outdoors);
+    let steer = |game: &mut Game, key, is_there: &dyn Fn((f32, f32)) -> bool| {
+        game.key(key, ButtonState::Pressed);
+        for _ in 0..1500 {
+            if is_there(game.session().position) {
+                break;
+            }
+            game.wait(1);
+        }
+        game.key(key, ButtonState::Released);
+        assert!(
+            is_there(game.session().position),
+            "{:?}",
+            game.session().position
+        );
+    };
+    let speed = game.session().hero.attributes.speed;
+    steer(&mut game, KeyCode::KeyD, &|(x, _)| {
+        x > tile_centre((mooring.0 + 20, 0)).0
+    });
+    assert_eq!(land.shore_near(game.session().position), None);
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.session().aboard(), Some(quay));
+    assert_eq!(game.session().hero.attributes.speed, speed);
+
+    // The rest of the way to the waters west of the island, then eastwards until there is a beach.
+    let floats = |x: &i32| {
+        let (x, y) = tile_centre((*x, isle.1));
+        land.floats(x, y)
+    };
+    let off_shore = (0..isle.0).rev().find(floats).expect("water") - 8;
+    assert!(floats(&off_shore));
+    game.teleport(tile_centre((off_shore, isle.1)));
+    steer(&mut game, KeyCode::KeyD, &|at| {
+        land.shore_near(at).is_some()
+    });
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.session().aboard(), None);
+    let (x, y) = game.session().position;
+    assert!(land.fits(x, y, 4.0));
+    let (_, boat) = game
+        .session()
+        .boats()
+        .find(|(place, _)| *place == quay)
+        .unwrap();
+    assert!(land.floats(boat.0, boat.1));
+    assert!(Vec2::from(boat).distance(Vec2::new(x, y)) < 60.0);
+    assert!(distance(isle, emberfall_core::world::tile_at(x, y)) < 40.0);
+
+    // It is still there after a break, also in the middle of the water.
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.session().aboard(), Some(quay));
+    game.press(KeyCode::KeyP);
+    let mut game = Game::start_with(game.saves.clone());
+    game.press(KeyCode::Enter);
+    game.press(KeyCode::Enter);
+    game.wait(5);
+    assert_eq!(game.scene(), Scene::World);
+    assert_eq!(game.session().aboard(), Some(quay));
+    assert!(Vec2::from(game.session().position).distance(boat.into()) < 4.0);
 }
 
 #[test]

@@ -59,6 +59,7 @@ fn contents(mut view: View, adventure: &Adventure) -> View {
         thing,
         count: None,
         is_marked: false,
+        is_faint: false,
     };
     for weapon in &hero.weapons {
         let stats = weapon.stats();
@@ -88,18 +89,27 @@ fn contents(mut view: View, adventure: &Adventure) -> View {
         };
         view = view.slot(text, slot, Some(Action::Equip(*weapon)));
     }
-    for (name, thing, count, action) in [
+    for (name, use_of_it, thing, count, action) in [
         (
             "Health potion",
+            "choose to drink",
             Thing::HealthPotion,
             hero.health_potions,
             Action::DrinkHealth,
         ),
         (
             "Mana potion",
+            "choose to drink",
             Thing::ManaPotion,
             hero.mana_potions,
             Action::DrinkMana,
+        ),
+        (
+            "Apple",
+            "choose to eat, or give it to a horse",
+            Thing::Apple,
+            hero.apples,
+            Action::EatApple,
         ),
     ] {
         if count > 0 {
@@ -107,7 +117,7 @@ fn contents(mut view: View, adventure: &Adventure) -> View {
                 count: Some(count),
                 ..just(thing)
             };
-            view = view.slot(format!("{name}: choose to drink"), slot, Some(action));
+            view = view.slot(format!("{name}: {use_of_it}"), slot, Some(action));
         }
     }
     for (trophy, count) in &hero.trophies {

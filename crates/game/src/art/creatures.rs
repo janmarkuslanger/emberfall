@@ -29,6 +29,52 @@ pub fn wolf(step: usize) -> Canvas {
     c.outline()
 }
 
+/// The colours of horses: coat and mane.
+pub const HORSES: [(Rgb, Rgb); 3] = [
+    ([138, 84, 50], [62, 38, 28]),
+    ([168, 168, 172], [226, 224, 216]),
+    ([70, 58, 58], [34, 28, 32]),
+];
+
+/// A horse in profile, facing right.
+pub fn horse((coat, mane): (Rgb, Rgb), step: usize) -> Canvas {
+    let dark = shade(coat, 0.68);
+    let mut c = Canvas::new(42, 34);
+    let stride: [i32; 4] = match step {
+        1 => [-2, 2, -2, 2],
+        2 => [2, -2, 2, -2],
+        _ => [0, 0, 0, 0],
+    };
+    for (i, shift) in stride.into_iter().enumerate() {
+        let x = [9, 12, 23, 26][i];
+        let colour = if i % 2 == 0 { dark } else { coat };
+        for side in 0..3 {
+            c.line((x + side, 20), (x + side + shift, 31), colour);
+        }
+        c.rect(x + shift, 31, 3, 2, [36, 30, 30]);
+    }
+    c.line((7, 14), (4, 24), mane);
+    c.line((6, 14), (3, 23), mane);
+    c.line((6, 13), (3, 20), mane);
+    c.ellipse((18.0, 17.0), (11.5, 6.0), coat);
+    c.ellipse((18.0, 20.5), (8.5, 2.2), dark);
+    c.ellipse((16.0, 13.5), (7.0, 1.8), shade(coat, 1.18));
+    // Neck and head.
+    for shift in 0..7 {
+        c.line((23 + shift, 17), (28 + shift / 2, 6), coat);
+    }
+    for shift in 0..3 {
+        c.line((22 + shift, 13), (27 + shift, 4), mane);
+    }
+    c.ellipse((32.0, 7.0), (4.0, 3.2), coat);
+    c.rect(33, 6, 6, 5, coat);
+    c.rect(37, 7, 3, 4, shade(coat, 0.8));
+    c.set(38, 8, [22, 18, 20]);
+    c.triangle((29.0, 5.0), (30.0, 0.8), (32.0, 4.5), coat);
+    c.rect(33, 5, 1, 2, [20, 18, 22]);
+    c.outline()
+}
+
 pub fn bear(step: usize) -> Canvas {
     let fur: Rgb = [92, 66, 48];
     let dark = shade(fur, 0.65);

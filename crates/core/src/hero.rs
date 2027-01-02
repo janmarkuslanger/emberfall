@@ -203,6 +203,7 @@ impl Attribute {
 }
 
 pub const POTION_RESTORES: f32 = 60.0;
+pub const APPLE_RESTORES: f32 = 5.0;
 /// Steps a shrine raises an attribute by.
 pub const BLESSING_POINTS: i32 = 2;
 /// Share of the normal mana recovery while still catching breath after a spell.
@@ -251,6 +252,9 @@ pub struct Hero {
     pub trophies: Trophies,
     #[serde(default)]
     pub coat: Option<Coat>,
+    /// Picked from trees, for the hero or for a horse.
+    #[serde(default)]
+    pub apples: u32,
     pub health_potions: u32,
     pub mana_potions: u32,
     /// Lessons taken from trainers; each one makes the next more expensive.
@@ -291,6 +295,7 @@ impl Hero {
             hides: 0,
             trophies: Trophies::new(),
             coat: None,
+            apples: 0,
             health_potions: 1,
             mana_potions: 0,
             lessons: 0,
@@ -385,6 +390,24 @@ impl Hero {
 
     pub fn heal(&mut self, amount: f32) {
         self.health = (self.health + amount).min(self.max_health());
+    }
+
+    /// Returns false when there is no apple or nothing to heal.
+    pub fn eat_apple(&mut self) -> bool {
+        if self.health >= self.max_health() || !self.give_apple() {
+            return false;
+        }
+        self.heal(APPLE_RESTORES);
+        true
+    }
+
+    /// Hands an apple to somebody. Returns false when there is none.
+    pub fn give_apple(&mut self) -> bool {
+        let Some(rest) = self.apples.checked_sub(1) else {
+            return false;
+        };
+        self.apples = rest;
+        true
     }
 
     /// Returns false when there is no potion or nothing to heal.
@@ -736,6 +759,19 @@ mod tests {
         assert!(hero.drink_health());
         assert_eq!(hero.health, hero.max_health());
         assert_eq!(hero.health_potions, 0);
+    }
+
+    #[test]
+    fn apples_are_eaten_when_hurt_and_can_be_given_away() {
+        let mut hero = hero(Race::Human, Class::Archer);
+        hero.health -= 2.0 * APPLE_RESTORES;
+        assert!(!hero.eat_apple(), "there is none");
+        hero.apples = 3;
+        assert!(hero.eat_apple() && hero.eat_apple());
+        assert_eq!(hero.health, hero.max_health());
+        assert!(!hero.eat_apple(), "not hungry");
+        assert!(hero.give_apple());
+        assert!(!hero.give_apple());
     }
 
     #[test]

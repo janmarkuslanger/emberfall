@@ -10,6 +10,7 @@ mod interior;
 mod layout;
 mod outdoors;
 mod props;
+mod sea;
 
 pub use area::{AreaId, BuildingId, Portal};
 pub use cave::chamber;
@@ -17,6 +18,7 @@ pub use climate::{HEARTH, Region, is_open_sea};
 pub use interior::{beds, entry, floor_space};
 pub use outdoors::wayside;
 pub use props::{Ground, Prop, PropKind};
+pub use sea::{HARBOURS, HULL, Harbour, ISLANDS};
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -66,6 +68,7 @@ pub struct AreaMap {
     portals: Vec<Portal>,
     /// Where ordinary people without a name spend their day.
     residents: Vec<(i32, i32)>,
+    horses: Vec<(i32, i32)>,
 }
 
 pub fn tile_centre(tile: (i32, i32)) -> (f32, f32) {
@@ -78,6 +81,22 @@ pub fn tile_at(x: f32, y: f32) -> (i32, i32) {
 
 pub fn distance(a: (i32, i32), b: (i32, i32)) -> f32 {
     ((a.0 - b.0) as f32).hypot((a.1 - b.1) as f32)
+}
+
+/// Goes as far as every step is allowed, sliding along whatever is in the way.
+fn glide(from: (f32, f32), by: (f32, f32), is_allowed: impl Fn(f32, f32) -> bool) -> (f32, f32) {
+    let steps = (by.0.abs().max(by.1.abs()) / (TILE / 2.0)).ceil().max(1.0);
+    let (dx, dy) = (by.0 / steps, by.1 / steps);
+    let (mut x, mut y) = from;
+    for _ in 0..steps as u32 {
+        if is_allowed(x + dx, y) {
+            x += dx;
+        }
+        if is_allowed(x, y + dy) {
+            y += dy;
+        }
+    }
+    (x, y)
 }
 
 fn footprint(kind: PropKind, tile: (i32, i32)) -> impl Iterator<Item = (i32, i32)> {
@@ -109,6 +128,7 @@ impl AreaMap {
             props: vec![vec![]; chunks as usize],
             portals: vec![],
             residents: vec![],
+            horses: vec![],
         }
     }
 
@@ -131,6 +151,11 @@ impl AreaMap {
 
     pub fn residents(&self) -> &[(i32, i32)] {
         &self.residents
+    }
+
+    /// Where horses graze.
+    pub fn horses(&self) -> &[(i32, i32)] {
+        &self.horses
     }
 
     fn index(&self, x: i32, y: i32) -> Option<usize> {
@@ -186,18 +211,30 @@ impl AreaMap {
 
     /// Moves a square body of half-width `half` as far as the terrain allows, sliding along walls.
     pub fn slide(&self, from: (f32, f32), by: (f32, f32), half: f32) -> (f32, f32) {
-        let steps = (by.0.abs().max(by.1.abs()) / (TILE / 2.0)).ceil().max(1.0);
-        let (dx, dy) = (by.0 / steps, by.1 / steps);
-        let (mut x, mut y) = from;
-        for _ in 0..steps as u32 {
-            if self.fits(x + dx, y, half) {
-                x += dx;
-            }
-            if self.fits(x, y + dy, half) {
-                y += dy;
-            }
-        }
-        (x, y)
+        glide(from, by, |x, y| self.fits(x, y, half))
+    }
+
+    /// Moves a boat as far as there is water.
+    pub fn sail(&self, from: (f32, f32), by: (f32, f32)) -> (f32, f32) {
+        glide(from, by, |x, y| self.floats(x, y))
+    }
+
+    /// Whether a boat can lie at a position.
+    pub fn floats(&self, x: f32, y: f32) -> bool {
+        let (left, bottom) = tile_at(x - HULL, y - HULL);
+        let (right, top) = tile_at(x + HULL, y + HULL);
+        let is_water = |x, y| {
+            self.index(x, y)
+                .is_some_and(|i| self.ground[i] == Ground::Water)
+        };
+        (bottom..=top).all(|ty| (left..=right).all(|tx| is_water(tx, ty)))
+    }
+
+    /// Where somebody in a boat can step onto land, if it is close enough.
+    pub fn shore_near(&self, (x, y): (f32, f32)) -> Option<(f32, f32)> {
+        let (x, y) = tile_at(x, y);
+        let mut around = sea::leaps().into_iter().map(|(dx, dy)| (x + dx, y + dy));
+        around.find(|tile| self.is_free(*tile)).map(tile_centre)
     }
 
     /// Whether a square body can stand at a position.

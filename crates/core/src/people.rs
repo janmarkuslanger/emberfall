@@ -858,7 +858,12 @@ catalogue! {
         Milena => finds::MILENA,
         MilenaAtWorldsEnd => finds::MILENA_AT_WORLDS_END,
         Radka => finds::RADKA,
-
+        // Those who live by the boats.
+        Enno => soul("Enno", "Boatman", Male, Human, SaltmereQuay, (2, -2), "The boat at the pier? Take it. Get in, go where you like, and step out wherever there is land. If you leave it somewhere, I row it back before you are home.").old(),
+        Jory => soul("Jory", "Boatman", Female, Human, GullsLanding, (1, -2), "Everybody here looks out to sea, and nobody goes. There was a light south-west of here once. Now there is only the rock, and something on it. My boat is at the pier."),
+        Samira => soul("Samira", "Boat builder", Female, Human, DhowHarbour, (-2, -2), "I built it for fishing, but the fish are afraid of it. Take it. An island lies to the south-east, and the sailors say that they feel better after they have slept there."),
+        Hakon => soul("Hakon", "Whaler", Male, Human, IcebreakLanding, (2, -2), "They buried their kings out there, north-west, where nobody can rob them without a boat. I have a boat. I am not stupid. You can have it."),
+        Aldith => soul("Aldith", "Keeper of herons", Female, Elf, HeronIsle, (1, -4), "A visitor! And dry up to the knees. The herons told me that somebody would come. They tell me that every day, but still."),
     }
 }
 

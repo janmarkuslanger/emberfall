@@ -4,7 +4,7 @@ use super::PlaceId;
 
 impl PlaceId {
     /// Visible roads between the places people travel to.
-    pub const ROADS: [(Self, Self); 42] = [
+    pub const ROADS: [(Self, Self); 46] = [
         (Self::Hearthvale, Self::GoldenfieldFarm),
         (Self::GoldenfieldFarm, Self::Aldermark),
         (Self::Hearthvale, Self::MossbackFarm),
@@ -47,6 +47,10 @@ impl PlaceId {
         (Self::LastLantern, Self::Cloudrest),
         (Self::Cloudrest, Self::Highspire),
         (Self::Cloudrest, Self::TerraceFarm),
+        (Self::Saltmere, Self::SaltmereQuay),
+        (Self::Greywater, Self::GullsLanding),
+        (Self::DatepalmFarm, Self::DhowHarbour),
+        (Self::WhalersHut, Self::IcebreakLanding),
     ];
 
     /// Ways to hidden places. They cross water and rock but leave no road to follow.

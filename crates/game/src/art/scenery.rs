@@ -16,6 +16,7 @@ pub fn prop(kind: PropKind) -> Canvas {
         PropKind::SnowyPine => pine(true),
         PropKind::Birch => birch(),
         PropKind::Oak => oak(),
+        PropKind::AppleTree => apple_tree(true),
         PropKind::AmberTree => broadleaf([176, 112, 36], [112, 92, 74]),
         PropKind::Palm => palm(),
         PropKind::Cactus => cactus(),
@@ -120,6 +121,73 @@ fn oak() -> Canvas {
         (20.0, 19.0, 3.5),
     ] {
         c.ellipse((x, y), (size, size * 0.7), shade(leaf, 1.22));
+    }
+    c.outline()
+}
+
+/// A rowing boat from the side, its bow to the right, or only the planks that face the viewer.
+pub fn boat(is_whole: bool) -> Canvas {
+    let (planks, inside): (Rgb, Rgb) = ([128, 84, 50], [62, 42, 32]);
+    let mut c = Canvas::new(52, 20);
+    if is_whole {
+        // The far side and the benches.
+        c.ellipse((25.0, 9.0), (22.0, 4.5), shade(planks, 0.8));
+        c.ellipse((25.0, 9.5), (20.0, 3.2), inside);
+        for x in [12, 34] {
+            c.rect(x, 7, 3, 5, shade(planks, 1.1));
+        }
+        c.triangle((44.0, 5.0), (44.0, 12.0), (51.0, 2.5), shade(planks, 0.8));
+    }
+    for y in 10..18 {
+        let depth = (y - 10) as f32;
+        let (left, right) = (3.0 + depth * 0.55, 50.0 - depth * 1.35);
+        let tone = match y {
+            10 => 1.3,
+            13 | 16 => 0.72,
+            _ => 1.0,
+        };
+        c.rect(
+            left as i32,
+            y,
+            (right - left) as i32,
+            1,
+            shade(planks, tone),
+        );
+    }
+    c.line((26, 11), (17, 18), [168, 132, 88]);
+    c.line((27, 11), (18, 18), [168, 132, 88]);
+    c.outline()
+}
+
+/// Small enough to reach the apples, if there are any.
+pub fn apple_tree(bears_fruit: bool) -> Canvas {
+    let (bark, leaf): (Rgb, Rgb) = ([98, 74, 54], [88, 126, 54]);
+    let mut c = Canvas::new(36, 38);
+    c.rect(16, 24, 4, 13, bark);
+    c.rect(16, 24, 1, 13, shade(bark, 1.3));
+    c.line((17, 27), (10, 21), bark);
+    c.line((19, 27), (26, 21), bark);
+    c.ellipse((18.0, 16.0), (16.0, 11.5), shade(leaf, 0.7));
+    for (x, y, size) in [(11.0, 13.0, 8.5), (25.0, 14.0, 8.5), (18.0, 9.0, 8.0)] {
+        c.ellipse((x, y), (size, size * 0.85), shade(leaf, 0.92));
+    }
+    for (x, y, size) in [(14.0, 6.5, 4.5), (8.0, 11.5, 3.5), (23.0, 11.0, 4.0)] {
+        c.ellipse((x, y), (size, size * 0.7), shade(leaf, 1.22));
+    }
+    if bears_fruit {
+        for (x, y) in [
+            (6, 15),
+            (12, 19),
+            (11, 9),
+            (18, 14),
+            (19, 22),
+            (25, 18),
+            (24, 8),
+            (30, 14),
+        ] {
+            c.rect(x, y, 3, 3, [196, 46, 40]);
+            c.set(x, y, [238, 128, 104]);
+        }
     }
     c.outline()
 }

@@ -49,6 +49,10 @@ pub(super) fn generate(seed: u64) -> AreaMap {
             sow(&mut map, place, &ways);
         }
     }
+    for (x, y) in HARBOURS.iter().flat_map(Harbour::pier) {
+        map.set_ground(x, y, Ground::Bridge);
+        ways.add((x, y));
+    }
     map.harden();
     grow_wilds(&mut map, &ways);
     for place in PlaceId::ALL {
@@ -198,6 +202,10 @@ fn grow_wilds(map: &mut AreaMap, ways: &Mask) {
             };
             let tree = if hash_unit(map.seed ^ 0x0A4, x, y) < oaks {
                 Oak
+            } else if map.ground(x, y) == Ground::Grass && hash_unit(map.seed ^ 0xA991E, x, y) < 0.2
+            {
+                // Somebody has thrown away a core here once.
+                AppleTree
             } else {
                 tree
             };
@@ -244,6 +252,8 @@ fn furnish(map: &mut AreaMap, place: PlaceId, ways: &Mask) {
     if info.kind == PlaceKind::Farm {
         map.residents.push((info.tile.0 - 2, info.tile.1 - 2));
         map.residents.push((info.tile.0 + 3, info.tile.1 + 1));
+        map.horses.push((info.tile.0 - 7, info.tile.1));
+        map.horses.push((info.tile.0 + 8, info.tile.1 + 1));
     }
 }
 

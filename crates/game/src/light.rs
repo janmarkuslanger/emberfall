@@ -186,7 +186,7 @@ fn gloom(hour: f32, area: AreaId, ground: Ground, at: Vec2) -> f32 {
         let relief = match place.info().kind {
             PlaceKind::City => CITY_RELIEF,
             PlaceKind::Village => 0.45,
-            PlaceKind::Hamlet | PlaceKind::Farm => 0.25,
+            PlaceKind::Hamlet | PlaceKind::Harbour | PlaceKind::Farm => 0.25,
             _ => continue,
         };
         let relief = relief * by_hour(open);

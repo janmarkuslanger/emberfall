@@ -3,6 +3,7 @@
 //! This crate is pure: no engine, no clock, no filesystem. The `emberfall` crate drives it.
 
 pub mod adventure;
+pub mod boat;
 mod catalogue;
 pub mod coat;
 pub mod daytime;

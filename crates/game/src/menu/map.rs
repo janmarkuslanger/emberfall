@@ -163,6 +163,19 @@ pub(super) fn map_picture(
                 let tile = Vec2::new(info.tile.0 as f32, info.tile.1 as f32);
                 pin(tile, size, colour, is_named.then_some(info.name));
             }
+            // A boat is known once its harbour is.
+            for (harbour, (x, y)) in session.boats() {
+                if session.journal.is_discovered(harbour) {
+                    let is_named = scale == Scale::Surroundings;
+                    let name = is_named.then_some("Boat");
+                    pin(
+                        Vec2::new(x, y) / TILE,
+                        6.0,
+                        Color::srgb(0.72, 0.5, 0.3),
+                        name,
+                    );
+                }
+            }
             pin(hero, 9.0, Color::srgb(0.9, 0.2, 0.2), None);
         });
 }

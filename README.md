@@ -24,6 +24,19 @@ The map (M) is empty at first. It fills in as far as you have travelled, and pla
 have found them or a quest has told you about them. It shows the surroundings or the whole world.
 A small map in the corner shows what is close by and which way your goal lies; N puts it away.
 
+Farms have horses, and orchards with apples to pick; apple trees also grow wild in the meadows. Apples
+heal a little, and horses like them.
+
+## The sea
+
+Four harbours have a boat: Saltmere Quay in the east, Gull's Landing beyond Greywater, Dhow Harbour in the
+Sunscar and Icebreak Landing in the far north. Get in with E, steer with the keys for walking and
+step ashore with E wherever there is land. The boat waits where you left it, and the map shows it. If
+you come back to its harbour without it, somebody has rowed it home. Companions come along.
+
+Four islands lie out there that only a boat leads to. The map leaves the waters around them dark until you
+have been there.
+
 ## Day and night
 
 A day lasts half an hour, and the clock in the top right corner shows the time. People have a life of
@@ -119,8 +132,9 @@ Attributes rise in three ways:
 - **Shrines:** hidden in the wilds, each blesses an attribute once.
 
 Every level grants a skill point, and every level takes longer than the one before. Teachers in the
-cities, and a few in villages and lonely huts, unlock a skill for a point and some gold. Most skills have further ranks, which
-take a point each on the skill page:
+cities, and a few in villages and lonely huts, unlock a skill for a point and some gold. Most skills
+have further ranks, which take a point each. The skill page shows a sign for every skill, faint until
+it is learned and with a golden frame while it can be deepened; choose one to see its ranks:
 
 | Skill       | Taught in             | Ranks | What it does                              |
 |-------------|-----------------------|-------|-------------------------------------------|
@@ -167,7 +181,7 @@ Trails that leave the roads show as gaps between the trees. They lead to places 
 | J or left mouse  | Attack (hold)              |
 | Mouse            | Aim blades                 |
 | Left Shift       | Dash, untouchable meanwhile |
-| E                | Talk, open, pick, search, sleep, enter and leave |
+| E                | Talk, open, pick, search, sleep, enter and leave, board a boat |
 | 1-9              | Switch weapon              |
 | Q / R            | Health / mana potion       |
 | I / L / M        | Pack / quest log / map     |
@@ -184,13 +198,14 @@ and applies to every hero.
 Whatever you would talk to, open or pick with E has a bright outline.
 
 Bows, magic and mages aim at the nearest foe in sight, marked by a ring on the ground. Every kind
-of country, cities, villages, houses, caves and ruins have music of their own. All sounds are made in
-code, like the music.
+of country, cities, villages, houses, caves and ruins have music of their own. Foes call out when
+they notice you, and in a fight somebody shouts now and then. All sounds are made in code, like the music.
 
 **Settings** in the title or pause menu sets the volume of music and sounds and turns full screen on
 and off. The choice is kept in `settings.json` beside the saves and applies to every hero.
 
-Menus work with the mouse or with the arrow keys and Enter. After creating a hero, the game does not save on its own;
+Menus work with the mouse, with the arrow keys and Enter, or with the keys for walking and E, so the
+left hand can stay on WASD. After creating a hero, the game does not save on its own;
 closing the window discards progress since the last save.
 
 ## Heroes and saves

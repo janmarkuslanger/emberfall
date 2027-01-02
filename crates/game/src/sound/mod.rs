@@ -7,12 +7,15 @@ use std::collections::{HashMap, HashSet};
 use bevy::audio::Volume;
 use bevy::prelude::*;
 use emberfall_core::adventure::Adventure;
+use emberfall_core::foe::FoeKind;
+use emberfall_core::hero::Gender;
 use emberfall_core::quest::QuestId;
 use emberfall_core::weapon::Element;
 use emberfall_core::world::{AreaId, AreaMap, Ground, tile_at};
 
 use crate::actor::Actor;
 use crate::combat::{Shot, ShotKind, Slash, Strike};
+use crate::foes::Foe;
 use crate::menu::Menu;
 use crate::music::to_wav;
 use crate::player::Player;
@@ -21,7 +24,14 @@ use crate::{Land, Play, Scene, Session, travel};
 
 const LOUDNESS: f32 = 0.7;
 /// Distance between two steps.
-const STRIDE: f32 = 26.0;
+const STRIDE: f32 = 32.0;
+/// Seconds between two strokes of the oars.
+const STROKE: f32 = 1.1;
+/// How far away foes can be heard.
+const EARSHOT: f32 = 240.0;
+/// Seconds of silence between two shouts, one after the other. Somebody who shouts at every blow is
+/// only annoying.
+const SILENCES: [f32; 5] = [2.4, 3.6, 2.9, 4.4, 3.2];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(u8)]
@@ -35,6 +45,12 @@ pub enum Sound {
     Fallen,
     Step,
     HardStep,
+    /// An oar in the water.
+    Splash,
+    /// Goes with a blow.
+    Shout(Voice),
+    /// Somebody has noticed the hero.
+    Call(Voice),
     Door,
     Coins,
     Drink,
@@ -46,8 +62,53 @@ pub enum Sound {
     Level,
 }
 
+/// Who or what shouts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Voice {
+    Woman,
+    Man,
+    /// Big beasts, and whatever burns.
+    Growl,
+    /// Those who have died before.
+    Moan,
+    /// Whatever has too many legs.
+    Hiss,
+}
+
+impl Voice {
+    fn of(gender: Gender) -> Self {
+        match gender {
+            Gender::Female => Self::Woman,
+            Gender::Male => Self::Man,
+        }
+    }
+
+    fn of_foe(foe: &Foe) -> Self {
+        if let Some(person) = foe.person {
+            return Self::of(person.info().gender);
+        }
+        match foe.kind {
+            FoeKind::Bandit
+            | FoeKind::BanditArcher
+            | FoeKind::BanditChief
+            | FoeKind::TurnedBlade
+            | FoeKind::TurnedArcher
+            | FoeKind::TurnedMage => Self::Man,
+            FoeKind::FenWitch => Self::Woman,
+            FoeKind::Wolf
+            | FoeKind::Bear
+            | FoeKind::FrostTroll
+            | FoeKind::Dragon
+            | FoeKind::EmberFiend
+            | FoeKind::CinderLord => Self::Growl,
+            FoeKind::Wight | FoeKind::BarrowKing | FoeKind::Drowned => Self::Moan,
+            FoeKind::Spider | FoeKind::Scorpion => Self::Hiss,
+        }
+    }
+}
+
 impl Sound {
-    const ALL: [Self; 18] = [
+    const ALL: [Self; 26] = [
         Self::Swing,
         Self::Dash,
         Self::Arrow,
@@ -59,6 +120,14 @@ impl Sound {
         Self::Fallen,
         Self::Step,
         Self::HardStep,
+        Self::Splash,
+        Self::Shout(Voice::Woman),
+        Self::Shout(Voice::Man),
+        Self::Call(Voice::Woman),
+        Self::Call(Voice::Man),
+        Self::Call(Voice::Growl),
+        Self::Call(Voice::Moan),
+        Self::Call(Voice::Hiss),
         Self::Door,
         Self::Coins,
         Self::Drink,
@@ -87,7 +156,12 @@ impl Plugin for SoundPlugin {
             .add_systems(OnEnter(Scene::World), |mut known: ResMut<Remembered>| {
                 known.0 = None;
             })
-            .add_systems(Update, hear_steps.after(Play::Act).in_set(Play::Present))
+            .add_systems(
+                Update,
+                (hear_steps, hear_shouts)
+                    .after(Play::Act)
+                    .in_set(Play::Present),
+            )
             .add_systems(
                 PostUpdate,
                 (
@@ -126,7 +200,15 @@ fn play(
         *count += 1;
         let varies = matches!(
             sound,
-            Sound::Swing | Sound::Hit | Sound::Hurt | Sound::Step | Sound::HardStep | Sound::Arrow
+            Sound::Swing
+                | Sound::Hit
+                | Sound::Hurt
+                | Sound::Step
+                | Sound::HardStep
+                | Sound::Splash
+                | Sound::Arrow
+                | Sound::Shout(_)
+                | Sound::Call(_)
         );
         let speed = if varies {
             [1.0, 0.92, 1.07, 0.96, 1.11][*count as usize % 5]
@@ -157,6 +239,17 @@ fn hear_steps(
         cues.0.insert(Sound::Dash);
     }
     *was_dashing = is_dashing;
+    if session.aboard().is_some() {
+        // Counted like the distance between two steps.
+        if player.course() != Vec2::ZERO {
+            *walked += time.delta_secs() / STROKE * STRIDE;
+        }
+        if *walked >= STRIDE {
+            *walked -= STRIDE;
+            cues.0.insert(Sound::Splash);
+        }
+        return;
+    }
     if !actor.is_walking() || is_dashing {
         *walked = STRIDE / 2.0;
         return;
@@ -179,6 +272,54 @@ fn step_on(land: &AreaMap, (x, y): (f32, f32)) -> Sound {
         Sound::HardStep
     } else {
         Sound::Step
+    }
+}
+
+/// Foes call out when they notice the hero, and now and then somebody shouts at a blow.
+fn hear_shouts(
+    time: Res<Time>,
+    session: Res<Session>,
+    player: Single<&Player>,
+    foes: Query<(Entity, &Foe, &Transform)>,
+    mut cues: ResMut<Cues>,
+    mut alert: Local<HashSet<Entity>>,
+    mut raised: Local<HashSet<Entity>>,
+    mut silence: Local<f32>,
+    mut count: Local<usize>,
+) {
+    *silence -= time.delta_secs();
+    let hero = Vec2::from(session.position);
+    let near = |at: &Transform| at.translation.truncate().distance(hero) < EARSHOT;
+    let near: Vec<_> = foes.iter().filter(|(_, _, at)| near(at)).collect();
+    let mut shout = None;
+    if player.has_just_struck() && near.iter().any(|(_, foe, _)| foe.alert) {
+        shout = Some(Sound::Shout(Voice::of(session.hero.gender)));
+    }
+    for (entity, foe, _) in &near {
+        let voice = Voice::of_foe(foe);
+        let strikes = foe.windup.is_some() && !raised.contains(entity);
+        if strikes && matches!(voice, Voice::Woman | Voice::Man) {
+            shout = Some(Sound::Shout(voice));
+        }
+    }
+    // Being noticed matters more than a blow.
+    for (entity, foe, _) in &near {
+        if foe.alert && !alert.contains(entity) {
+            shout = Some(Sound::Call(Voice::of_foe(foe)));
+        }
+    }
+    let those = |is_so: fn(&Foe) -> bool| {
+        let such = foes.iter().filter(move |(_, foe, _)| is_so(foe));
+        such.map(|(entity, ..)| entity).collect()
+    };
+    *alert = those(|foe| foe.alert);
+    *raised = those(|foe| foe.windup.is_some());
+    if let Some(shout) = shout
+        && *silence <= 0.0
+    {
+        cues.0.insert(shout);
+        *silence = SILENCES[*count % SILENCES.len()];
+        *count += 1;
     }
 }
 
@@ -275,7 +416,7 @@ fn hear_changes(session: Res<Session>, mut known: ResMut<Remembered>, mut cues: 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use emberfall_core::hero::{Class, Gender, Hero, Race};
+    use emberfall_core::hero::{Class, Hero, Race};
     use emberfall_core::places::PlaceId;
 
     /// What is heard when something changes about an adventure.

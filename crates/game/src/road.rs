@@ -155,16 +155,30 @@ fn accompany(
     land: Res<Land>,
     session: Res<Session>,
     foes: Query<(Entity, &Foe, &Transform), Without<Fellow>>,
-    mut fellows: Query<(&mut Fellow, &mut Actor, &mut Transform, Option<&mut Armed>)>,
+    mut fellows: Query<(
+        &mut Fellow,
+        &mut Actor,
+        &mut Transform,
+        &mut Visibility,
+        Option<&mut Armed>,
+    )>,
     mut strikes: MessageWriter<Strike>,
 ) {
     let dt = time.delta_secs();
     let hero = Vec2::from(session.position);
     let mut places: Vec<Vec2> = vec![];
-    for (mut fellow, mut actor, mut transform, armed) in &mut fellows {
+    for (mut fellow, mut actor, mut transform, mut visibility, armed) in &mut fellows {
         let at = transform.translation.truncate();
         fellow.cooldown -= dt;
-        if at.distance(hero) > LOST {
+        // They lie low in the boat and get out with the hero.
+        if session.aboard().is_some() {
+            visibility.set_if_neq(Visibility::Hidden);
+            actor.velocity = Vec2::ZERO;
+            continue;
+        }
+        let has_landed = *visibility == Visibility::Hidden;
+        visibility.set_if_neq(Visibility::Inherited);
+        if has_landed || at.distance(hero) > LOST {
             let (x, y) = tile_at(hero.x, hero.y);
             let (x, y) = tile_centre(land.free_near((x - 1, y)));
             transform.translation = standing_at(x, y).translation;
