@@ -27,6 +27,8 @@ const HOURS = [
   ["02", "You are the only one in the street.", "Nobody is out and every window is dark."],
   ["04", "Two windows are lit. Somebody has to be the first.", "Nobody is out. Two windows are lit."],
 ];
+/** The last version without the war. */
+const BEFORE_THE_WAR = "0.5.0";
 const RELEASES = "https://api.github.com/repos/janmarkuslanger/emberfall/releases";
 
 const find = (id) => document.getElementById(id);
@@ -63,7 +65,9 @@ async function offerNewest() {
     // The file of a new release is missing while it is being built.
     const files = (await answer.json()).flatMap((release) => release.assets);
     const newest = files.find((file) => file.name.endsWith(".dmg"));
-    if (newest) find("get").href = newest.browser_download_url;
+    if (!newest) return;
+    find("get").href = newest.browser_download_url;
+    find("soon").hidden = !newest.name.includes(BEFORE_THE_WAR);
   } catch (error) {
     console.error("The newest version cannot be found:", error);
   }
