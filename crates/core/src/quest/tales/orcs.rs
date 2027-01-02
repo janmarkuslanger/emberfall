@@ -67,7 +67,7 @@ pub const IRON_IN_THE_SURF: Quest = Quest {
             "A boat of orcs has landed below Eastwatch. Throw them back.",
             &[Fight(
                 "Defeat the landing party",
-                At(Eastwatch, (-6, -9)),
+                At(Eastwatch, (-2, -6)),
                 &[Orc, Orc, OrcArcher],
             )],
         ),
@@ -308,7 +308,7 @@ pub const TOMAS_RINGS_TWICE: Quest = Quest {
             "Those who are left gather for one more rush, at the gate of the village.",
             &[Fight(
                 "Hold the gate",
-                At(Hearthvale, (-3, -14)),
+                At(Hearthvale, (0, -11)),
                 &[OrcBerserker, OrcBerserker, OrcArcher, OrcShaman],
             )],
         ),

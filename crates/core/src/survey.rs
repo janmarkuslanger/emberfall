@@ -46,7 +46,7 @@ impl Survey {
     pub fn knows(&self, (x, y): (i32, i32)) -> bool {
         // A row can only be missing from an edited save.
         let row = usize::try_from(y).ok().and_then(|y| self.0.get(y));
-        let part = (0..ACROSS).contains(&x).then(|| (x / BITS) as usize);
+        let part = (0..ACROSS).contains(&x).then_some((x / BITS) as usize);
         let bits = row.zip(part).and_then(|(row, part)| row.get(part));
         bits.is_some_and(|bits| bits >> (x % BITS) & 1 == 1)
     }

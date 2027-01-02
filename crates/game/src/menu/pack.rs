@@ -5,6 +5,7 @@ use emberfall_core::coat::{COAT_PRICE, Coat};
 use emberfall_core::hero::Attribute;
 use emberfall_core::people::PersonId;
 
+use super::law::wanted;
 use super::pages::{Action, Page, SLOTS_IN_A_ROW, Slotted, Thing, View};
 use crate::controls::{Bindings, Control};
 use crate::remains::describe as name_of;
@@ -25,6 +26,9 @@ pub fn page(adventure: &Adventure) -> View {
     let mut view = contents(View::new("Pack", body), adventure);
     if let Some(coat) = hero.coat {
         view = view.note(format!("You wear a {}", describe(coat)));
+    }
+    for line in wanted(adventure) {
+        view = view.note(line);
     }
     if hero.hides > 0 {
         view = view.note(format!("Bear hides for a smith: {}", hero.hides));

@@ -28,12 +28,9 @@ impl PersonId {
         let person = self.info();
         // Whoever waits for the hero, hides or is held somewhere does not get much sleep.
         let is_restless = matches!(person.presence, Presence::During(..) | Presence::At(..));
-        // A gate is never left alone.
-        let is_on_guard = matches!(
-            self,
-            Runa | Einar | Saelith | Merryn | Dankmar | Kamila | Torhild | Aslaug
-        );
-        if is_restless || is_on_guard || self.keeps_an_inn() {
+        // Nor does the sea, and somebody has to count its sails.
+        let counts_sails = self == Aslaug;
+        if is_restless || self.guards_a_gate() || counts_sails || self.keeps_an_inn() {
             return None;
         }
         // Lamps, stars, the traffic of the desert and other people's locks belong to the night.
@@ -65,6 +62,21 @@ impl PersonId {
         } else {
             (21 + shift, 5 + shift)
         })
+    }
+
+    /// A gate is never left alone.
+    fn guards_a_gate(self) -> bool {
+        use PersonId::*;
+        matches!(
+            self,
+            Runa | Einar | Saelith | Merryn | Dankmar | Kamila | Torhild
+        )
+    }
+
+    /// Whether they belong to the watch of a city.
+    pub fn is_guard(self) -> bool {
+        use PersonId::*;
+        self.guards_a_gate() || matches!(self, Ansgar | Celan | Ermengard | Ivo)
     }
 
     /// Innkeepers sleep with one ear open.

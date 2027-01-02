@@ -80,7 +80,7 @@ pub const REINMAR: Person = soul(
     Male,
     Human,
     ThrallPits,
-    (0, 4),
+    (-4, -2),
     "Three hundred and four. Good. Nobody is missing.",
 )
 .present(During(QuestId::TheHandsInThePits, 1, 3));

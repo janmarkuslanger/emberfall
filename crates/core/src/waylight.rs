@@ -26,11 +26,12 @@ impl Adventure {
             .collect()
     }
 
-    /// The way to a city by waylight. `None` without a permit, from a boat, and to a city that the
+    /// The way to a city by waylight. `None` without a permit, from a boat or a cell, and to a city that the
     /// hero is in or has never entered.
     pub fn way_by_light(&self, city: PlaceId) -> Option<Portal> {
         let is_possible = self.has_waylight_permit()
             && self.aboard().is_none()
+            && self.prisoner_of().is_none()
             && self.has_entered(city)
             && self.area.place() != Some(city);
         let (to, (x, y)) = refuge(city);

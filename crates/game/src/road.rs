@@ -214,9 +214,12 @@ fn accompany(
             continue;
         }
         let mettle = fellow.who.mettle();
+        let is_decent = !matches!(fellow.who, Who::Beast(_));
         let foe = foes
             .iter()
             .filter(|(_, foe, _)| foe.alert && foe.running.is_none())
+            // People with a name of their own do not lay hands on a town.
+            .filter(|(_, foe, _)| !is_decent || !foe.kind.is_townsfolk())
             .map(|(entity, _, place)| (entity, place.translation.truncate()))
             .filter(|(_, place)| mettle.is_some() && place.distance(hero) < EAGER)
             .min_by(|a, b| at.distance(a.1).total_cmp(&at.distance(b.1)));

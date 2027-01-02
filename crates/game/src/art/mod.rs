@@ -87,6 +87,16 @@ fn fallen(foe: FoeKind) -> Canvas {
     }
 }
 
+/// Somebody lying unconscious: a person, or a guard without a name. There are few of them, so they
+/// are only drawn when they are needed.
+pub fn knocked_out(person: Option<PersonId>) -> Image {
+    let look = person.map(Look::of_person);
+    let look = look.or_else(|| Look::of_foe(FoeKind::Guard));
+    look.map_or_else(Image::default, |look| {
+        people::knocked_out(&look).into_figure()
+    })
+}
+
 #[derive(Resource)]
 pub struct Art {
     pub foes: HashMap<FoeKind, Poses>,

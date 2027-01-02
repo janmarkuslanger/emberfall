@@ -162,6 +162,9 @@ fn validate(adventure: &Adventure) -> Result<(), &'static str> {
     if adventure.aboard().is_some() && adventure.area != AreaId::Outdoors {
         return Err("the hero sits in a boat on dry land");
     }
+    if !adventure.record.is_valid() {
+        return Err("the list of a watch is not in order");
+    }
     if !adventure.area.is_valid() {
         return Err("the hero is in a place that does not exist");
     }

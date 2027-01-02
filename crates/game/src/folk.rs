@@ -4,6 +4,7 @@ use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use emberfall_core::daytime::Bedding;
 use emberfall_core::hero::BLESSING_POINTS;
+use emberfall_core::law::Crime;
 use emberfall_core::people::PersonId;
 use emberfall_core::places::{PlaceId, PlaceKind};
 use emberfall_core::quest::{Deed, QuestId, Task};
@@ -23,6 +24,7 @@ use crate::player::{HALF_WIDTH, Player};
 use crate::routines::{self, Commute};
 use crate::terrain::Picked;
 use crate::travel::Journey;
+use crate::watch::{Trouble, small_talk};
 use crate::{Dice, Land, Play, Scene, Session};
 
 /// Enough to talk across a counter.
@@ -64,6 +66,14 @@ pub enum Interactable {
     Horse,
     /// Somewhere to lie down.
     Rest(Bedding),
+    /// Somebody who was knocked out.
+    Unconscious(PersonId),
+    /// A guard without a name, and a number that decides what they say.
+    Guard(usize),
+    /// A guard who fights, and the city they do it for.
+    Surrender(PlaceId),
+    /// The door of a cell, seen from the inside.
+    Cell,
 }
 
 /// Rises for the seconds that are left and is gone.
@@ -212,6 +222,7 @@ fn interact(
     mut toasts: ResMut<Toasts>,
     mut picked: ResMut<Picked>,
     mut journey: ResMut<Journey>,
+    mut trouble: ResMut<Trouble>,
 ) {
     let hero = player.translation.truncate();
     let nearest = things
@@ -234,7 +245,8 @@ fn interact(
         .min_by(|a, b| {
             let rank = |thing: &Interactable| match thing {
                 Interactable::Rest(_) => 3,
-                Interactable::Resident(_) | Interactable::Horse => 2,
+                Interactable::Resident(_) | Interactable::Guard(_) | Interactable::Horse => 2,
+                Interactable::Surrender(_) => 1,
                 Interactable::Remains(id) => {
                     session.body(*id).is_some_and(|body| body.is_searched) as u8
                 }
@@ -298,7 +310,13 @@ fn interact(
                 session.body(id).map_or("", |body| body.name())
             )
         }
-        Interactable::Resident(_) => "Talk".into(),
+        Interactable::Resident(_) | Interactable::Guard(_) => "Talk".into(),
+        Interactable::Unconscious(person) => {
+            let person = person.info();
+            format!("Look at {}, {}", person.name, person.role)
+        }
+        Interactable::Surrender(_) => "Lower your weapon".into(),
+        Interactable::Cell => "Look at the lock".into(),
         Interactable::FrostBloom(_) => "Pick frost bloom".into(),
         Interactable::AppleTree(_) => "Pick apples".into(),
         Interactable::Horse if session.hero.apples > 0 => "Give the horse an apple".into(),
@@ -322,7 +340,18 @@ fn interact(
         Interactable::Door(_) if is_locked && !can_pick => {
             toasts.push("The door is locked. You knock, and nothing stirs");
         }
-        Interactable::Door(portal) => journey.begin(portal),
+        Interactable::Door(portal) => {
+            if let Some(place) = portal.to.place().filter(|_| is_locked) {
+                trouble.crimes.push((Crime::BreakingIn, place));
+            }
+            journey.begin(portal);
+        }
+        Interactable::Unconscious(person) => menu.open(Page::Unconscious(person)),
+        Interactable::Surrender(city) => menu.open(Page::Arrest(city)),
+        Interactable::Cell => menu.open(Page::Cell),
+        Interactable::Guard(pick) => {
+            toasts.push(format!("Guard: \"{}\"", small_talk(pick)));
+        }
         Interactable::Boat(harbour) => {
             if session.aboard().is_some() {
                 session.go_ashore(&land);
@@ -363,6 +392,7 @@ fn interact(
             Some(spoils) => {
                 show(&art.open_chest);
                 commands.entity(entity).remove::<Interactable>();
+                trouble.crimes.push((Crime::Strongbox, place));
                 for spoil in spoils {
                     toasts.found(spoil);
                 }

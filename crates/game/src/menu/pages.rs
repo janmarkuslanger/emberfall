@@ -12,7 +12,7 @@ use emberfall_core::remains::Trophy;
 use emberfall_core::skill::SkillId;
 use emberfall_core::weapon::WeaponId;
 
-use super::{dialogue, guilds, pack, quest_log, rest, skills};
+use super::{dialogue, guilds, law, pack, quest_log, rest, skills};
 use crate::controls::{Bindings, Control};
 use crate::settings::Settings;
 use crate::storage::Slot;
@@ -29,9 +29,21 @@ pub enum Page {
     Create(Slot),
     /// Shows who is in a slot.
     Hero(Slot),
+    /// Asks which hero to delete.
+    ChooseDelete,
     ConfirmDelete(Slot),
     Pause,
     Dead,
+    /// The hero has lost against people from a town. The watch of a city takes over.
+    Beaten(PlaceId),
+    /// The watch of a city wants something from the hero.
+    Arrest(PlaceId),
+    /// Locked up.
+    Cell,
+    /// Asks whether the hero really wants to attack somebody.
+    Attack(PersonId),
+    /// Somebody who was knocked out.
+    Unconscious(PersonId),
     Pack,
     Skills,
     /// One skill, with everything it can become.
@@ -149,12 +161,25 @@ pub enum Action {
     Learn(PersonId),
     Deepen(SkillId),
     Steal(PersonId),
+    /// Empties the pockets of somebody who was knocked out.
+    Rob(PersonId),
+    Attack(PersonId),
+    /// Pays the watch of a city what the hero owes.
+    PayFine(PlaceId),
+    /// Lets the thieves' guild take care of it.
+    Bribe(PlaceId),
+    /// Raises a hand against the watch of a city.
+    Resist(PlaceId),
+    GoToCell(PlaceId),
+    SitItOut,
+    BreakOut,
     Train(PersonId),
     ChangeMusic,
     ChangeSounds,
     ToggleFullscreen,
     ToggleMinimap,
     ToggleQuestList,
+    ToggleAutosave,
     ResetKeys,
 }
 
@@ -351,6 +376,7 @@ pub fn front_page(
     match page {
         Page::Create(slot) => create(*slot, draft),
         Page::Hero(slot) => hero(*slot, &read(*slot)),
+        Page::ChooseDelete => choose_delete(read),
         Page::ConfirmDelete(slot) => {
             let name = match read(*slot) {
                 Ok(Some(saved)) => saved.hero.name,
@@ -376,15 +402,41 @@ fn title(read: impl Fn(Slot) -> Saved) -> View {
         "EMBERFALL",
         "Snow falls on old stones. Something stirs above them.",
     );
+    let mut is_any_taken = false;
+    let mut view = Slot::ALL
+        .into_iter()
+        .fold(view, |view, slot| match occupant(&read(slot)) {
+            Some(name) => {
+                is_any_taken = true;
+                view.row(name, Action::Open(Page::Hero(slot)))
+            }
+            None => view.row("- New hero -", Action::Open(Page::Create(slot))),
+        });
+    if is_any_taken {
+        view = view.row("Delete a hero", Action::Open(Page::ChooseDelete));
+    }
+    view.row("Settings", Action::Open(Page::Settings))
+        .row("Quit", Action::Exit)
+}
+
+fn choose_delete(read: impl Fn(Slot) -> Saved) -> View {
+    let view = View::new("Delete a Hero", "Who shall be forgotten?");
     Slot::ALL
         .into_iter()
-        .fold(view, |view, slot| match read(slot) {
-            Ok(Some(saved)) => view.row(summary(&saved.hero), Action::Open(Page::Hero(slot))),
-            Ok(None) => view.row("- New hero -", Action::Open(Page::Create(slot))),
-            Err(_) => view.row("Unreadable save", Action::Open(Page::Hero(slot))),
+        .fold(view, |view, slot| match occupant(&read(slot)) {
+            Some(name) => view.row(name, Action::Open(Page::ConfirmDelete(slot))),
+            None => view,
         })
-        .row("Settings", Action::Open(Page::Settings))
-        .row("Quit", Action::Exit)
+        .row("Back", Action::Open(Page::Title))
+}
+
+/// How a list names what is in a slot, or `None` if the slot is empty.
+fn occupant(saved: &Saved) -> Option<String> {
+    match saved {
+        Ok(Some(saved)) => Some(summary(&saved.hero)),
+        Ok(None) => None,
+        Err(_) => Some("Unreadable save".into()),
+    }
 }
 
 fn summary(hero: &Hero) -> String {
@@ -491,6 +543,10 @@ fn choices(settings: &Settings, back: Page) -> View {
             Action::ToggleQuestList,
         )
         .row("Keys", Action::Open(Page::Keys))
+        .row(
+            format!("Autosave:  {}", on_or_off(settings.autosave)),
+            Action::ToggleAutosave,
+        )
         .row("Back", Action::Open(back))
 }
 
@@ -554,6 +610,11 @@ pub fn world_page(
         .row("Wake up in the nearest village", Action::Revive)
         .row("Load the last save", Action::Reload)
         .row("Leave to title", Action::LeaveToTitle),
+        Page::Beaten(city) => law::beaten(*city),
+        Page::Arrest(city) => law::arrest(*city, adventure),
+        Page::Cell => law::locked_up(adventure),
+        Page::Attack(person) => law::attack(*person, adventure),
+        Page::Unconscious(person) => law::unconscious(*person, adventure),
         Page::Pack => pack::page(adventure),
         Page::Skills => skills::page(adventure),
         Page::Skill(skill) => skills::skill(*skill, adventure),
@@ -602,6 +663,7 @@ pub fn world_page(
         | Page::Title
         | Page::Create(_)
         | Page::Hero(_)
+        | Page::ChooseDelete
         | Page::ConfirmDelete(_) => View::new(
             "Paused",
             "Bows and magic aim at the nearest foe; the mouse aims blades.\nAttack with the left mouse button or your key for it.",
@@ -702,6 +764,20 @@ mod tests {
     }
 
     #[test]
+    fn the_title_offers_to_delete_whoever_is_there() {
+        let choose = Action::Open(Page::ChooseDelete);
+        let confirm = Action::Open(Page::ConfirmDelete(Slot::ALL[0]));
+        assert!(!offers(&front(Page::Title, Ok(None)), &choose));
+        assert!(!offers(&front(Page::ChooseDelete, Ok(None)), &confirm));
+        for taken in [Ok(Some(adventure())), Err("damaged".into())] {
+            assert!(offers(&front(Page::Title, taken.clone()), &choose));
+            let view = front(Page::ChooseDelete, taken);
+            assert!(offers(&view, &confirm));
+            assert!(offers(&view, &Action::Open(Page::Title)));
+        }
+    }
+
+    #[test]
     fn a_hero_needs_a_name() {
         let slot = Slot::ALL[0];
         let mut draft = Draft::default();
@@ -765,6 +841,11 @@ mod tests {
         let mut pages = vec![
             Page::Pause,
             Page::Dead,
+            Page::Beaten(PlaceId::Saltmere),
+            Page::Arrest(PlaceId::Saltmere),
+            Page::Cell,
+            Page::Attack(PersonId::Bram),
+            Page::Unconscious(PersonId::Bram),
             Page::Pack,
             Page::Skills,
             Page::Journal,

@@ -6,6 +6,7 @@ use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use emberfall_core::daytime::Daytime;
 use emberfall_core::foe::{FoeKind, Tactic};
+use emberfall_core::hero::Hero;
 use emberfall_core::people::PersonId;
 use emberfall_core::places::{PlaceId, PlaceKind};
 use emberfall_core::quest::{Outcome, QuestId};
@@ -56,6 +57,9 @@ pub struct Foe {
     pub hunting: bool,
     /// Whether it is after the hero.
     pub alert: bool,
+    /// Where to go first when something stands between it and the hero. Only people from a town
+    /// know their way around.
+    pub detour: Option<Vec2>,
     home: Vec2,
     cooldown: f32,
     pub windup: Option<f32>,
@@ -80,7 +84,9 @@ impl Foe {
             push: Vec2::ZERO,
             flinch: 0.0,
             hunting: false,
-            alert: false,
+            // People from a town only are foes because they have a reason.
+            alert: kind.is_townsfolk(),
+            detour: None,
             home,
             cooldown: 0.5,
             windup: None,
@@ -132,6 +138,8 @@ pub enum Origin {
     Roaming,
     /// Waits for the hero because of a task of a quest.
     Quest(QuestId, usize),
+    /// Lives there, and has had enough of the hero.
+    Town,
 }
 
 /// Places whose garrison is currently in the world.
@@ -169,7 +177,7 @@ fn weapon_of(foe: FoeKind) -> Option<WeaponId> {
         FoeKind::Orc => WeaponId::RustySword,
         FoeKind::OrcArcher => WeaponId::CrookedBow,
         FoeKind::FenWitch | FoeKind::OrcShaman => WeaponId::CrackedStaff,
-        FoeKind::TurnedBlade => WeaponId::SteelSword,
+        FoeKind::TurnedBlade | FoeKind::Guard => WeaponId::SteelSword,
         FoeKind::TurnedArcher => WeaponId::HuntingBow,
         FoeKind::TurnedMage => WeaponId::EmberStaff,
         FoeKind::Wolf
@@ -179,7 +187,9 @@ fn weapon_of(foe: FoeKind) -> Option<WeaponId> {
         | FoeKind::FrostTroll
         | FoeKind::Dragon
         | FoeKind::Drowned
-        | FoeKind::EmberFiend => return None,
+        | FoeKind::EmberFiend
+        // Bare fists.
+        | FoeKind::Citizen => return None,
     })
 }
 
@@ -197,6 +207,11 @@ pub fn scale_of(foe: FoeKind) -> f32 {
     }
 }
 
+/// How much stronger people are who have heard of the hero.
+fn match_for(hero: &Hero) -> f32 {
+    1.0 + 0.08 * (hero.level - 1) as f32
+}
+
 pub fn spawn_foe(
     commands: &mut Commands,
     art: &Art,
@@ -208,7 +223,8 @@ pub fn spawn_foe(
 ) -> Entity {
     // Somebody who has watched the hero fight is a match for them, whatever the land is like.
     let peril = match person {
-        Some(_) => 1.0 + 0.08 * (session.hero.level - 1) as f32,
+        Some(_) => match_for(&session.hero),
+        None if kind.is_townsfolk() => match_for(&session.hero),
         None => {
             let roams_by_night = origin == Origin::Roaming && session.daytime() == Daytime::Night;
             let share = if roams_by_night { NIGHT_PERIL } else { 1.0 };
@@ -359,7 +375,7 @@ fn send_roamers(
     }
 }
 
-fn fight(
+pub fn fight(
     mut commands: Commands,
     time: Res<Time>,
     land: Res<Land>,
@@ -416,7 +432,20 @@ fn fight(
             if left - dt <= 0.0 {
                 foe.windup = None;
                 foe.cooldown = stats.interval;
-                strike(&mut commands, &art, &foe, &transform, hero, &mut wounds);
+                let court = match foe.person {
+                    _ if !foe.kind.is_townsfolk() => None,
+                    Some(person) => person.info().home.court(),
+                    None => session.court(),
+                };
+                strike(
+                    &mut commands,
+                    &art,
+                    &foe,
+                    &transform,
+                    hero,
+                    court,
+                    &mut wounds,
+                );
             }
         } else if foe.alert {
             let in_reach = match stats.tactic {
@@ -433,7 +462,9 @@ fn fight(
                     }
                     Tactic::Ranged | Tactic::Caster(_) if in_reach => Vec2::ZERO,
                     _ if distance < stats.reach * 0.7 => Vec2::ZERO,
-                    _ => direction,
+                    _ => foe
+                        .detour
+                        .map_or(direction, |next| (next - at).normalize_or_zero()),
                 } * stats.speed;
             }
         } else if at.distance(foe.home) > 60.0 {
@@ -493,6 +524,7 @@ fn strike(
     foe: &Foe,
     transform: &Transform,
     hero: Vec2,
+    court: Option<PlaceId>,
     wounds: &mut MessageWriter<Wound>,
 ) {
     let stats = foe.stats();
@@ -535,6 +567,7 @@ fn strike(
             wounds.write(Wound {
                 damage: stats.damage,
                 push: direction * 110.0,
+                court,
             });
         }
         Tactic::Melee | Tactic::Dragon => {}

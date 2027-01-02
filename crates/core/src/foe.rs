@@ -29,6 +29,10 @@ pub enum FoeKind {
     TurnedBlade,
     TurnedArcher,
     TurnedMage,
+    /// Somebody whom the hero has attacked in the street. They keep their own name and face, too.
+    Citizen,
+    /// The watch of a city.
+    Guard,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,7 +74,7 @@ pub struct Foe {
 }
 
 impl FoeKind {
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 25] = [
         Self::Wolf,
         Self::Bandit,
         Self::BanditArcher,
@@ -94,6 +98,8 @@ impl FoeKind {
         Self::TurnedBlade,
         Self::TurnedArcher,
         Self::TurnedMage,
+        Self::Citizen,
+        Self::Guard,
     ];
 
     pub fn stats(self) -> Foe {
@@ -139,6 +145,29 @@ impl FoeKind {
                 interval: 1.5,
                 tactic: Tactic::Caster(Element::Fire),
                 ..turned
+            },
+            // Hardly anything is learned from beating them.
+            Self::Citizen => Foe {
+                name: "Citizen",
+                health: 42.0,
+                damage: 5.0,
+                speed: 66.0,
+                sight: 130.0,
+                interval: 1.3,
+                xp: 2,
+                ..melee
+            },
+            // Slower than a hero who runs for it, but not by much.
+            Self::Guard => Foe {
+                name: "City Guard",
+                health: 120.0,
+                damage: 12.0,
+                speed: 92.0,
+                sight: 170.0,
+                reach: 23.0,
+                interval: 1.1,
+                xp: 5,
+                ..melee
             },
             Self::Wolf => Foe {
                 name: "Wolf",
@@ -265,7 +294,6 @@ impl FoeKind {
                 xp: 28,
                 gold: 11,
                 tactic: Tactic::Ranged,
-                ..melee
             },
             Self::OrcShaman => Foe {
                 name: "Orc Shaman",
@@ -279,7 +307,6 @@ impl FoeKind {
                 xp: 42,
                 gold: 18,
                 tactic: Tactic::Caster(Element::Fire),
-                ..melee
             },
             Self::OrcBerserker => Foe {
                 name: "Orc Berserker",
@@ -406,13 +433,20 @@ impl FoeKind {
             | Self::Warlord
             | Self::TurnedBlade
             | Self::TurnedArcher
-            | Self::TurnedMage => Nature::Person,
+            | Self::TurnedMage
+            | Self::Citizen
+            | Self::Guard => Nature::Person,
             Self::Wight
             | Self::BarrowKing
             | Self::Drowned
             | Self::EmberFiend
             | Self::CinderLord => Nature::Unnatural,
         }
+    }
+
+    /// Whether it is somebody from a town. They are only ever knocked out.
+    pub fn is_townsfolk(self) -> bool {
+        matches!(self, Self::Citizen | Self::Guard)
     }
 
     /// Named foes exist once and stay dead.
@@ -427,5 +461,21 @@ impl FoeKind {
                 | Self::CinderLord
                 | Self::Warlord
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn beating_people_from_a_town_teaches_hardly_anything() {
+        let least = FoeKind::ALL.into_iter().filter(|foe| !foe.is_townsfolk());
+        let least = least.map(|foe| foe.stats().xp).min().unwrap();
+        for foe in [FoeKind::Citizen, FoeKind::Guard] {
+            let stats = foe.stats();
+            assert!((1..least / 2).contains(&stats.xp), "{foe:?}");
+            assert_eq!(stats.gold, 0);
+        }
     }
 }

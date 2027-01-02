@@ -1,7 +1,7 @@
 //! Rooms behind doors, drawn as plans with north at the top.
 //!
-//! `#` wall, `.` floor, `D` door. Furniture that covers several tiles is marked at its
-//! south-west corner.
+//! `#` wall, `.` floor, `D` door, `i` the door of a cell. Furniture that covers several tiles is
+//! marked at its south-west corner.
 
 use super::*;
 use crate::guild::GuildId;
@@ -98,17 +98,17 @@ fn plan(building: BuildingId) -> Plan {
             "########D#########",
         ],
         PropKind::Barracks => &[
-            "################",
-            "#W.W.W..H..W.W.#",
-            "#..............#",
-            "#B.B.B....B.B.B#",
-            "#..............#",
-            "#..............#",
-            "#B.B.B....B.B.B#",
-            "#..............#",
-            "#.....tT.t.....#",
-            "#x............b#",
-            "#######D########",
+            "######################",
+            "#W.W.W..H..W.W.#######",
+            "#..............##...b#",
+            "#B.B.B....B.B.B##k...#",
+            "#..............##....#",
+            "#..............##IiII#",
+            "#B.B.B....B.B.B#.....#",
+            "#....................#",
+            "#.....tT.t.....#.....#",
+            "#x............b#x...x#",
+            "#######D##############",
         ],
         PropKind::Temple => &[
             "###############",
@@ -264,6 +264,9 @@ fn furniture(mark: char) -> Option<PropKind> {
         'b' => PropKind::Barrel,
         'x' => PropKind::Crate,
         'h' => PropKind::Haystack,
+        'I' | 'i' => PropKind::Bars,
+        // The bed of a prisoner, where nobody else wants to sleep.
+        'k' => PropKind::Bed,
         _ => return None,
     })
 }
@@ -282,6 +285,12 @@ pub fn entry(building: BuildingId) -> (i32, i32) {
     marks(plan(building))
         .find(|(mark, _)| *mark == 'D')
         .map_or((MARGIN + 1, MARGIN + 1), |(_, (x, y))| (x, y + 1))
+}
+
+/// The barred door of the cell in a building, if it has one. The cell is to the north of it.
+pub fn cell_door(building: BuildingId) -> Option<(i32, i32)> {
+    let mut marks = marks(plan(building));
+    marks.find(|(mark, _)| *mark == 'i').map(|(_, tile)| tile)
 }
 
 /// The tiles of the beds in a building.

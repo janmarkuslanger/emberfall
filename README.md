@@ -28,10 +28,23 @@ far away; N puts the map away.
 Farms have horses, and orchards with apples to pick; apple trees also grow wild in the meadows. Apples
 heal a little, and horses like them.
 
+## The war
+
+Orcs come over the sea and mean to stay. They have five camps on the coasts of the old country, and a dragon
+flies ahead of them. Every now and then, when you have walked far enough through the open country, a boat of
+them finds you; the more experienced you are, the more of them there are. That goes on until their warlord
+is dead.
+
+Their own land lies overseas in the east and is about half as large as the old one: the Red Shore, the
+Stumplands, where a forest was turned into ships, the Forgelands and the Howling Ridge. There are no foes
+more dangerous. Near the pier at Landfall lies Lastanchor, a village of people who have got away; its smith
+trades, and whoever falls over there wakes up there.
+
 ## The sea
 
-Four harbours have a boat: Saltmere Quay in the east, Gull's Landing beyond Greywater, Dhow Harbour in the
-Sunscar and Icebreak Landing in the far north. Get in with E, steer with the keys for walking and
+Six harbours have a boat: Saltmere Quay in the east, Gull's Landing beyond Greywater, Dhow Harbour in the
+Sunscar, Icebreak Landing in the far north, Eastwatch beyond Ironmoor, from where one crosses to the orcs,
+and Landfall on their side. Get in with E, steer with the keys for walking and
 step ashore with E wherever there is land. The boat waits where you left it, and the map shows it. If
 you come back to its harbour without it, somebody has rowed it home. Companions come along.
 
@@ -58,15 +71,15 @@ not reach a boat, and it does not work while something is after you.
 
 ## Quests
 
-There are more than 210 quests, and every city has its own. Some are short: kill, fetch, deliver. Others are
+There are more than 230 quests, and every city has its own. Some are short: kill, fetch, deliver. Others are
 investigations: question witnesses, search huts, woods and caves, read what you find and decide how
 it ends. Decisions lead to different endings, and some of them change who is still around
 afterwards.
 
 - Every new hero comes back from the dead. How that happened is told once, in half a minute, before the
   game begins; it cannot be skipped.
-- The main story begins in Hearthvale, on the morning after something huge flew over it, and runs
-  on to level 30. Its first quest teaches the game and shows the keys on the way. The
+- The main story begins in Hearthvale, just after orcs have attacked it with a dragon ahead of them. It
+  leads to the dragon, to the camps on the coast and over the sea to the warlord, at level 28. Its first quest teaches the game and shows the keys on the way. The
   quest log and the display in the top right corner say with whom the story goes on.
 - **!** above somebody means a new quest, **?** that a quest needs them. Some people call out to you as
   you pass. Some only trust a hero of a certain level.
@@ -75,7 +88,8 @@ afterwards.
 - In the far countries, more than twenty quests begin without anybody asking: with a letter on a body, a dead
   rider by the wayside, a skull with fresh paint. Look at what gives off a faint light, and search
   the fallen. Some strangers in the cities have heard of such things.
-- Long quests wait for heroes from level 12 on. Some of them tell what came of slaying the wyrm.
+- Long quests wait for heroes from level 12 on. Six of them tell what the wyrm had
+  been guarding before the orcs put a collar on it.
   Their foes are far stronger than what roams the land.
 - Not everybody who is kind to you is a friend. Some turn on you, and there are hints for those who look
   closely.
@@ -97,6 +111,27 @@ who have never made a rope. Each has a line of quests that are done one after an
 you a member, every further one raises your rank, and each rank makes you a little better at what the
 guild does. You can belong to all of them. The quest log leads to a page that shows where you stand and
 what comes next.
+
+## Crime and the watch
+
+Breaking into a house or a strongbox is a crime when somebody who is awake sees it, and so is going
+through the pockets of the unconscious. Whoever catches your hand in their purse calls for the watch in
+any case, and so does whoever you attack. Every city keeps its own list and answers for the villages
+around it; in the wilds, nobody does. What you owe is shown below the clock and sinks a little every day.
+
+Guards walk the streets of the cities. If you owe a little, they stop you: pay, go with them or resist.
+If you owe a lot, they draw their swords on sight and traders sell you nothing, but you can still walk up
+to a guard and give yourself up. The cell costs one to three days and whatever you have practised since an
+attribute last rose, and leaves you with a clean list. Somebody who can pick locks can also leave early.
+Named guards, such as those at the gates, take your gold as well.
+
+Weapons never hit bystanders. To attack somebody, talk to them and choose it below the farewell; the game
+asks once more. Nobody dies of it: whoever loses lies there for two minutes and then goes on with their
+day, and if it is you, you wake up in the cell. There is hardly any experience in it. Children cannot be
+attacked.
+
+The ropemakers make a bounty disappear for less than it says, and for even less with every rank. They do
+not do that for five days after you have knocked down somebody who is not a guard.
 
 ## Run
 
@@ -195,8 +230,8 @@ bears. It works or the beast tears itself loose; the weaker the beast and the hi
 better the chance. A tamed beast follows you everywhere and fights at your side until you tame
 another one.
 
-A theft works or it does not. If it fails, that person is careful until the next day; if it works,
-their pockets are empty for good. Children are left alone.
+A theft works or it does not. If it fails, that person is careful until the next day and, unless they were
+asleep, calls for the watch; if it works, their pockets are empty for good. Children are left alone.
 
 Trails that leave the roads show as gaps between the trees. They lead to places worth finding.
 
@@ -226,21 +261,26 @@ and applies to every hero.
 Whatever you would talk to, open or pick with E has a bright outline.
 
 Bows, magic and mages aim at the nearest foe in sight, marked by a ring on the ground. Every kind
-of country, cities, villages, houses, caves and ruins have music of their own. Foes call out when
+of country, cities, villages, houses, caves, ruins and the land of the orcs have music of their own. Foes call out when
 they notice you, and in a fight somebody shouts now and then. All sounds are made in code, like the music.
 
 **Settings** in the title or pause menu sets the volume of music and sounds and turns full screen, the
-small map and the quest list on and off. The choice is kept in `settings.json` beside the saves and
+small map, the quest list and autosave on and off. The choice is kept in `settings.json` beside the saves and
 applies to every hero.
 
 Menus work with the mouse, with the arrow keys and Enter, or with the keys for walking and E, so the
-left hand can stay on WASD. After creating a hero, the game does not save on its own;
-closing the window discards progress since the last save.
+left hand can stay on WASD.
 
 ## Heroes and saves
 
 The title screen has six slots, each with a hero and a world of their own, so several runs can
-exist side by side. A new hero is saved on creation; deleting one asks first.
+exist side by side. A new hero is saved on creation. **Delete a hero** on the title
+screen, or **Delete** on the page of a hero, removes one after asking.
+
+The game saves on its own when the hero arrives somewhere (through a door, after sleeping), when a
+quest ends, once a minute and on quitting. It waits while something is after the hero, except on
+quitting, and never saves a fallen one. This writes to the same slot as saving by hand. Who wants to
+go back to their own saves can turn **Autosave** off in the settings.
 
 Every slot is a versioned JSON file, `hero-1.json` to `hero-6.json`, in
 `~/Library/Application Support/emberfall` on macOS, `$XDG_DATA_HOME/emberfall` (or

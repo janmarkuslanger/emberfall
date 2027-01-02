@@ -1,4 +1,4 @@
-//! What the player has chosen about sound and the window. It applies to every hero.
+//! What the player has chosen about sound, the window and saving. It applies to every hero.
 
 use bevy::prelude::*;
 use bevy::window::{MonitorSelection, PrimaryWindow, WindowMode};
@@ -57,6 +57,8 @@ pub struct Settings {
     pub minimap: bool,
     /// Whether the quests that are not followed are listed below the one that is.
     pub quest_list: bool,
+    /// Whether the hero is also saved without being asked.
+    pub autosave: bool,
 }
 
 impl Default for Settings {
@@ -67,6 +69,7 @@ impl Default for Settings {
             fullscreen: false,
             minimap: true,
             quest_list: true,
+            autosave: true,
         }
     }
 }

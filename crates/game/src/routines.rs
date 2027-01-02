@@ -1,6 +1,6 @@
 //! People come and go with the quests they belong to and with the hours of the day.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
@@ -37,6 +37,10 @@ enum State {
 /// Marks a sleeping figure.
 #[derive(Component)]
 pub struct Dreamer;
+
+/// Somebody whom the hours of the day do not concern: they fight, or they lie unconscious.
+#[derive(Component)]
+pub struct Occupied;
 
 /// On the way from or to bed.
 #[derive(Component)]
@@ -160,7 +164,8 @@ pub fn gather(
     lodging: Res<Lodging>,
     player: Single<&Transform, With<Player>>,
     mut last: Local<f32>,
-    figures: Query<(Entity, &Soul, &Transform, Has<Dreamer>, Has<Commute>)>,
+    figures: Query<(Entity, &Soul, &Transform, Has<Dreamer>, Has<Commute>), Without<Occupied>>,
+    occupied: Query<&Soul, With<Occupied>>,
 ) {
     let hero = player.translation.truncate();
     let hour = session.hour();
@@ -171,7 +176,12 @@ pub fn gather(
         .iter()
         .map(|(entity, soul, at, dreams, walks)| (*soul, (entity, at, dreams, walks)))
         .collect();
+    let occupied: HashSet<_> = occupied.iter().copied().collect();
     for soul in Soul::all(&land) {
+        let is_out = |soul| matches!(soul, Soul::Person(person) if session.is_knocked_out(person));
+        if occupied.contains(&soul) || is_out(soul) {
+            continue;
+        }
         let now = soul.state(hour, &session, &land, &lodging);
         let figure = known.get(&soul);
         let is_settled = match (figure, now) {
@@ -223,6 +233,31 @@ pub fn gather(
             }
         }
     }
+}
+
+/// Sends somebody from where they have no business to be to where they belong at this hour.
+pub fn send_home(
+    commands: &mut Commands,
+    art: &Art,
+    session: &Session,
+    land: &AreaMap,
+    lodging: &Lodging,
+    person: PersonId,
+    at: Vec2,
+) {
+    let soul = Soul::Person(person);
+    let now = soul.state(session.hour(), session, land, lodging);
+    let from = tile_at(at.x, at.y);
+    // Whoever does not find the way is put there.
+    let way = soul.wing(land, now, from);
+    let Some(way) = way.and_then(|goal| land.path(from, goal)) else {
+        return;
+    };
+    let way = way.into_iter().rev();
+    let way = way.map(|tile| tile_centre(tile).into()).collect();
+    let leaves = !matches!(now, State::Up(_));
+    let figure = stand(commands, art, soul, from, from);
+    commands.entity(figure).insert(Commute { way, leaves });
 }
 
 fn stand(
@@ -307,11 +342,16 @@ fn lay_down(commands: &mut Commands, art: &Art, soul: Soul, berth: Berth, tile: 
     if let Soul::Person(person) = soul {
         figure.insert(Interactable::Sleeper(person));
     }
-    figure.with_child((
+    figure.with_child(snore(top + 4.0));
+}
+
+/// What is heard from somebody whose head is that far above the ground.
+pub fn snore(height: f32) -> impl Bundle {
+    (
         label(FontWeight::NORMAL, 36.0, Color::srgba(0.8, 0.86, 1.0, 0.8)),
-        Transform::from_xyz(9.0, top + 4.0, 1.0).with_scale(Vec3::splat(0.22)),
+        Transform::from_xyz(9.0, height, 1.0).with_scale(Vec3::splat(0.22)),
         Snore,
-    ));
+    )
 }
 
 /// The letters above a sleeper.

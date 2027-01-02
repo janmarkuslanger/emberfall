@@ -234,7 +234,16 @@ impl Look {
         };
         Some(match foe {
             // Drawn as the person they are; this is for nobody in particular.
-            FoeKind::TurnedBlade | FoeKind::TurnedArcher | FoeKind::TurnedMage => outlaw,
+            FoeKind::TurnedBlade
+            | FoeKind::TurnedArcher
+            | FoeKind::TurnedMage
+            | FoeKind::Citizen => outlaw,
+            FoeKind::Guard => Self {
+                cloth: STEEL,
+                trim: [120, 48, 44],
+                headgear: Headgear::Helm,
+                ..outlaw
+            },
             FoeKind::Bandit => Self {
                 cloth: [104, 76, 52],
                 trim: [60, 44, 36],
@@ -362,6 +371,11 @@ pub fn bedded_down(look: &Look) -> Canvas {
     c.rect(10, 5, 13, 3, shade(blanket, 1.2));
     c.rect(9, 2, 1, 14, shade(blanket, 1.35));
     c
+}
+
+/// Somebody who did not choose where they sleep.
+pub fn knocked_out(look: &Look) -> Canvas {
+    dreaming(look).turned()
 }
 
 /// With closed eyes and nothing on their head.

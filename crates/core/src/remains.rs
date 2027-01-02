@@ -360,7 +360,8 @@ mod tests {
     #[test]
     fn there_is_something_on_everyone_and_every_beast() {
         let mut dice = Rng::new(9);
-        for foe in FoeKind::ALL {
+        // People from a town are only knocked out, and nobody searches their remains.
+        for foe in FoeKind::ALL.into_iter().filter(|foe| !foe.is_townsfolk()) {
             let adventure = adventure(Class::Mage);
             for _ in 0..30 {
                 assert!(!adventure.spoils_of(foe, 1.0, &mut dice).is_empty());

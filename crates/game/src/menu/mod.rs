@@ -3,6 +3,7 @@
 mod dialogue;
 mod faces;
 mod guilds;
+mod law;
 mod map;
 mod pack;
 mod pages;
@@ -19,8 +20,11 @@ use bevy::input::keyboard::KeyboardInput;
 use bevy::prelude::*;
 use emberfall_core::adventure::Adventure;
 use emberfall_core::hero::{Class, Gender, Hero, Race};
+use emberfall_core::law::Crime;
+use emberfall_core::places::PlaceId;
 
 pub use guilds::promotion;
+pub use law::wanted;
 pub use map::{cut, fog};
 use pages::{Action, Draft};
 pub use pages::{Moment, Page, Scale};
@@ -32,6 +36,7 @@ use crate::hud::Toasts;
 use crate::settings::Settings;
 use crate::terrain::Picked;
 use crate::travel::Journey;
+use crate::watch::Trouble;
 use crate::{Dice, Saves, Scene, Session, Slot};
 
 /// The open page, if any. Gameplay pauses while there is one.
@@ -186,7 +191,11 @@ fn shortcuts(
     mut menu: ResMut<Menu>,
     mut chosen: MessageWriter<Chosen>,
 ) {
-    if matches!(menu.page(), Some(Page::Dead | Page::PressKey(_))) {
+    // Neither death nor the watch can be waved away.
+    if matches!(
+        menu.page(),
+        Some(Page::Dead | Page::Beaten(_) | Page::Arrest(_) | Page::PressKey(_))
+    ) {
         return;
     }
     if keys.just_pressed(KeyCode::Escape) {
@@ -261,6 +270,7 @@ fn carry_out(
     mut bindings: ResMut<Bindings>,
     mut dice: Option<ResMut<Dice>>,
     mut journey: ResMut<Journey>,
+    mut trouble: ResMut<Trouble>,
     foes: Query<&Foe>,
 ) {
     for Chosen(action) in chosen.read() {
@@ -325,6 +335,10 @@ fn carry_out(
             }
             Action::ToggleQuestList => {
                 settings.quest_list = !settings.quest_list;
+                keep_settings(&saves, &settings, &mut menu);
+            }
+            Action::ToggleAutosave => {
+                settings.autosave = !settings.autosave;
                 keep_settings(&saves, &settings, &mut menu);
             }
             Action::ResetKeys => {
@@ -437,11 +451,61 @@ fn carry_out(
                         let spoils = session.steal(*person, &mut dice.0);
                         menu.open(skills::stolen(*person, spoils.as_deref(), session));
                     }
+                    Action::Rob(person) => {
+                        let Some(dice) = &mut dice else { continue };
+                        for spoil in session.rob(*person, &mut dice.0).unwrap_or_default() {
+                            toasts.found(spoil);
+                        }
+                        let home = person.info().home;
+                        trouble.crimes.push((Crime::Pickpocketing, home));
+                        menu.close();
+                    }
+                    Action::Attack(person) => {
+                        trouble.attacked.push(*person);
+                        menu.close();
+                    }
+                    Action::PayFine(city) => {
+                        if session.pay_fine(*city) {
+                            trouble.news.push(off_the_list(*city));
+                        }
+                        menu.close();
+                    }
+                    Action::Bribe(city) => {
+                        if session.bribe(*city) {
+                            trouble.news.push(off_the_list(*city));
+                        }
+                        menu.close();
+                    }
+                    Action::Resist(city) => {
+                        trouble.charge(session, Crime::Resistance, *city);
+                        menu.close();
+                    }
+                    Action::GoToCell(city) => {
+                        session.imprison(*city);
+                        scene.set(Scene::Loading);
+                    }
+                    Action::SitItOut => {
+                        if let Some(city) = session.prisoner_of() {
+                            session.serve_sentence();
+                            trouble.news.push(off_the_list(city));
+                            scene.set(Scene::Loading);
+                        }
+                    }
+                    Action::BreakOut => {
+                        if let Some(charge) = session.break_out() {
+                            trouble.news.push(charge.to_string());
+                            scene.set(Scene::Loading);
+                        }
+                    }
                     _ => {}
                 }
             }
         }
     }
+}
+
+fn off_the_list(city: PlaceId) -> String {
+    format!("Your name is off the list in {}", city.info().name)
 }
 
 /// There is no point in looking at a body with nothing on it.
@@ -490,6 +554,7 @@ fn enter(
 ) {
     commands.insert_resource(Session { adventure, slot });
     commands.insert_resource(Picked::default());
+    commands.insert_resource(Trouble::default());
     scene.set(next);
 }
 
