@@ -29,6 +29,7 @@ mod storage;
 mod taming;
 mod terrain;
 mod travel;
+mod watch;
 
 use std::sync::Arc;
 
@@ -45,6 +46,7 @@ pub use music::MusicPlugin;
 pub use player::Player;
 pub use sound::SoundPlugin;
 pub use storage::{Saves, Slot};
+pub use watch::Guard;
 
 #[derive(States, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Scene {
@@ -126,7 +128,7 @@ impl Plugin for EmberfallPlugin {
                     settings::plugin,
                     taming::plugin,
                 ),
-                (road::plugin, routines::plugin),
+                (road::plugin, routines::plugin, watch::plugin),
                 terrain::plugin,
                 travel::plugin,
             ));

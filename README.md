@@ -98,6 +98,27 @@ you a member, every further one raises your rank, and each rank makes you a litt
 guild does. You can belong to all of them. The quest log leads to a page that shows where you stand and
 what comes next.
 
+## Crime and the watch
+
+Breaking into a house or a strongbox is a crime when somebody who is awake sees it, and so is going
+through the pockets of the unconscious. Whoever catches your hand in their purse calls for the watch in
+any case, and so does whoever you attack. Every city keeps its own list and answers for the villages
+around it; in the wilds, nobody does. What you owe is shown below the clock and sinks a little every day.
+
+Guards walk the streets of the cities. If you owe a little, they stop you: pay, go with them or resist.
+If you owe a lot, they draw their swords on sight and traders sell you nothing, but you can still walk up
+to a guard and give yourself up. The cell costs one to three days and whatever you have practised since an
+attribute last rose, and leaves you with a clean list. Somebody who can pick locks can also leave early.
+Named guards, such as those at the gates, take your gold as well.
+
+Weapons never hit bystanders. To attack somebody, talk to them and choose it below the farewell; the game
+asks once more. Nobody dies of it: whoever loses lies there for two minutes and then goes on with their
+day, and if it is you, you wake up in the cell. There is hardly any experience in it. Children cannot be
+attacked.
+
+The ropemakers make a bounty disappear for less than it says, and for even less with every rank. They do
+not do that for five days after you have knocked down somebody who is not a guard.
+
 ## Run
 
 ```sh
@@ -195,8 +216,8 @@ bears. It works or the beast tears itself loose; the weaker the beast and the hi
 better the chance. A tamed beast follows you everywhere and fights at your side until you tame
 another one.
 
-A theft works or it does not. If it fails, that person is careful until the next day; if it works,
-their pockets are empty for good. Children are left alone.
+A theft works or it does not. If it fails, that person is careful until the next day and, unless they were
+asleep, calls for the watch; if it works, their pockets are empty for good. Children are left alone.
 
 Trails that leave the roads show as gaps between the trees. They lead to places worth finding.
 

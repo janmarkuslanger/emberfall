@@ -2,6 +2,7 @@
 
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
+use emberfall_core::places::PlaceId;
 use emberfall_core::quest::{Deed, Outcome};
 use emberfall_core::weapon::{Element, WeaponKind};
 
@@ -13,6 +14,7 @@ use crate::hud::Toasts;
 use crate::light::Light;
 use crate::menu::{Menu, Page};
 use crate::player::Player;
+use crate::watch::Trouble;
 use crate::{Dice, Land, Play, Scene, Session};
 
 const EFFECT_DEPTH: f32 = 32.0;
@@ -42,6 +44,8 @@ pub struct Strike {
 pub struct Wound {
     pub damage: f32,
     pub push: Vec2,
+    /// The city whose watch picks up the hero if this is too much for them.
+    pub court: Option<PlaceId>,
 }
 
 /// A foe that the hero's rope has caught.
@@ -294,6 +298,7 @@ fn fly(
                 wounds.write(Wound {
                     damage: shot.damage,
                     push: direction * 60.0,
+                    court: None,
                 });
                 spent = true;
             }
@@ -416,6 +421,7 @@ pub fn land_strikes(
     mut foes: Query<(&mut Foe, &Transform)>,
     mut session: ResMut<Session>,
     mut toasts: ResMut<Toasts>,
+    mut trouble: ResMut<Trouble>,
     mut dice: ResMut<Dice>,
 ) {
     for strike in strikes.read() {
@@ -458,6 +464,20 @@ pub fn land_strikes(
                 Color::srgb(1.0, 0.95, 0.8)
             },
         );
+        if foe.kind.is_townsfolk() {
+            if foe.health <= 0.0 {
+                commands.entity(strike.target).despawn();
+                let at = transform.translation.truncate();
+                match foe.person {
+                    Some(person) => session.knock_out(person, at.into()),
+                    None => trouble.beaten.push(at),
+                }
+                toasts.push(format!("{} goes down", stats.name));
+                let levels = session.hero.gain_xp(stats.xp);
+                toasts.levels(levels, session.hero.level);
+            }
+            continue;
+        }
         let is_over = match foe.outcome {
             Outcome::Death => foe.health <= 0.0,
             outcome => foe.health <= stats.health * outcome.threshold(),
@@ -531,7 +551,8 @@ fn land_wounds(
             Color::srgb(1.0, 0.35, 0.3),
         );
         if session.hero.is_dead() {
-            menu.open(Page::Dead);
+            let court = wound.court.filter(|city| session.bounty_in(*city) > 0);
+            menu.open(court.map_or(Page::Dead, Page::Beaten));
         }
     }
 }

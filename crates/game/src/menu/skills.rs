@@ -144,9 +144,16 @@ pub fn stolen(person: PersonId, spoils: Option<&[Spoil]>, adventure: &Adventure)
                 .into()
         }
         None => {
-            "Your fingers touch the purse, and a hand closes over it. You scratch your arm and \
-                 talk about the weather."
-                .into()
+            let caught = "Your fingers touch the purse, and a hand closes over it.";
+            match person.info().home.court() {
+                Some(city) => format!(
+                    "{caught} \"Thief! Somebody call the watch!\"\n\nYour bounty in {} is {} gold \
+                     now.",
+                    city.info().name,
+                    adventure.bounty_in(city)
+                ),
+                None => format!("{caught} Nobody is here to call for, so you get a long look."),
+            }
         }
         Some(spoils) => {
             let things: Vec<_> = spoils.iter().map(|spoil| describe(*spoil)).collect();

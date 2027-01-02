@@ -6,6 +6,7 @@ use crate::boat::Fleet;
 use crate::daytime::DAY_LENGTH;
 use crate::foe::FoeKind;
 use crate::hero::{Attribute, BLESSING_POINTS, Hero};
+use crate::law::Record;
 use crate::people::{HEALTH_POTION_PRICE, MANA_POTION_PRICE, PersonId, small_talk};
 use crate::places::PlaceId;
 use crate::quest::{Deed, Event, Journal, QuestId, Source};
@@ -50,6 +51,9 @@ pub struct Adventure {
     /// The cities that the hero has been inside of.
     #[serde(default)]
     pub(crate) entered: BTreeSet<PlaceId>,
+    /// What the hero has done and was seen doing.
+    #[serde(default)]
+    pub(crate) record: Record,
 }
 
 /// What the hero takes from a chest or a fallen foe.
@@ -109,6 +113,7 @@ impl Adventure {
             graveyard: Graveyard::default(),
             fleet: Fleet::default(),
             entered: BTreeSet::new(),
+            record: Record::default(),
         }
     }
 
@@ -315,6 +320,7 @@ impl Adventure {
     /// Moves the hero to the nearest settlement.
     pub fn seek_refuge(&mut self) {
         self.beach();
+        self.leave_cell();
         (self.area, self.position) = refuge(nearest_village(self.outdoors_position()));
         self.remember_city();
     }

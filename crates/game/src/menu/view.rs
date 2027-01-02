@@ -107,6 +107,8 @@ pub(super) fn draw(
     }
     let Some(page) = menu.page() else {
         *last_page = None;
+        // Until the next page is drawn, a key must not choose anything from this one.
+        shown.view = View::default();
         return;
     };
     let view = match &session {

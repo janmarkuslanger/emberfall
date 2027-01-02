@@ -93,7 +93,9 @@ impl Voice {
             | FoeKind::BanditChief
             | FoeKind::TurnedBlade
             | FoeKind::TurnedArcher
-            | FoeKind::TurnedMage => Self::Man,
+            | FoeKind::TurnedMage
+            | FoeKind::Citizen
+            | FoeKind::Guard => Self::Man,
             FoeKind::FenWitch => Self::Woman,
             FoeKind::Wolf
             | FoeKind::Bear

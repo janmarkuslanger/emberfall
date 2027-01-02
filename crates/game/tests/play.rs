@@ -12,11 +12,12 @@ use bevy::prelude::*;
 use bevy::state::app::StatesPlugin;
 use bevy::time::TimeUpdateStrategy;
 use emberfall::{
-    Control, EmberfallPlugin, Foe, Menu, Page, Player, Saves, Scene, Session, Slot, Strike,
+    Control, EmberfallPlugin, Foe, Guard, Menu, Page, Player, Saves, Scene, Session, Slot, Strike,
 };
 use emberfall_core::daytime::{Bedding, Daytime, HOUR};
 use emberfall_core::foe::FoeKind;
 use emberfall_core::hero::Class;
+use emberfall_core::law::Crime;
 use emberfall_core::noise::Rng;
 use emberfall_core::people::PersonId;
 use emberfall_core::places::{PlaceId, PlaceKind};
@@ -1686,17 +1687,15 @@ fn a_hero_learns_to_steal_and_gets_faster_by_walking() {
         .resource_mut::<Menu>()
         .open(Page::Talk(teacher));
     game.wait(2);
-    // The lesson is the last thing before the farewell.
-    game.press(KeyCode::ArrowUp);
-    game.press(KeyCode::ArrowUp);
+    // The lesson is the last thing before the farewell, and below that one could attack.
+    (0..3).for_each(|_| game.press(KeyCode::ArrowUp));
     game.press(KeyCode::Enter);
     assert!(game.session().hero.knows(SkillId::Theft));
     assert!(matches!(game.page(), Some(Page::Notice(..))));
     // Back to the conversation, where the pocket is the last thing before the farewell.
     game.press(KeyCode::Enter);
     assert_eq!(game.page(), Some(Page::Talk(teacher)));
-    game.press(KeyCode::ArrowUp);
-    game.press(KeyCode::ArrowUp);
+    (0..3).for_each(|_| game.press(KeyCode::ArrowUp));
     game.press(KeyCode::Enter);
     assert!(matches!(game.page(), Some(Page::Notice(..))));
     let pocket = game.session().pocket_of(teacher);
@@ -1781,4 +1780,237 @@ fn a_roped_wolf_can_become_a_companion_that_fights() {
         game.app.world().get_entity(other).is_err(),
         "the tamed wolf has not fought for the hero"
     );
+}
+
+fn session_of(game: &mut Game) -> Mut<'_, Session> {
+    game.app.world_mut().resource_mut::<Session>()
+}
+
+/// Goes up to a guard on their round in a city.
+fn meet_a_guard(game: &mut Game, city: PlaceId) {
+    let goal = Goal {
+        place: city,
+        area: AreaId::City(city),
+        tile: settlement_centre(city),
+    };
+    travel_to(game, goal);
+    let world = game.app.world_mut();
+    let mut guards = world.query_filtered::<&Transform, With<Guard>>();
+    let at = guards.iter(world).next().expect("a guard").translation;
+    game.teleport((at.x, at.y));
+}
+
+fn wait_for(game: &mut Game, page: &Page) {
+    for _ in 0..600 {
+        if game.page().as_ref() == Some(page) {
+            // It can be answered once it is on screen.
+            return game.wait(1);
+        }
+        game.wait(1);
+    }
+    panic!("{:?} instead of {page:?}", game.page());
+}
+
+#[test]
+fn guards_leave_an_honest_hero_alone_and_a_thief_pays_or_sits() {
+    let city = PlaceId::Saltmere;
+    let mut game = Game::start("arrest");
+    game.begin();
+    meet_a_guard(&mut game, city);
+    game.wait(60);
+    assert_eq!(game.page(), None);
+
+    session_of(&mut game).commit(Crime::BreakingIn, city);
+    session_of(&mut game).hero.gold = 100;
+    wait_for(&mut game, &Page::Arrest(city));
+    game.press(KeyCode::Escape);
+    assert_eq!(
+        game.page(),
+        Some(Page::Arrest(city)),
+        "nobody waves it away"
+    );
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), None);
+    assert_eq!(game.session().hero.gold, 70);
+    assert_eq!(game.session().bounty_in(city), 0);
+
+    // Too much for that purse, so what is left is the cell.
+    session_of(&mut game).commit(Crime::Strongbox, city);
+    meet_a_guard(&mut game, city);
+    wait_for(&mut game, &Page::Arrest(city));
+    game.press(KeyCode::Enter);
+    wait_for(&mut game, &Page::Cell);
+    assert_eq!(game.session().prisoner_of(), Some(city));
+    assert_eq!(game.session().area, AreaId::Interior(city.gaol().unwrap()));
+    // The world goes on behind the bars, and the guard has no more questions.
+    game.press(KeyCode::Escape);
+    game.wait(120);
+    assert_eq!(game.page(), None);
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), Some(Page::Cell));
+    game.press(KeyCode::Enter);
+    game.wait(5);
+    assert_eq!(game.scene(), Scene::World);
+    assert_eq!(game.session().area, AreaId::City(city));
+    assert_eq!(game.session().prisoner_of(), None);
+    assert_eq!(game.session().bounty_in(city), 0);
+    assert_eq!(game.session().hero.gold, 70);
+}
+
+#[test]
+fn whoever_resists_wakes_up_in_the_cell_and_may_pick_its_lock() {
+    let city = PlaceId::Ironmoor;
+    let mut game = Game::start("resistance");
+    game.begin();
+    session_of(&mut game).commit(Crime::BreakingIn, city);
+    meet_a_guard(&mut game, city);
+    wait_for(&mut game, &Page::Arrest(city));
+    game.press(KeyCode::ArrowUp);
+    game.press(KeyCode::Enter);
+    assert_eq!(game.page(), None);
+    assert!(game.session().is_hunted_in(city));
+    session_of(&mut game).hero.health = 5.0;
+    wait_for(&mut game, &Page::Beaten(city));
+    game.press(KeyCode::Enter);
+    wait_for(&mut game, &Page::Cell);
+    assert!(!game.session().hero.is_dead());
+
+    session_of(&mut game)
+        .hero
+        .skills
+        .insert(SkillId::Lockpicking, 1);
+    let bounty = game.session().bounty_in(city);
+    game.press(KeyCode::Escape);
+    game.press(KeyCode::KeyE);
+    game.press(KeyCode::ArrowDown);
+    game.press(KeyCode::Enter);
+    game.wait(5);
+    assert_eq!(game.session().prisoner_of(), None);
+    assert!(game.session().bounty_in(city) > bounty);
+    assert_eq!(game.session().area, AreaId::Interior(city.gaol().unwrap()));
+}
+
+#[test]
+fn nobody_is_attacked_by_accident_and_whoever_is_gets_up_again() {
+    let person = PersonId::Bram;
+    let city = person.info().home.court().unwrap();
+    let mut game = Game::start("brawl");
+    game.begin();
+    travel_to(&mut game, goal_of(person));
+    let talk = Page::Talk(person);
+    let open = |game: &mut Game| {
+        game.app
+            .world_mut()
+            .resource_mut::<Menu>()
+            .open(Page::Talk(person));
+        game.wait(2);
+        game.press(KeyCode::ArrowUp);
+        game.press(KeyCode::Enter);
+        assert_eq!(game.page(), Some(Page::Attack(person)));
+    };
+    // A sword goes right through them, and a hasty answer is a no.
+    game.mouse(ButtonState::Pressed);
+    game.wait(60);
+    game.mouse(ButtonState::Released);
+    open(&mut game);
+    game.press(KeyCode::Enter);
+    game.wait(5);
+    assert!(foes_named(&mut game, person).is_empty());
+    assert_eq!(game.session().bounties().count(), 0);
+
+    let xp = game.session().hero.xp;
+    open(&mut game);
+    game.press(KeyCode::ArrowUp);
+    game.press(KeyCode::Enter);
+    game.wait(3);
+    assert_eq!(foes_named(&mut game, person).len(), 1);
+    assert!(game.session().bounty_in(city) > 0);
+    for _ in 0..40 {
+        let Some((foe, ..)) = foes_named(&mut game, person).first().copied() else {
+            break;
+        };
+        game.app.world_mut().write_message(Strike {
+            target: foe,
+            damage: 10.0,
+            push: Vec2::ZERO,
+            burns: false,
+            by_hero: true,
+        });
+        game.wait(10);
+    }
+    assert!(game.session().is_knocked_out(person));
+    let gained = game.session().hero.xp - xp;
+    assert!((1..5).contains(&gained), "{gained}");
+
+    let (_, at) = game.session().unconscious().next().unwrap();
+    game.teleport(at);
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), Some(Page::Unconscious(person)));
+    let gold = game.session().hero.gold;
+    game.press(KeyCode::Enter);
+    assert!(game.session().hero.gold > gold);
+    assert_eq!(game.page(), None);
+
+    // Nobody has to run from the guards for the rest of this.
+    session_of(&mut game).hero.gold = 1000;
+    assert!(session_of(&mut game).pay_fine(city));
+    // Two minutes, in larger steps than usual.
+    let step = TimeUpdateStrategy::ManualDuration(Duration::from_millis(200));
+    game.app.insert_resource(step);
+    game.wait(560);
+    assert!(game.session().is_knocked_out(person));
+    game.wait(45);
+    assert_eq!(game.page(), None);
+    assert!(!game.session().is_knocked_out(person));
+    game.wait(60);
+    let step = TimeUpdateStrategy::ManualDuration(Duration::from_millis(16));
+    game.app.insert_resource(step);
+    let (x, y) = tile_centre(person.tile());
+    game.teleport((x, y - 12.0));
+    game.press(KeyCode::KeyE);
+    assert_eq!(game.page(), Some(talk));
+}
+
+#[test]
+fn whoever_pays_for_a_fight_is_forgiven() {
+    let person = PersonId::Bram;
+    let city = person.info().home.court().unwrap();
+    let mut game = Game::start("forgiven");
+    game.begin();
+    travel_to(&mut game, goal_of(person));
+    let mut menu = game.app.world_mut().resource_mut::<Menu>();
+    menu.open(Page::Attack(person));
+    game.wait(1);
+    game.press(KeyCode::ArrowDown);
+    game.press(KeyCode::Enter);
+    game.wait(3);
+    assert_eq!(foes_named(&mut game, person).len(), 1);
+    session_of(&mut game).hero.gold = 1000;
+    assert!(session_of(&mut game).pay_fine(city));
+    game.wait(3);
+    assert!(foes_named(&mut game, person).is_empty());
+    assert!(!game.session().is_knocked_out(person));
+}
+
+#[test]
+fn a_broken_lock_only_counts_when_somebody_is_awake_to_see_it() {
+    let spot = STRONGBOXES[1];
+    let city = spot.place().court().expect("a law");
+    for (hour, is_seen) in [(3.0, false), (12.0, true)] {
+        let mut game = Game::start(if is_seen { "seen" } else { "unseen" });
+        game.begin();
+        let mut session = session_of(&mut game);
+        session.hero.skills.insert(SkillId::Lockpicking, 1);
+        let goal = Goal {
+            area: spot.area(),
+            tile: spot.tile(),
+            place: spot.place(),
+        };
+        travel_to(&mut game, goal);
+        skip_to_hour(&mut game, hour);
+        game.press(KeyCode::KeyE);
+        assert!(game.session().is_cracked(spot.place()));
+        let bounty = game.session().bounty_in(city);
+        assert_eq!(bounty > 0, is_seen, "at {hour}");
+    }
 }

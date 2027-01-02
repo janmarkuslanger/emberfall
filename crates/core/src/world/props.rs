@@ -124,6 +124,8 @@ pub enum PropKind {
     Rug,
     Throne,
     Doormat,
+    /// The front of a cell.
+    Bars,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -133,7 +135,7 @@ pub struct Prop {
 }
 
 impl PropKind {
-    pub const ALL: [Self; 57] = [
+    pub const ALL: [Self; 58] = [
         Self::Pine,
         Self::SnowyPine,
         Self::Birch,
@@ -191,6 +193,7 @@ impl PropKind {
         Self::Rug,
         Self::Throne,
         Self::Doormat,
+        Self::Bars,
     ];
 
     /// Width and height in tiles.
@@ -275,6 +278,7 @@ impl PropKind {
                     | Self::Counter
                     | Self::Anvil
                     | Self::Candles
+                    | Self::Bars
             )
     }
 }

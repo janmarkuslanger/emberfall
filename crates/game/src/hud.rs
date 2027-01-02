@@ -13,7 +13,7 @@ use emberfall_core::world::{AreaId, TILE, tile_centre, way_in};
 
 use crate::controls::{Control, Controls};
 use crate::folk::Prompt;
-use crate::menu::{describe_task, next_chapter, promotion};
+use crate::menu::{describe_task, next_chapter, promotion, wanted};
 use crate::minimap::minimap;
 use crate::remains::describe;
 use crate::settings::Settings;
@@ -93,6 +93,8 @@ enum Label {
     Status,
     Pack,
     Clock,
+    /// Who is looking for the hero, and for how much.
+    Bounties,
     Quest,
     Others,
     Prompt,
@@ -158,6 +160,7 @@ fn plate() -> impl Bundle {
 fn spawn(mut commands: Commands) {
     let pale = Color::srgb(0.9, 0.9, 0.86);
     let gold = Color::srgb(0.95, 0.82, 0.5);
+    let red = Color::srgb(0.95, 0.5, 0.42);
     let corner = |left, right, top, bottom| Node {
         position_type: PositionType::Absolute,
         left,
@@ -238,6 +241,7 @@ fn spawn(mut commands: Commands) {
         ))
         .with_children(|parent| {
             parent.spawn((label(Label::Clock, 15.0, pale, Justify::Right), plate()));
+            parent.spawn((label(Label::Bounties, 14.0, red, Justify::Right), plate()));
             parent.spawn(minimap());
             parent.spawn((label(Label::Quest, 14.0, gold, Justify::Right), plate()));
             parent.spawn((label(Label::Others, 13.0, pale, Justify::Right), plate()));
@@ -317,6 +321,7 @@ fn update_labels(
                 let daytime = session.daytime().label();
                 format!("{daytime}  {}", clock_face(session.hour()))
             }
+            Label::Bounties => wanted(&session).join("\n"),
             Label::Quest => session
                 .tracked
                 .map(|quest| quest_marker(&session, quest))
