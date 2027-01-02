@@ -26,7 +26,7 @@ A small map in the corner shows what is close by and which way your goal lies; N
 
 ## Quests
 
-There are more than 150 quests, and every city has its own. Some are short: kill, fetch, deliver. Others are
+There are more than 180 quests, and every city has its own. Some are short: kill, fetch, deliver. Others are
 investigations: question witnesses, search huts, woods and caves, read what you find and decide how
 it ends. Decisions lead to different endings, and some of them change who is still around
 afterwards.
@@ -36,6 +36,9 @@ afterwards.
   quest log and the display in the top right corner say with whom the story goes on.
 - **!** above somebody means a new quest, **?** that a quest needs them. Some people call out to you as
   you pass. Some only trust a hero of a certain level.
+- In the far countries, twenty quests begin without anybody asking: with a letter on a body, a dead
+  rider by the wayside, a skull with fresh paint. Look at what gives off a faint light, and search
+  the fallen. Some strangers in the cities have heard of such things.
 - Long quests wait for heroes from level 12 on. Some of them tell what came of slaying the wyrm.
   Their foes are far stronger than what roams the land.
 - Not everybody who is kind to you is a friend. Some turn on you, and there are hints for those who look
@@ -88,9 +91,12 @@ bought:
 
 - **Chests** in camps, caves and ruins hold weapons that suit your class. The worst places hold
   legendary ones.
-- **Fallen foes** sometimes carry a weapon, a potion or ember ore.
-- **Bears** sometimes leave a hide. Whoever improves weapons also makes a coat out of three of them,
-  which keeps off a part of every blow.
+- **Fallen foes** stay where they fell for a day. Nothing of theirs comes to you by itself: search the
+  body with E and take one thing, everything (E again) or nothing. People carry gold and sometimes a
+  weapon, a potion, ember ore or something written.
+- **Beasts** leave pelts, silk, stings, claws and the like, which weapon traders buy. Bears sometimes
+  leave a hide as well. Whoever improves weapons also makes a coat out of three of them, which keeps
+  off a part of every blow.
 - **Smiths and weapon traders** improve a weapon up to five times for gold and ember ore, and buy what
   you no longer need.
 
@@ -154,7 +160,7 @@ Trails that leave the roads show as gaps between the trees. They lead to places 
 | J or left mouse  | Attack (hold)              |
 | Mouse            | Aim blades                 |
 | Left Shift       | Dash, untouchable meanwhile |
-| E                | Talk, open, pick, enter and leave |
+| E                | Talk, open, pick, search, enter and leave |
 | 1-9              | Switch weapon              |
 | Q / R            | Health / mana potion       |
 | I / L / M        | Pack / quest log / map     |

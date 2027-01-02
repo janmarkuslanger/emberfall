@@ -1,11 +1,13 @@
 //! What the hero carries, and what traders sell.
 
-use emberfall_core::adventure::{Adventure, Ware};
+use emberfall_core::adventure::{Adventure, Spoil, Ware};
 use emberfall_core::coat::{COAT_PRICE, Coat};
 use emberfall_core::hero::Attribute;
 use emberfall_core::people::PersonId;
 
 use super::pages::{Action, Page, SLOTS_IN_A_ROW, Slotted, Thing, View};
+use crate::controls::{Bindings, Control};
+use crate::remains::describe as name_of;
 
 pub fn page(adventure: &Adventure) -> View {
     let hero = &adventure.hero;
@@ -50,7 +52,7 @@ fn describe(coat: Coat) -> String {
     format!("{}: {kept_off:.0} % less damage", coat.name())
 }
 
-/// The slots of the pack: weapons, potions, then whatever quests have brought.
+/// The slots of the pack: weapons, potions, trophies, then whatever quests have brought.
 fn contents(mut view: View, adventure: &Adventure) -> View {
     let hero = &adventure.hero;
     let just = |thing| Slotted {
@@ -107,6 +109,18 @@ fn contents(mut view: View, adventure: &Adventure) -> View {
             };
             view = view.slot(format!("{name}: choose to drink"), slot, Some(action));
         }
+    }
+    for (trophy, count) in &hero.trophies {
+        let text = format!(
+            "{}: weapon traders pay {} gold for one",
+            trophy.name(),
+            trophy.price()
+        );
+        let slot = Slotted {
+            count: Some(*count),
+            ..just(Thing::Trophy(*trophy))
+        };
+        view = view.slot(text, slot, None);
     }
     for item in adventure.journal.items() {
         let info = item.info();
@@ -165,7 +179,56 @@ pub fn shop(person: PersonId, adventure: &Adventure) -> View {
             );
         }
     }
+    if !person.info().wares.is_empty() {
+        for (trophy, count) in &hero.trophies {
+            view = view.row(
+                format!(
+                    "Sell {}   {} gold",
+                    trophy.several(*count),
+                    hero.worth_of(*trophy)
+                ),
+                Action::SellTrophies(*trophy),
+            );
+        }
+    }
     view.row("Back", Action::Open(Page::Talk(person)))
+}
+
+/// What is on a body. Nothing of it is taken unless the hero wants it.
+pub fn remains(id: u32, adventure: &Adventure, bindings: &Bindings) -> View {
+    let Some(body) = adventure.body(id) else {
+        return View::new("", "Nothing is left.").row("Continue", Action::Close);
+    };
+    let letter = adventure.letter_of(body);
+    let about = if letter.is_some() {
+        "There is something that does not belong here."
+    } else if body.spoils.is_empty() {
+        "Nothing of use."
+    } else {
+        "Take what you need. The rest stays here for a while."
+    };
+    let mut view = View::new(body.name(), about);
+    if let Some(quest) = letter {
+        let what = quest.info().find.map_or("", |find| find.what);
+        view = view.row(format!("Look at: {what}"), Action::Open(Page::Find(quest)));
+    }
+    if body.spoils.len() > 1 {
+        let key = bindings.label(Control::Interact);
+        view = view.row(format!("Take everything  [{key}]"), Action::TakeAll(id));
+    }
+    for (number, spoil) in body.spoils.iter().enumerate() {
+        let name = match *spoil {
+            Spoil::Weapon(weapon) => format!(
+                "{}, {}, {:.0} damage",
+                name_of(*spoil),
+                weapon.stats().kind.label(),
+                adventure.hero.strike_damage(weapon)
+            ),
+            _ => name_of(*spoil),
+        };
+        view = view.row(format!("Take: {name}"), Action::Take(id, number));
+    }
+    view.row("Leave the rest", Action::Close)
 }
 
 pub fn forge(person: PersonId, adventure: &Adventure) -> View {
@@ -212,10 +275,14 @@ pub fn forge(person: PersonId, adventure: &Adventure) -> View {
 
 #[cfg(test)]
 mod tests {
+    use super::super::pages::Row;
     use super::*;
+    use emberfall_core::foe::FoeKind;
     use emberfall_core::hero::{Class, Gender, Hero, Race};
     use emberfall_core::items::ItemId;
+    use emberfall_core::noise::Rng;
     use emberfall_core::quest::QuestId;
+    use emberfall_core::remains::Trophy;
 
     fn adventure() -> Adventure {
         let hero = Hero::new("Test".into(), Gender::Male, Race::Human, Class::Mage);
@@ -255,6 +322,63 @@ mod tests {
                 .paper
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn a_body_offers_each_thing_by_itself_and_everything_at_once() {
+        let mut adventure = adventure();
+        let mut dice = Rng::new(1);
+        // Sooner or later, a bandit has more than gold.
+        let id = loop {
+            let id = adventure.lay_down(FoeKind::Bandit, None, (9.0, 9.0), 1.0, &mut dice);
+            if adventure.body(id).unwrap().spoils.len() > 1 {
+                break id;
+            }
+        };
+        let open = |adventure: &Adventure| remains(id, adventure, &Bindings::default());
+        let offers = |adventure: &Adventure, action: Action| {
+            let rows = open(adventure).rows;
+            rows.iter().any(|row| row.action == Some(action.clone()))
+        };
+        assert_eq!(open(&adventure).title, "Bandit");
+        assert!(offers(&adventure, Action::TakeAll(id)));
+        let count = adventure.body(id).unwrap().spoils.len();
+        for number in 0..count {
+            assert!(offers(&adventure, Action::Take(id, number)));
+        }
+        let gold = adventure.hero.gold;
+        assert!(matches!(adventure.loot(id, 0), Some(Spoil::Gold(found)) if found > 0));
+        assert!(adventure.hero.gold > gold);
+        assert!(!offers(&adventure, Action::Take(id, count - 1)));
+        adventure.loot_all(id);
+        assert!(!offers(&adventure, Action::TakeAll(id)));
+        assert!(!offers(&adventure, Action::Take(id, 0)));
+    }
+
+    #[test]
+    fn trophies_lie_in_the_pack_until_a_weapon_trader_buys_them() {
+        let mut adventure = adventure();
+        adventure.hero.trophies.insert(Trophy::WolfPelt, 3);
+        let is_pelt = |row: &&Row| {
+            let slot = row.slot;
+            slot.is_some_and(|slot| slot.thing == Thing::Trophy(Trophy::WolfPelt))
+        };
+        let pack = page(&adventure);
+        let pelts = pack.rows.iter().find(is_pelt).unwrap();
+        assert!(pelts.can_be_selected() && pelts.action.is_none());
+        assert_eq!(pelts.slot.unwrap().count, Some(3));
+        let sells = |person, adventure: &Adventure| {
+            let rows = shop(person, adventure).rows;
+            let sale = Some(Action::SellTrophies(Trophy::WolfPelt));
+            rows.iter().any(|row| row.action == sale)
+        };
+        let innkeeper = PersonId::ALL.into_iter().find(|person| {
+            person.info().wares.is_empty() && !adventure.wares_of(*person).is_empty()
+        });
+        assert!(sells(PersonId::Torvald, &adventure));
+        assert!(innkeeper.is_none_or(|person| !sells(person, &adventure)));
+        assert!(adventure.hero.sell_trophies(Trophy::WolfPelt));
+        assert!(!sells(PersonId::Torvald, &adventure));
     }
 
     #[test]

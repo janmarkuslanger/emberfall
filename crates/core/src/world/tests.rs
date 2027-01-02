@@ -195,7 +195,7 @@ fn the_land_is_an_island_with_room_for_more_around_it() {
 
 #[test]
 fn everything_quests_need_can_be_reached_on_foot() {
-    use crate::quest::{QuestId, Spot, Task};
+    use crate::quest::{QuestId, Source, Spot, Task};
     use std::collections::HashMap;
 
     let mut spots: HashMap<AreaId, Vec<Spot>> = HashMap::new();
@@ -203,11 +203,15 @@ fn everything_quests_need_can_be_reached_on_foot() {
         let info = quest.info();
         let tasks = info.stages.iter().flat_map(|stage| stage.tasks);
         let of_tasks = tasks.filter_map(|task| match task {
-            Task::Search(search) => Some(search.spot),
             Task::Fight(_, spot, _) => Some(*spot),
-            _ => None,
+            _ => task.search().map(|search| search.spot),
         });
-        for spot in of_tasks.chain(info.scene.iter().map(|(_, spot)| *spot)) {
+        let found = match info.find.map(|find| find.source) {
+            Some(Source::Lies(spot)) => Some(spot),
+            _ => None,
+        };
+        let scene = info.scene.iter().map(|(_, spot)| *spot);
+        for spot in of_tasks.chain(scene).chain(found) {
             if let Spot::Room(place, kind, number, _) = spot {
                 let room = BuildingId::nth(place, kind, number);
                 assert!(room.is_some(), "{quest:?}: {spot:?}");
@@ -231,6 +235,40 @@ fn everything_quests_need_can_be_reached_on_foot() {
                 assert!(away < 4.0, "seed {seed}: {spot:?} is {away} off");
             }
         }
+    }
+}
+
+#[test]
+fn what_lies_by_the_wayside_lies_far_from_everything_and_can_be_reached() {
+    use crate::quest::{QuestId, Source};
+
+    for seed in [1, 42, 1234] {
+        let map = outdoors(seed);
+        let seen = reachable(&map, PlaceId::Hearthvale.info().tile);
+        let mut count = 0;
+        for quest in QuestId::ALL {
+            let Some(find) = quest.info().find else {
+                continue;
+            };
+            let Source::Wayside(from, to, _) = find.source else {
+                continue;
+            };
+            let (area, tile) = find.lies_at(seed).unwrap();
+            assert_eq!(area, AreaId::Outdoors);
+            let near = map.free_near(tile);
+            assert!(distance(near, tile) < 4.0, "seed {seed}: {quest:?}");
+            let index = map.index(near.0, near.1).unwrap();
+            assert!(seen[index], "seed {seed}: {quest:?} is cut off");
+            for place in [from, to] {
+                let away = distance(near, place.info().tile);
+                assert!(
+                    away > 12.0,
+                    "seed {seed}: {quest:?} is {away} from {place:?}"
+                );
+            }
+            count += 1;
+        }
+        assert!(count >= 4);
     }
 }
 

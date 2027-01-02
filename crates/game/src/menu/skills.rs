@@ -6,6 +6,7 @@ use emberfall_core::skill::SkillId;
 use emberfall_core::theft::Pocket;
 
 use super::pages::{Action, Page, View};
+use crate::remains::describe;
 
 pub fn page(adventure: &Adventure) -> View {
     let hero = &adventure.hero;
@@ -101,17 +102,7 @@ pub fn stolen(person: PersonId, spoils: Option<&[Spoil]>) -> Page {
                 .into()
         }
         Some(spoils) => {
-            let things: Vec<_> = spoils
-                .iter()
-                .map(|spoil| match spoil {
-                    Spoil::Gold(gold) => format!("{gold} gold"),
-                    Spoil::HealthPotions(_) => "a health potion".into(),
-                    Spoil::ManaPotions(_) => "a mana potion".into(),
-                    Spoil::Ore(_) => "a piece of ember ore".into(),
-                    Spoil::Hides(_) => "a bear hide".into(),
-                    Spoil::Weapon(weapon) => weapon.stats().name.into(),
-                })
-                .collect();
+            let things: Vec<_> = spoils.iter().map(|spoil| describe(*spoil)).collect();
             format!(
                 "Nobody has noticed a thing.\n\nYou have {}.",
                 things.join(" and ")

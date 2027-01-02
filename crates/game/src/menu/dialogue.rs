@@ -3,7 +3,7 @@
 use emberfall_core::adventure::Adventure;
 use emberfall_core::items::ItemId;
 use emberfall_core::people::PersonId;
-use emberfall_core::quest::{Meeting, QuestId, Say, Task};
+use emberfall_core::quest::{Clue, Meeting, QuestId, Say, Task};
 
 use super::Moment;
 use super::pages::{Action, Page, Picture, View};
@@ -34,7 +34,11 @@ fn conversation(
 /// The task a page has brought to its end, and the chosen reply.
 pub fn concludes(page: &Page) -> Option<(Moment, Option<usize>)> {
     match *page {
-        Page::Found(moment) => Some((moment, None)),
+        Page::Found(moment) => moment
+            .task()?
+            .replies()
+            .is_empty()
+            .then_some((moment, None)),
         Page::Answer(moment, reply) => Some((moment, Some(reply))),
         Page::Said(moment, from) => {
             let task = moment.task()?;
@@ -202,31 +206,81 @@ pub fn runner(quest: QuestId, number: usize, from: usize, adventure: &Adventure)
     )
 }
 
-/// What the other one says to a decision.
+/// What the other one says to a decision, or what comes of it if nobody is there.
 pub fn answer(moment: Moment, reply: usize, adventure: &Adventure) -> View {
-    let view = View::new(moment.quest.info().title, "");
+    let title = moment.quest.info().title;
     let task = moment.task();
-    let view =
-        match task.and_then(|task| Some((task.conversation()?.0, task.replies().get(reply)?))) {
-            Some((person, reply)) => view
-                .hero_says(&adventure.hero, reply.say)
-                .person_says(person, reply.answer),
-            None => view,
-        };
+    let chosen = task.and_then(|task| Some((task, task.replies().get(reply)?)));
+    let view = match chosen {
+        Some((Task::Choose(search, _), reply)) => examined(title, search.clue, reply.answer),
+        Some((task, reply)) => {
+            let view = View::new(title, "").hero_says(&adventure.hero, reply.say);
+            match task.conversation() {
+                Some((person, _)) => view.person_says(person, reply.answer),
+                None => view,
+            }
+        }
+        None => View::new(title, ""),
+    };
     and_then(view, moment, adventure)
+}
+
+fn examined(title: &str, clue: Clue, text: &str) -> View {
+    View {
+        picture: Some(Picture::Clue(clue)),
+        ..View::new(title, text)
+    }
 }
 
 /// The result of examining something.
 pub fn found(moment: Moment, adventure: &Adventure) -> View {
     let title = moment.quest.info().title;
-    let view = match moment.task() {
-        Some(Task::Search(search)) => View {
-            picture: Some(Picture::Clue(search.clue)),
-            ..View::new(title, search.text)
-        },
-        _ => View::new(title, ""),
+    let Some((task, search)) = moment.task().and_then(|task| Some((task, task.search()?))) else {
+        return View::new(title, "").row("Continue", Action::Close);
     };
-    and_then(view, moment, adventure)
+    let view = examined(title, search.clue, search.text);
+    if task.replies().is_empty() {
+        return and_then(view, moment, adventure);
+    }
+    let replies = task.replies().iter().enumerate();
+    replies
+        .fold(view, |view, (i, reply)| {
+            view.row(reply.say, Action::Open(Page::Answer(moment, i)))
+        })
+        .row("Think about it first.  [Leave]", Action::Close)
+}
+
+/// Something that nobody has asked for.
+pub fn find(quest: QuestId) -> View {
+    let info = quest.info();
+    let Some(find) = info.find else {
+        return View::new(info.title, "").row("Continue", Action::Close);
+    };
+    examined(find.what, find.clue, find.text)
+        .row(
+            "Read what is written there",
+            Action::Open(Page::Read(quest)),
+        )
+        .row("Leave it", Action::Close)
+}
+
+/// What is written on a find, and what the hero makes of it. It has a page of its own, as letters
+/// can be long.
+pub fn read(quest: QuestId, adventure: &Adventure) -> View {
+    let info = quest.info();
+    let item = info.find.and_then(|find| find.item).map(ItemId::info);
+    let view = View {
+        paper: item.and_then(|item| item.text).unwrap_or_default().into(),
+        ..View::new(item.map_or(info.title, |item| item.name), "")
+    };
+    if !adventure.journal.is_available(quest, adventure.hero.level) {
+        return view.row("Continue", Action::Close);
+    }
+    view.row(
+        format!("\"{}\"  [Begin the quest]", info.accept),
+        Action::Accept(quest),
+    )
+    .row("Leave it", Action::Close)
 }
 
 /// What a persuasive hero gets on top of a reward.
@@ -344,6 +398,54 @@ mod tests {
             assert!(view.rows.iter().any(|row| row.action == action));
         }
         assert!(view.rows.last().unwrap().action == Some(Action::Close));
+    }
+
+    #[test]
+    fn a_choice_without_anybody_to_ask_is_only_final_once_made() {
+        let mut adventure = adventure();
+        let quest = QuestId::TrapsInOrder;
+        let (stage, task) = (1, 0);
+        let moment = Moment { quest, stage, task };
+        let view = found(moment, &adventure);
+        assert_eq!(concludes(&Page::Found(moment)), None);
+        let replies = moment.task().unwrap().replies();
+        for (i, reply) in replies.iter().enumerate() {
+            let page = Page::Answer(moment, i);
+            assert_eq!(concludes(&page), Some((moment, Some(i))));
+            assert!(view.rows[i].action == Some(Action::Open(page)));
+            assert_eq!(answer(moment, i, &adventure).body, reply.answer);
+        }
+        assert!(view.rows.last().unwrap().action == Some(Action::Close));
+
+        // What is only looked at is over at once.
+        let moment = Moment { stage: 0, ..moment };
+        adventure.hero.level = 99;
+        adventure.accept(quest);
+        assert!(concludes(&Page::Found(moment)).is_some());
+    }
+
+    #[test]
+    fn a_find_can_be_read_before_the_quest_begins_and_is_gone_afterwards() {
+        let mut adventure = adventure();
+        for quest in QuestId::ALL {
+            let Some(found) = quest.info().find else {
+                continue;
+            };
+            adventure.hero.level = quest.info().level;
+            let begins = |adventure: &Adventure| {
+                let rows = read(quest, adventure).rows;
+                rows.iter()
+                    .any(|row| row.action == Some(Action::Accept(quest)))
+            };
+            let view = find(quest);
+            assert_eq!(view.title, found.what);
+            assert!(view.rows[0].action == Some(Action::Open(Page::Read(quest))));
+            let written = found.item.unwrap().info().text.unwrap();
+            assert_eq!(read(quest, &adventure).paper, written);
+            assert!(begins(&adventure));
+            adventure.accept(quest);
+            assert!(!begins(&adventure));
+        }
     }
 
     #[test]

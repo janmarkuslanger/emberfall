@@ -18,6 +18,7 @@ mod minimap;
 mod music;
 mod outline;
 mod player;
+mod remains;
 mod road;
 mod settings;
 mod sound;
@@ -115,6 +116,7 @@ impl Plugin for EmberfallPlugin {
                     hints::plugin,
                     minimap::plugin,
                     outline::plugin,
+                    remains::plugin,
                     settings::plugin,
                     taming::plugin,
                 ),

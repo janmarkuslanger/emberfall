@@ -124,6 +124,7 @@ impl Adventure {
     /// Lets time go by. Overnight, people forget who stood too close to them, and a stubborn hero
     /// finds new strength.
     pub fn pass_time(&mut self, seconds: f32) {
+        self.graveyard.age(seconds);
         self.clock += seconds;
         if self.clock >= DAY_LENGTH {
             self.clock %= DAY_LENGTH;

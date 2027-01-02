@@ -109,7 +109,7 @@ fn hint_for(adventure: &Adventure, bindings: &Bindings) -> Option<String> {
             )
         }
         _ => format!(
-            "{}: pack   {}: quest log   {}: map   {}: skills\n{} saves. The game does not do it for you.",
+            "Go up to whatever has fallen and press {interact} to search it.\n{}: pack   {}: quest log   {}: map   {}: skills   {}: save. The game does not do it for you.",
             key(Control::Pack),
             key(Control::Journal),
             key(Control::Map),

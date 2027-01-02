@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use bevy::prelude::*;
-use emberfall_core::quest::{Clue, Outcome, QuestId, Spot, Task};
+use emberfall_core::quest::{Clue, Outcome, QuestId};
 use emberfall_core::world::{AreaId, TILE, tile_centre};
 
 use crate::actor::standing_at;
@@ -20,16 +20,33 @@ const AMBUSH_ARRIVES: f32 = 26.0 * TILE;
 const AMBUSH_LEAVES: f32 = 50.0 * TILE;
 /// How close the hero has to come to be called.
 const EARSHOT: f32 = 11.0 * TILE;
+/// How close the hero has to come to notice what lies around.
+const EYESHOT: f32 = 13.0 * TILE;
 /// Time to look around before somebody speaks up.
 const PATIENCE: f32 = 1.0;
 
-/// Something lying around because of a quest. Only what belongs to a task can be examined.
+/// Something lying around because of a quest.
 #[derive(Component, Clone, Copy, PartialEq)]
 struct Trace {
     clue: Clue,
-    spot: Spot,
-    moment: Option<Moment>,
+    area: AreaId,
+    tile: (i32, i32),
+    use_for: Use,
 }
+
+/// What something that lies around is good for.
+#[derive(Clone, Copy, PartialEq)]
+enum Use {
+    /// Only to be seen.
+    Scenery,
+    Task(Moment),
+    /// A quest begins with it.
+    Find(QuestId),
+}
+
+/// A find that has been pointed out.
+#[derive(Component)]
+struct Noticed;
 
 /// Fights whose foes are in the world.
 #[derive(Resource, Default)]
@@ -54,7 +71,7 @@ pub fn plugin(app: &mut App) {
         )
         .add_systems(
             Update,
-            (leave_traces, lay_ambushes, call_out)
+            (leave_traces, catch_the_eye, lay_ambushes, call_out)
                 .chain()
                 .in_set(Play::Act),
         );
@@ -67,31 +84,45 @@ fn traces(session: &Session, area: AreaId) -> Vec<Trace> {
     for quest in journal.active() {
         let stage = journal.stage(quest).unwrap_or(0);
         for (task, what) in journal.open_tasks(quest) {
-            if let Task::Search(search) = what {
+            if let Some(search) = what.search() {
                 traces.push(Trace {
                     clue: search.clue,
-                    spot: search.spot,
-                    moment: Some(Moment { quest, stage, task }),
+                    area: search.spot.area(),
+                    tile: search.spot.tile(),
+                    use_for: Use::Task(Moment { quest, stage, task }),
                 });
             }
+        }
+    }
+    for (quest, find) in journal.finds(session.hero.level) {
+        if let Some((area, tile)) = find.lies_at(session.seed) {
+            traces.push(Trace {
+                clue: find.clue,
+                area,
+                tile,
+                use_for: Use::Find(quest),
+            });
         }
     }
     for quest in QuestId::ALL {
         let begins = journal.is_available(quest, session.hero.level);
         if begins || journal.stage(quest) == Some(0) {
             for (clue, spot) in quest.info().scene {
+                let (area, tile) = (spot.area(), spot.tile());
                 // While a task is about it, it is there already.
-                if !traces.iter().any(|trace| trace.spot == *spot) {
+                let is_there = |trace: &Trace| (trace.area, trace.tile) == (area, tile);
+                if !traces.iter().any(is_there) {
                     traces.push(Trace {
                         clue: *clue,
-                        spot: *spot,
-                        moment: None,
+                        area,
+                        tile,
+                        use_for: Use::Scenery,
                     });
                 }
             }
         }
     }
-    traces.retain(|trace| trace.spot.area() == area);
+    traces.retain(|trace| trace.area == area);
     traces
 }
 
@@ -112,18 +143,37 @@ fn leave_traces(
         if present.iter().any(|(_, known)| *known == trace) {
             continue;
         }
-        let (x, y) = tile_centre(land.free_near(trace.spot.tile()));
+        let (x, y) = tile_centre(land.free_near(trace.tile));
         let mut thing = commands.spawn((
             DespawnOnExit(Scene::World),
             trace,
             Sprite::from_image(art.clues[&trace.clue].clone()),
             standing_at(x, y),
         ));
-        if let Some(moment) = trace.moment {
-            thing.insert((
-                Interactable::Trace(moment),
-                Light::flickering(44.0, [255, 214, 140]),
-            ));
+        let interactable = match trace.use_for {
+            Use::Scenery => continue,
+            Use::Task(moment) => Interactable::Trace(moment),
+            Use::Find(quest) => Interactable::Find(quest),
+        };
+        thing.insert((interactable, Light::flickering(44.0, [255, 214, 140])));
+    }
+}
+
+/// Nobody has asked the hero to look for a find, so it is pointed out once.
+fn catch_the_eye(
+    mut commands: Commands,
+    session: Res<Session>,
+    traces: Query<(Entity, &Trace, &Transform), Without<Noticed>>,
+    mut toasts: ResMut<Toasts>,
+) {
+    let hero = Vec2::from(session.position);
+    for (entity, trace, place) in &traces {
+        if let Use::Find(quest) = trace.use_for
+            && let Some(find) = quest.info().find
+            && hero.distance(place.translation.truncate()) < EYESHOT
+        {
+            commands.entity(entity).insert(Noticed);
+            toasts.push(format!("Something catches your eye: {}", find.what));
         }
     }
 }

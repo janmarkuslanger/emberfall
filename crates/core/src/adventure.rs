@@ -2,21 +2,23 @@ use serde::{Deserialize, Serialize};
 
 use crate::foe::FoeKind;
 use crate::hero::{Attribute, BLESSING_POINTS, Hero};
-use crate::noise::Rng;
-use crate::people::{HEALTH_POTION_PRICE, MANA_POTION_PRICE, PersonId};
+use crate::people::{HEALTH_POTION_PRICE, MANA_POTION_PRICE, PersonId, small_talk};
 use crate::places::PlaceId;
-use crate::quest::{Deed, Event, Journal, QuestId};
+use crate::quest::{Deed, Event, Journal, QuestId, Source};
+use crate::remains::{Graveyard, Trophy};
 use crate::skill::SkillId;
 use crate::survey::Survey;
 use crate::theft::Thefts;
-use crate::weapon::{Tier, WeaponId};
-use crate::world::{AreaId, Portal, nearest_village, outdoors_position, refuge, tile_centre};
+use crate::weapon::WeaponId;
+use crate::world::{
+    AreaId, Portal, distance, nearest_village, outdoors_position, refuge, tile_at, tile_centre,
+};
 
 /// Length of a full day in seconds of play.
 pub const DAY_LENGTH: f32 = 600.0;
 
-/// Chance that the hide of a bear is still good for something.
-const HIDE_CHANCE: f32 = 0.5;
+/// How many tiles away people still hear of something.
+const NEWS_TRAVELS: f32 = 700.0;
 
 /// Everything about a playthrough that outlives the current scene. This is what gets saved.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -39,10 +41,13 @@ pub struct Adventure {
     /// The beast that follows the hero.
     #[serde(default)]
     pub pet: Option<FoeKind>,
+    /// The fallen that still lie around.
+    #[serde(default)]
+    pub(crate) graveyard: Graveyard,
 }
 
 /// What the hero takes from a chest or a fallen foe.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Spoil {
     Gold(u32),
     HealthPotions(u32),
@@ -50,6 +55,7 @@ pub enum Spoil {
     Ore(u32),
     /// Bear hides.
     Hides(u32),
+    Trophies(Trophy, u32),
     Weapon(WeaponId),
 }
 
@@ -94,6 +100,7 @@ impl Adventure {
             tracked: None,
             thefts: Thefts::default(),
             pet: None,
+            graveyard: Graveyard::default(),
         }
     }
 
@@ -160,46 +167,9 @@ impl Adventure {
             Spoil::ManaPotions(count) => hero.mana_potions += count,
             Spoil::Ore(ore) => hero.ore += ore,
             Spoil::Hides(hides) => hero.hides += hides,
+            Spoil::Trophies(trophy, count) => *hero.trophies.entry(trophy).or_default() += count,
             Spoil::Weapon(weapon) => hero.receive_weapon(weapon),
         }
-    }
-
-    /// Searches a fallen foe and returns what it had besides gold. Foes of perilous lands carry
-    /// better things.
-    pub fn plunder(&mut self, foe: FoeKind, peril: f32, dice: &mut Rng) -> Vec<Spoil> {
-        let stats = foe.stats();
-        let more = self.hero.scavenged();
-        self.take(Spoil::Gold((stats.gold as f32 * more) as u32));
-        let mut spoils = vec![];
-        if dice.chance(0.09 * more) {
-            spoils.push(if dice.chance(0.6) {
-                Spoil::HealthPotions(1)
-            } else {
-                Spoil::ManaPotions(1)
-            });
-        }
-        if foe.is_unique() {
-            spoils.push(Spoil::Ore(3));
-        } else if dice.chance(0.07 * peril * more) {
-            spoils.push(Spoil::Ore(1));
-        }
-        if foe == FoeKind::Bear && dice.chance(HIDE_CHANCE * more) {
-            spoils.push(Spoil::Hides(1));
-        }
-        // Beasts carry no weapons, and no purse either.
-        if stats.gold > 0 && dice.chance(0.05 * more) {
-            let tier = if dice.chance(0.5 * (peril - 1.0)) {
-                Tier::Fine
-            } else {
-                Tier::Common
-            };
-            let pick = dice.range(0.0, 100.0) as usize;
-            spoils.push(Spoil::Weapon(self.hero.suitable_weapon(tier, pick)));
-        }
-        for spoil in &spoils {
-            self.take(*spoil);
-        }
-        spoils
     }
 
     /// Takes the contents of a place's chest. Returns `None` when there is none or it is empty.
@@ -302,6 +272,37 @@ impl Adventure {
         self.seek_refuge();
     }
 
+    /// What somebody without a name has to say. `pick` chooses among it. Some have heard of what
+    /// lies around in the country and begins a quest.
+    pub fn hearsay(&self, pick: usize) -> String {
+        let rumour = pick.is_multiple_of(3).then(|| self.rumour()).flatten();
+        rumour.unwrap_or_else(|| small_talk(self.area, pick).into())
+    }
+
+    fn rumour(&self) -> Option<String> {
+        let (x, y) = self.outdoors_position();
+        let away = |place: PlaceId| distance(place.info().tile, tile_at(x, y));
+        let finds = self.journal.finds(self.hero.level).map(|(_, find)| find);
+        let nearest = finds
+            .filter(|find| away(find.place()) < NEWS_TRAVELS)
+            .min_by(|a, b| away(a.place()).total_cmp(&away(b.place())))?;
+        Some(match nearest.source {
+            Source::Lies(spot) => format!(
+                "Have you been to {}? Something is lying around there. I did not go any closer.",
+                spot.place().info().name
+            ),
+            Source::Wayside(from, to, _) => format!(
+                "Somebody set out from {} for {} and never got there. Nobody has gone to look.",
+                from.info().name,
+                to.info().name
+            ),
+            Source::Carried(_, place) => format!(
+                "If you have to fight at {}, take a good look at whatever falls there.",
+                place.info().name
+            ),
+        })
+    }
+
     /// Moves the hero to the nearest settlement.
     pub fn seek_refuge(&mut self) {
         (self.area, self.position) = refuge(nearest_village(self.outdoors_position()));
@@ -322,6 +323,7 @@ impl Adventure {
 mod tests {
     use super::*;
     use crate::hero::{Class, Gender, Race};
+    use crate::weapon::Tier;
 
     fn adventure(class: Class) -> Adventure {
         Adventure::new(1, Hero::new("Test".into(), Gender::Male, Race::Elf, class))
@@ -413,36 +415,6 @@ mod tests {
     }
 
     #[test]
-    fn beasts_carry_no_weapons_and_perilous_lands_better_ones() {
-        let found = |foe, peril| {
-            let mut dice = Rng::new(3);
-            let mut weapons = vec![];
-            for _ in 0..4000 {
-                let spoils = adventure(Class::Swordsman).plunder(foe, peril, &mut dice);
-                weapons.extend(spoils.into_iter().filter_map(|spoil| match spoil {
-                    Spoil::Weapon(weapon) => Some(weapon.stats().tier),
-                    _ => None,
-                }));
-            }
-            weapons
-        };
-        assert!(found(FoeKind::Wolf, 1.8).is_empty());
-        let near = found(FoeKind::Bandit, 1.0);
-        assert!(!near.is_empty() && near.iter().all(|tier| *tier == Tier::Common));
-        assert!(found(FoeKind::Bandit, 1.8).contains(&Tier::Fine));
-    }
-
-    #[test]
-    fn only_bears_leave_hides() {
-        let mut dice = Rng::new(5);
-        for foe in FoeKind::ALL {
-            let mut adventure = adventure(Class::Archer);
-            (0..60).for_each(|_| drop(adventure.plunder(foe, 1.0, &mut dice)));
-            assert_eq!(adventure.hero.hides > 0, foe == FoeKind::Bear, "{foe:?}");
-        }
-    }
-
-    #[test]
     fn traders_only_offer_usable_weapons_the_hero_lacks() {
         for class in Class::ALL {
             let adventure = adventure(class);
@@ -487,5 +459,27 @@ mod tests {
                 .is_empty()
         );
         assert_eq!(adventure.tracked, Some(QuestId::FrostBlooms));
+    }
+
+    #[test]
+    fn strangers_have_heard_of_what_lies_around_nearby() {
+        let mut adventure = adventure(Class::Mage);
+        adventure.area = AreaId::City(PlaceId::Highspire);
+        // Nothing for somebody without experience.
+        assert_eq!(adventure.hearsay(0), small_talk(adventure.area, 0));
+        adventure.hero.level = 30;
+        let rumour = adventure.hearsay(0);
+        assert_ne!(rumour, small_talk(adventure.area, 0));
+        assert_eq!(adventure.hearsay(1), small_talk(adventure.area, 1));
+        // Once found, it is no longer news.
+        let finds: Vec<_> = adventure
+            .journal
+            .finds(30)
+            .map(|(quest, _)| quest)
+            .collect();
+        for quest in finds {
+            assert!(adventure.accept(quest));
+        }
+        assert_eq!(adventure.hearsay(0), small_talk(adventure.area, 0));
     }
 }

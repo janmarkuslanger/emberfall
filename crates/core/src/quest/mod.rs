@@ -14,7 +14,10 @@ use crate::items::ItemId;
 use crate::people::PersonId;
 use crate::places::PlaceId;
 use crate::weapon::WeaponId;
-use crate::world::{AreaId, BuildingId, PropKind, chamber, settlement_area, settlement_centre};
+use crate::world::{
+    AreaId, BuildingId, PropKind, chamber, distance, settlement_area, settlement_centre, tile_at,
+    wayside,
+};
 
 /// What sort of story to expect.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -138,6 +141,71 @@ pub struct Search {
     pub item: Option<ItemId>,
 }
 
+/// Something nobody has asked the hero to look for, and that a quest begins with.
+#[derive(Clone, Copy, Debug)]
+pub struct Find {
+    /// What it is, such as "A dead courier".
+    pub what: &'static str,
+    pub clue: Clue,
+    pub source: Source,
+    /// What the hero sees, and what is written there.
+    pub text: &'static str,
+    /// What the hero takes along when the quest begins.
+    pub item: Option<ItemId>,
+}
+
+/// Where the hero comes across it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Source {
+    Lies(Spot),
+    /// Along the road or trail between two places, at a share of the way in percent.
+    Wayside(PlaceId, PlaceId, u32),
+    /// On the first foe of a kind that falls around a place.
+    Carried(FoeKind, PlaceId),
+}
+
+/// Foes that fall this close to a place, in tiles, have come from there.
+const AROUND: f32 = 60.0;
+
+impl Find {
+    /// The place whose people would have heard of it first.
+    pub fn place(&self) -> PlaceId {
+        match self.source {
+            Source::Lies(spot) => spot.place(),
+            Source::Wayside(from, to, share) => {
+                if share < 50 {
+                    from
+                } else {
+                    to
+                }
+            }
+            Source::Carried(_, place) => place,
+        }
+    }
+
+    /// Where it lies, unless somebody carries it. `AreaMap::free_near` finds room there.
+    pub fn lies_at(&self, seed: u64) -> Option<(AreaId, (i32, i32))> {
+        match self.source {
+            Source::Lies(spot) => Some((spot.area(), spot.tile())),
+            Source::Wayside(from, to, share) => {
+                Some((AreaId::Outdoors, wayside(seed, from, to, share)))
+            }
+            Source::Carried(..) => None,
+        }
+    }
+
+    /// Whether a foe that falls somewhere has it, if nobody has found it yet.
+    pub(crate) fn is_carried_by(&self, foe: FoeKind, area: AreaId, position: (f32, f32)) -> bool {
+        let Source::Carried(carrier, place) = self.source else {
+            return false;
+        };
+        let centre = settlement_centre(place);
+        carrier == foe
+            && area == settlement_area(place)
+            && distance(centre, tile_at(position.0, position.1)) <= AROUND
+    }
+}
+
 /// One possible answer of the hero and what follows from it.
 #[derive(Clone, Copy, Debug)]
 pub struct Reply {
@@ -175,6 +243,8 @@ pub enum Task {
     /// A conversation that ends with a choice.
     Decide(PersonId, &'static [Say], &'static [Reply]),
     Search(Search),
+    /// Something to examine that leaves the hero with a choice, and nobody there to ask.
+    Choose(Search, &'static [Reply]),
     /// Defeat foes that wait at a spot for this quest alone.
     Fight(&'static str, Spot, &'static [FoeKind]),
     /// Somebody turns on the hero where they stand, alone or with others, and is never met again.
@@ -270,8 +340,16 @@ impl Task {
 
     pub fn replies(&self) -> &'static [Reply] {
         match *self {
-            Self::Decide(_, _, replies) => replies,
+            Self::Decide(_, _, replies) | Self::Choose(_, replies) => replies,
             _ => &[],
+        }
+    }
+
+    /// What there is to examine.
+    pub fn search(&self) -> Option<&Search> {
+        match self {
+            Self::Search(search) | Self::Choose(search, _) => Some(search),
+            _ => None,
         }
     }
 
@@ -320,7 +398,7 @@ impl Task {
                 let (area, tile) = crate::world::chest(place);
                 Some(Goal { place, area, tile })
             }
-            Self::Search(search) => Some(at(search.spot)),
+            Self::Search(search) | Self::Choose(search, _) => Some(at(search.spot)),
             Self::Fight(_, spot, _) => Some(at(spot)),
             Self::Talk(person, _)
             | Self::Receive(person, ..)
@@ -338,7 +416,7 @@ impl Task {
     pub fn gives(&self) -> Option<ItemId> {
         match *self {
             Self::Receive(_, _, item) => Some(item),
-            Self::Search(search) => search.item,
+            Self::Search(search) | Self::Choose(search, _) => search.item,
             _ => None,
         }
     }
@@ -374,7 +452,10 @@ impl Ending {
 pub struct Quest {
     pub title: &'static str,
     pub genre: Genre,
+    /// Who asks for it. Nobody has asked for a quest that begins with a find: here it is whoever
+    /// has most to do with it.
     pub giver: PersonId,
+    pub find: Option<Find>,
     /// Whether the giver calls out to the hero instead of waiting to be asked.
     pub hails: bool,
     pub requires: &'static [QuestId],
@@ -391,7 +472,17 @@ pub struct Quest {
     pub road: &'static [Encounter],
 }
 
-use tales::{aldermark, cities, country, frosthold, late, saltmere, traitors, wilds, wyrm};
+impl Quest {
+    /// Where it begins.
+    pub fn origin(&self) -> PlaceId {
+        match self.find {
+            Some(find) => find.place(),
+            None => self.giver.info().home,
+        }
+    }
+}
+
+use tales::{aldermark, cities, country, finds, frosthold, late, saltmere, traitors, wilds, wyrm};
 
 catalogue! {
     QuestId: Quest {
@@ -573,6 +664,27 @@ catalogue! {
         TheFortWithTheOpenDoor => late::THE_FORT_WITH_THE_OPEN_DOOR,
         AStarInTheWrongPlace => late::A_STAR_IN_THE_WRONG_PLACE,
         TheOneIGotWrong => late::THE_ONE_I_GOT_WRONG,
+        // What is found in the far countries.
+        DoNotDrinkTheWine => finds::amberwood::DO_NOT_DRINK_THE_WINE,
+        AnEyeForTheBear => finds::amberwood::AN_EYE_FOR_THE_BEAR,
+        MustBeLaughing => finds::amberwood::MUST_BE_LAUGHING,
+        IfFoundReturn => finds::drowned_coast::IF_FOUND_RETURN,
+        NineBottles => finds::drowned_coast::NINE_BOTTLES,
+        DoNotBeLate => finds::drowned_coast::DO_NOT_BE_LATE,
+        AVeryGoodLikeness => finds::drowned_coast::A_VERY_GOOD_LIKENESS,
+        BeGentleWithTheGlass => finds::sunscar::BE_GENTLE_WITH_THE_GLASS,
+        AFullSkin => finds::sunscar::A_FULL_SKIN,
+        TrapsInOrder => finds::sunscar::TRAPS_IN_ORDER,
+        NumberFortyOne => finds::sunscar::NUMBER_FORTY_ONE,
+        NotOneStone => finds::windplains::NOT_ONE_STONE,
+        TheFoodIsGood => finds::windplains::THE_FOOD_IS_GOOD,
+        WeWereTen => finds::windplains::WE_WERE_TEN,
+        SomebodyHasToCome => finds::windplains::SOMEBODY_HAS_TO_COME,
+        OttoWasFirst => finds::shattered_peaks::OTTO_WAS_FIRST,
+        Stitches => finds::shattered_peaks::STITCHES,
+        IAmNotBrotherEgmont => finds::shattered_peaks::I_AM_NOT_BROTHER_EGMONT,
+        DoNotThaw => finds::pale_waste::DO_NOT_THAW,
+        TheManInTheSummerShirt => finds::pale_waste::THE_MAN_IN_THE_SUMMER_SHIRT,
 
     }
 }
@@ -610,8 +722,10 @@ impl QuestId {
 
     /// Everything the hero can be given in the course of it.
     pub fn items(self) -> impl Iterator<Item = ItemId> {
-        let tasks = self.info().stages.iter().flat_map(|stage| stage.tasks);
-        tasks.filter_map(Task::gives)
+        let info = self.info();
+        let tasks = info.stages.iter().flat_map(|stage| stage.tasks);
+        let found = info.find.and_then(|find| find.item);
+        tasks.filter_map(Task::gives).chain(found)
     }
 }
 

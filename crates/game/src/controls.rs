@@ -175,7 +175,7 @@ impl Bindings {
         &self.0[&control].label
     }
 
-    fn code(&self, control: Control) -> KeyCode {
+    pub fn code(&self, control: Control) -> KeyCode {
         self.0[&control].code
     }
 
