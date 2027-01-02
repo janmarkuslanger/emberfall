@@ -142,6 +142,28 @@ fn what_lies_overseas_can_be_reached_by_boat_and_only_by_boat() {
 }
 
 #[test]
+fn signposts_can_be_walked_up_to_and_stand_in_nobodys_way() {
+    for seed in [1, 42] {
+        let map = outdoors(seed);
+        let seen = reachable_by_boat(&map, PlaceId::Hearthvale.info().tile);
+        for (x, y) in map.signposts.keys().copied() {
+            let id = (seed, x, y);
+            assert!(map.is_solid(x, y), "{id:?}");
+            let ground = map.ground(x, y);
+            assert!(
+                !matches!(ground, Ground::Road | Ground::Bridge),
+                "{id:?} stands on the road"
+            );
+            let around = (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (x + dx, y + dy)));
+            for tile in around.filter(|tile| *tile != (x, y)) {
+                let index = map.index(tile.0, tile.1).unwrap();
+                assert!(seen[index], "{id:?}: one cannot get to {tile:?}");
+            }
+        }
+    }
+}
+
+#[test]
 fn every_island_is_worth_the_journey() {
     for island in &ISLANDS {
         let places: Vec<_> = island.places().collect();
