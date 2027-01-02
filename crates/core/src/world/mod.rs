@@ -18,7 +18,7 @@ pub use climate::{HEARTH, Region, is_open_sea};
 pub use interior::{beds, entry, floor_space};
 pub use outdoors::wayside;
 pub use props::{Ground, Prop, PropKind};
-pub use sea::{HARBOURS, HULL, Harbour, ISLANDS};
+pub use sea::{HARBOURS, HULL, Harbour, ISLANDS, Island};
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -245,6 +245,21 @@ impl AreaMap {
         let (x, y) = tile_at(x, y);
         let mut around = sea::leaps().into_iter().map(|(dx, dy)| (x + dx, y + dy));
         around.find(|tile| self.is_free(*tile)).map(tile_centre)
+    }
+
+    /// The closest tile to another where a boat can lie.
+    pub fn water_near(&self, (x, y): (i32, i32)) -> Option<(i32, i32)> {
+        // No island is wider than that.
+        const FARTHEST: i32 = 130;
+        let ring = |reach: i32| {
+            let side = (-reach..=reach)
+                .flat_map(move |i| [(i, -reach), (i, reach), (-reach, i), (reach, i)]);
+            side.map(move |(dx, dy)| (x + dx, y + dy))
+        };
+        (0..=FARTHEST).flat_map(ring).find(|tile| {
+            let (x, y) = tile_centre(*tile);
+            self.floats(x, y)
+        })
     }
 
     /// Whether a square body can stand at a position.

@@ -483,7 +483,8 @@ impl Quest {
 }
 
 use tales::{
-    aldermark, cities, country, finds, frosthold, guilds, late, saltmere, traitors, wilds, wyrm,
+    aldermark, cities, country, finds, frosthold, guilds, islands, late, saltmere, traitors, wilds,
+    wyrm,
 };
 
 catalogue! {
@@ -687,6 +688,15 @@ catalogue! {
         IAmNotBrotherEgmont => finds::shattered_peaks::I_AM_NOT_BROTHER_EGMONT,
         DoNotThaw => finds::pale_waste::DO_NOT_THAW,
         TheManInTheSummerShirt => finds::pale_waste::THE_MAN_IN_THE_SUMMER_SHIRT,
+        // The islands, and what is under them.
+        FortyOneHerons => islands::FORTY_ONE_HERONS,
+        SomebodyRowsThemHome => islands::SOMEBODY_ROWS_THEM_HOME,
+        WhoPutOutTheLight => islands::WHO_PUT_OUT_THE_LIGHT,
+        AnHonestPirate => islands::AN_HONEST_PIRATE,
+        WhatTheTideTook => islands::WHAT_THE_TIDE_TOOK,
+        CaptainNobody => islands::CAPTAIN_NOBODY,
+        TheyAreStillRowing => islands::THEY_ARE_STILL_ROWING,
+        TheSeventhRobber => islands::THE_SEVENTH_ROBBER,
         // The guilds.
         ACandleThatStaysLit => guilds::mages::A_CANDLE_THAT_STAYS_LIT,
         WordsThatBite => guilds::mages::WORDS_THAT_BITE,

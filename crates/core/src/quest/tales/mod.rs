@@ -6,6 +6,7 @@ pub mod country;
 pub mod finds;
 pub mod frosthold;
 pub mod guilds;
+pub mod islands;
 pub mod late;
 pub mod saltmere;
 pub mod traitors;
