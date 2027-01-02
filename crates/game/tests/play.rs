@@ -1274,35 +1274,74 @@ fn play_quarter_of_the_quests(quarter: usize) {
         }
         begin_quest(&mut game, quest);
         while let Some((number, task)) = game.session().journal.open_tasks(quest).next() {
-            let stage = game.session().journal.stage(quest);
-            match *task {
-                Task::Talk(person, _)
-                | Task::Receive(person, ..)
-                | Task::Hand(person, ..)
-                | Task::Decide(person, ..) => {
-                    travel_to(&mut game, task.goal().unwrap());
-                    talk_to(&mut game, person);
-                }
-                Task::Search(search) | Task::Choose(search, _) => {
-                    travel_to(&mut game, task.goal().unwrap());
-                    examine(&mut game, search.spot);
-                }
-                Task::Fight(..) | Task::Betrayal(..) => travel_to(&mut game, task.goal().unwrap()),
-                // Foes, flowers, chests and places have tests of their own.
-                _ => {
-                    let mut session = game.app.world_mut().resource_mut::<Session>();
-                    skip_task(&mut session, quest, 0);
-                    continue;
-                }
-            }
-            let journal = &game.session().journal;
-            let is_open = journal.stage(quest) == stage
-                && journal.open_tasks(quest).any(|(open, _)| open == number);
-            assert!(!is_open, "{quest:?}, stage {stage:?}, task {number}");
+            play_task(&mut game, quest, number, task);
         }
     }
     let journal = &game.session().journal;
     assert!(QuestId::ALL.into_iter().all(|quest| journal.is_done(quest)));
+}
+
+/// Goes to where a task can be done and does it, with the first answer if there is a choice.
+fn play_task(game: &mut Game, quest: QuestId, number: usize, task: &Task) {
+    let stage = game.session().journal.stage(quest);
+    match *task {
+        Task::Talk(person, _)
+        | Task::Receive(person, ..)
+        | Task::Hand(person, ..)
+        | Task::Decide(person, ..) => {
+            travel_to(game, task.goal().unwrap());
+            talk_to(game, person);
+        }
+        Task::Search(search) | Task::Choose(search, _) => {
+            travel_to(game, task.goal().unwrap());
+            examine(game, search.spot);
+        }
+        Task::Fight(..) | Task::Betrayal(..) => travel_to(game, task.goal().unwrap()),
+        // Foes, flowers, chests and places have tests of their own.
+        _ => {
+            let mut session = game.app.world_mut().resource_mut::<Session>();
+            return skip_task(&mut session, quest, 0);
+        }
+    }
+    let journal = &game.session().journal;
+    let is_open =
+        journal.stage(quest) == stage && journal.open_tasks(quest).any(|(open, _)| open == number);
+    assert!(!is_open, "{quest:?}, stage {stage:?}, task {number}");
+}
+
+#[test]
+fn quests_of_the_islands_go_on_after_the_other_answer_too() {
+    let mut game = Game::start("other-answers");
+    game.begin();
+    game.app.world_mut().resource_mut::<Session>().hero.level = 99;
+    for quest in [
+        QuestId::FortyOneHerons,
+        QuestId::SomebodyRowsThemHome,
+        QuestId::WhoPutOutTheLight,
+        QuestId::AnHonestPirate,
+        QuestId::WhatTheTideTook,
+        QuestId::CaptainNobody,
+        QuestId::TheyAreStillRowing,
+        QuestId::TheSeventhRobber,
+    ] {
+        let mut session = game.app.world_mut().resource_mut::<Session>();
+        session.accept(quest);
+        // Up to the decision. What comes before it is played by the tests above.
+        while let Some((_, task)) = session.journal.open_tasks(quest).next() {
+            skip_task(&mut session, quest, 1);
+            if !task.replies().is_empty() {
+                break;
+            }
+        }
+        while let Some((number, task)) = game.session().journal.open_tasks(quest).next() {
+            play_task(&mut game, quest, number, task);
+        }
+        assert_eq!(
+            game.session().journal.ending_of(quest),
+            Some(1),
+            "{quest:?}"
+        );
+    }
 }
 
 #[test]

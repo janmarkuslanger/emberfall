@@ -52,13 +52,72 @@ pub const HARBOURS: [Harbour; 4] = [
     },
 ];
 
-/// The places that only a boat leads to, and how far their islands reach.
-pub const ISLANDS: [(PlaceId, f32); 4] = [
-    (PlaceId::HeronIsle, 24.0),
-    (PlaceId::DrownedLight, 62.0),
-    (PlaceId::ShrineOfTheTides, 52.0),
-    (PlaceId::SeaKingsBarrow, 66.0),
+/// Land that only a boat leads to.
+pub struct Island {
+    /// The middle, counted like the tiles of places.
+    middle: (i32, i32),
+    /// How far it is from there to the beach, give or take a cove.
+    reach: f32,
+    /// The harbour whose boat leads there.
+    pub harbour: PlaceId,
+}
+
+pub const ISLANDS: [Island; 4] = [
+    // In the Sound, where there is less room.
+    Island {
+        middle: (2054, 1400),
+        reach: 52.0,
+        harbour: PlaceId::SaltmereQuay,
+    },
+    Island {
+        middle: (-250, -250),
+        reach: 100.0,
+        harbour: PlaceId::GullsLanding,
+    },
+    Island {
+        middle: (2810, -250),
+        reach: 100.0,
+        harbour: PlaceId::DhowHarbour,
+    },
+    Island {
+        middle: (-250, 2810),
+        reach: 100.0,
+        harbour: PlaceId::IcebreakLanding,
+    },
 ];
+
+/// How far capes reach out beyond the reach of an island, as a share of it.
+const ISLAND_CAPES: f32 = 1.15;
+
+impl Island {
+    pub fn middle(&self) -> (i32, i32) {
+        (self.middle.0 + super::SEA, self.middle.1 + super::SEA)
+    }
+
+    /// The island that a tile lies on, or in the surf of.
+    pub fn at(tile: (i32, i32)) -> Option<&'static Self> {
+        ISLANDS.iter().find(|island| island.is_around(tile, 0.0))
+    }
+
+    /// Everything to be found there.
+    pub fn places(&'static self) -> impl Iterator<Item = PlaceId> {
+        let places = PlaceId::ALL.into_iter();
+        places.filter(|place| self.is_around(place.info().tile, 0.0))
+    }
+
+    fn is_around(&self, tile: (i32, i32), farther: f32) -> bool {
+        distance(self.middle(), tile) < self.reach * ISLAND_CAPES + farther
+    }
+
+    /// How many tiles inland a tile lies; below zero is the sea.
+    fn inland(&self, seed: u64, tile: (i32, i32)) -> f32 {
+        // Large islands have wide coves, and small ones narrow ones.
+        let coves = self.reach * 0.3;
+        let (x, y) = (tile.0 as f32 / coves, tile.1 as f32 / coves);
+        let ragged = fbm(seed ^ 0x151E, x, y) - 0.5;
+        self.reach * (0.9 + 0.5 * ragged) - distance(self.middle(), tile)
+    }
+}
 
 impl Harbour {
     pub fn of(place: PlaceId) -> Option<&'static Self> {
@@ -111,18 +170,15 @@ fn from_line(tile: (i32, i32), from: (i32, i32), to: (i32, i32)) -> (f32, f32) {
 
 /// What islands and channels make of a tile, if anything. `local` is the ground of the region.
 pub(super) fn shaped(seed: u64, tile: (i32, i32), local: impl Fn() -> Ground) -> Option<Ground> {
-    for (place, reach) in ISLANDS {
-        let away = distance(place.info().tile, tile);
-        if away > reach * 1.3 {
-            continue;
-        }
-        let ragged = fbm(seed ^ 0x151E, tile.0 as f32 / 18.0, tile.1 as f32 / 18.0) - 0.5;
-        let inland = reach * (0.9 + 0.5 * ragged) - away;
+    if let Some(island) = Island::at(tile) {
+        let inland = island.inland(seed, tile);
         if inland > 0.0 {
             return Some(match local() {
                 // The sea has left no snow on the beach, but where it is cold it has left ice.
-                Ground::Snow => Ground::Snow,
+                Ground::Snow if inland < 4.0 => Ground::Snow,
                 _ if inland < 4.0 => Ground::Sand,
+                // Crags, but no lakes: a boat that has lost its water must not end up in one.
+                _ if inland > 9.0 && is_crag(seed, tile) => Ground::Rock,
                 ground => ground,
             });
         }
@@ -131,11 +187,13 @@ pub(super) fn shaped(seed: u64, tile: (i32, i32), local: impl Fn() -> Ground) ->
     is_channel.then_some(Ground::Water)
 }
 
+fn is_crag(seed: u64, (x, y): (i32, i32)) -> bool {
+    fbm(seed ^ 0xC4A6, x as f32 / 22.0, y as f32 / 22.0) > 0.66
+}
+
 /// Whether there could be an island in sight of a tile.
 pub(super) fn is_near_island(tile: (i32, i32)) -> bool {
-    ISLANDS
-        .iter()
-        .any(|(place, reach)| distance(place.info().tile, tile) < reach + HAZE)
+    ISLANDS.iter().any(|island| island.is_around(tile, HAZE))
 }
 
 /// The steps from a boat to the land around it, the closest first.

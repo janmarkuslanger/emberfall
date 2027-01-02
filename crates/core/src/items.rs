@@ -7,6 +7,7 @@ mod frosthold;
 mod greywater;
 mod highspire;
 mod ironmoor;
+mod islands;
 mod late;
 mod qaresh;
 mod saltmere;
@@ -340,6 +341,19 @@ catalogue! {
         FreightPaper => finds::FREIGHT_PAPER,
         LetterFromBelow => finds::LETTER_FROM_BELOW,
         BookOfTheMothers => finds::BOOK_OF_THE_MOTHERS,
+        KeepersLog => islands::KEEPERS_LOG,
+        PerransLetter => islands::PERRANS_LETTER,
+        GreatLamp => islands::GREAT_LAMP,
+        MollsWill => islands::MOLLS_WILL,
+        MollsAccounts => islands::MOLLS_ACCOUNTS,
+        NavidsPearl => islands::NAVIDS_PEARL,
+        BahramsNote => islands::BAHRAMS_NOTE,
+        CrewLetter => islands::CREW_LETTER,
+        CaptainsPearl => islands::CAPTAINS_PEARL,
+        RowersTablet => islands::ROWERS_TABLET,
+        HornReceipt => islands::HORN_RECEIPT,
+        KingsHorn => islands::KINGS_HORN,
+        GraveGoodsSack => islands::GRAVE_GOODS_SACK,
         WayRegister => waylight::WAY_REGISTER,
         ChippedBowl => waylight::CHIPPED_BOWL,
         WardensLamp => waylight::WARDENS_LAMP,
