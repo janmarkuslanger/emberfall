@@ -13,6 +13,12 @@ pub const BARK_ORDERS: Item = writing(
     "Large, careful letters. Somebody has learned them late.",
     "To all who sail.\n\nYou will find grass there. It is true, I have seen it. It goes up to the knee, and nobody guards it.\n\nYou will land, and you will break the oars. I know that it hurts. I broke mine first.\n\nYou will not come back, because there is nothing to come back to. The forest is in the ships. The iron is in your hands. What is left here is I, and I am coming last.\n\nWhoever talks of home is to be sent to me. I will show him the stumps.\n\nGhorrak",
 );
+pub const BARK_TO_THE_CALLER: Item = writing(
+    "Bark for the One Who Calls",
+    Icon::Letter,
+    "The same large letters, but this time he has taken trouble with them.",
+    "To the one who calls.\n\nI hear that you have people who do not eat and do not sleep.\n\nI have more than two hundred ships on your shore, and nobody to whom I can give an oar. Whoever gets one rows home. I know that, because I would.\n\nYours have no home. Lend them to me. They shall fetch the rest of us, all forty clans, in one night. Then you can have them back.\n\nFor that you get a place in the first ship. They say that she did not come when you called. It may be that she is on the other side of the water, and that nobody has fetched her.\n\nI had two. It was a long winter.\n\nGhorrak",
+);
 pub const TREE_TALLY: Item = writing(
     "Tally of the Shipwright",
     Icon::Map,
