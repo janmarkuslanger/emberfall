@@ -1,8 +1,10 @@
 //! Every picture in the game is drawn in code at startup; there are no asset files.
 
+mod animals;
 mod buildings;
 mod canvas;
 mod creatures;
+mod facades;
 mod furniture;
 mod guilds;
 mod items;
@@ -10,6 +12,7 @@ mod people;
 mod portraits;
 mod scenery;
 mod skills;
+mod streets;
 
 use std::collections::HashMap;
 
@@ -21,11 +24,13 @@ use emberfall_core::people::{Berth, PersonId};
 use emberfall_core::quest::Clue;
 use emberfall_core::remains::Trophy;
 use emberfall_core::skill::SkillId;
+use emberfall_core::trade::Trade;
 use emberfall_core::weapon::{Element, WeaponId, WeaponKind};
 use emberfall_core::world::PropKind;
 
-pub use buildings::Finish;
+use animals::Pigeon;
 pub use canvas::{Canvas, Rgb, shade};
+pub use facades::{Facades, Picture};
 pub use people::Look;
 pub use portraits::{Expression, HEIGHT as PORTRAIT_HEIGHT, WIDTH as PORTRAIT_WIDTH, portrait};
 pub use scenery::{BOW_GRIP, DRAWN_BOW_GRIP, element_colour};
@@ -47,6 +52,12 @@ impl Poses {
 
     fn of_creature(draw: Creature, images: &mut Assets<Image>) -> Self {
         let steps: [_; 3] = std::array::from_fn(|step| images.add(draw(step).into_image()));
+        Self(std::array::from_fn(|i| steps[i % 3].clone()))
+    }
+
+    /// An animal that is always seen from the side, and that one can walk up to.
+    fn in_profile(draw: impl Fn(usize) -> Canvas, images: &mut Assets<Image>) -> Self {
+        let steps: [_; 3] = std::array::from_fn(|step| images.add(draw(step).into_figure()));
         Self(std::array::from_fn(|i| steps[i % 3].clone()))
     }
 }
@@ -103,15 +114,24 @@ pub struct Art {
     /// What is left of them.
     pub fallen: HashMap<FoeKind, Handle<Image>>,
     pub people: HashMap<PersonId, Poses>,
+    /// What looks the same everywhere. For all the rest, see `Facades`.
     pub props: HashMap<PropKind, Handle<Image>>,
-    /// Buildings in the style of a region.
-    pub local_props: HashMap<(Finish, PropKind), Handle<Image>>,
-    /// Guild halls with their emblems, in the style of a region.
-    pub halls: HashMap<(GuildId, Option<Finish>), Handle<Image>>,
-    /// Buildings and lamps without light in them, by the picture that has it.
-    pub unlit: HashMap<AssetId<Image>, Handle<Image>>,
+    /// A lamp by day.
+    pub unlit_lamp: Handle<Image>,
     /// People without a name.
     pub residents: [Poses; 8],
+    /// Those who stand behind a stall, in the colours of their trade.
+    pub sellers: HashMap<Trade, Poses>,
+    /// Hang over the heads of those who sell weapons and of those who sell potions.
+    pub weapon_sign: Handle<Image>,
+    pub potion_sign: Handle<Image>,
+    /// What people carry through the streets.
+    pub loads: [Handle<Image>; 3],
+    pub cats: [Poses; 3],
+    pub dogs: [Poses; 3],
+    pub hens: [Poses; 2],
+    /// Looking around, pecking, and two beats of the wings.
+    pub pigeon: [Handle<Image>; 4],
     /// Everybody who sleeps, the way they do it.
     pub sleepers: HashMap<PersonId, Handle<Image>>,
     pub sleeping_residents: [Handle<Image>; 8],
@@ -177,39 +197,15 @@ impl FromWorld for Art {
         let sleepers = sleepers.collect();
         let sleeping_residents =
             std::array::from_fn(|i| images.add(people::in_bed(&Look::of_resident(i)).into_image()));
-        let mut unlit = HashMap::new();
-        let props = PropKind::ALL.map(|kind| {
-            let canvas = scenery::prop(kind);
-            let dark = (kind.is_building() || kind == PropKind::Lamp).then(|| canvas.clone());
-            let image = images.add(canvas.into_figure());
-            unlit.extend(dark.map(|canvas| {
-                let dark = images.add(buildings::unlit(canvas).into_image());
-                (image.id(), dark)
-            }));
-            (kind, image)
+        let sellers = Trade::ALL.map(|trade| {
+            let look = Look::of_seller(trade as usize, streets::colour_of(trade));
+            (trade, Poses::of(&look, images))
         });
-        let local_props = Finish::ALL
-            .into_iter()
-            .flat_map(|finish| PropKind::ALL.map(|kind| (finish, kind)))
-            .filter_map(|(finish, kind)| {
-                let canvas = buildings::building(kind, Some(finish))?;
-                let dark = images.add(buildings::unlit(canvas.clone()).into_image());
-                let image = images.add(canvas.into_image());
-                unlit.insert(image.id(), dark);
-                Some(((finish, kind), image))
-            })
+        let common = PropKind::ALL.into_iter().filter(|kind| !kind.is_building());
+        let props = common
+            .map(|kind| (kind, images.add(scenery::prop(kind).into_figure())))
             .collect();
-        let finishes = Finish::ALL.into_iter().map(Some).chain([None]);
-        let halls = finishes
-            .flat_map(|finish| GuildId::ALL.map(|guild| (guild, finish)))
-            .filter_map(|(guild, finish)| {
-                let canvas = guilds::hall(guild, finish)?;
-                let dark = images.add(buildings::unlit(canvas.clone()).into_image());
-                let image = images.add(canvas.into_image());
-                unlit.insert(image.id(), dark);
-                Some(((guild, finish), image))
-            })
-            .collect();
+        let unlit_lamp = buildings::unlit(scenery::prop(PropKind::Lamp));
         let drawn_bows = WeaponId::ALL
             .into_iter()
             .filter(|weapon| weapon.stats().kind == WeaponKind::Bow)
@@ -217,11 +213,11 @@ impl FromWorld for Art {
             .collect();
         let weapons =
             WeaponId::ALL.map(|weapon| (weapon, images.add(scenery::weapon(weapon).into_image())));
-        let horses = creatures::HORSES.map(|coat| {
-            let steps: [_; 3] =
-                std::array::from_fn(|step| images.add(creatures::horse(coat, step).into_figure()));
-            Poses(std::array::from_fn(|i| steps[i % 3].clone()))
-        });
+        let horses =
+            creatures::HORSES.map(|coat| Poses::in_profile(|i| creatures::horse(coat, i), images));
+        let cats = animals::CATS.map(|fur| Poses::in_profile(|i| animals::cat(fur, i), images));
+        let dogs = animals::DOGS.map(|fur| Poses::in_profile(|i| animals::dog(fur, i), images));
+        let hens = animals::HENS.map(|hue| Poses::in_profile(|i| animals::hen(hue, i), images));
         let mut add = |canvas: Canvas| images.add(canvas.into_figure());
         Self {
             foes: foes.into(),
@@ -236,13 +232,25 @@ impl FromWorld for Art {
                 .map(|guild| (guild, add(guilds::emblem(guild))))
                 .into(),
             people: people.into(),
-            props: props.into(),
+            props,
+            unlit_lamp: add(unlit_lamp),
             weapons: weapons.into(),
             drawn_bows,
-            local_props,
-            halls,
-            unlit,
             residents,
+            sellers: sellers.into(),
+            weapon_sign: add(items::weapon_sign()),
+            potion_sign: add(items::potion_sign()),
+            loads: animals::loads().map(&mut add),
+            cats,
+            dogs,
+            hens,
+            pigeon: [
+                Pigeon::Looking,
+                Pigeon::Pecking,
+                Pigeon::WingsUp,
+                Pigeon::WingsDown,
+            ]
+            .map(|pose| add(animals::pigeon(pose))),
             sleepers,
             sleeping_residents,
             altar: add(scenery::altar(true)),

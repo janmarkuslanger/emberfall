@@ -7,6 +7,7 @@ mod art;
 mod autosave;
 mod awakening;
 mod boat;
+mod bustle;
 mod combat;
 mod controls;
 mod foes;
@@ -16,6 +17,7 @@ mod held;
 mod hints;
 mod hud;
 mod light;
+mod market;
 mod menu;
 mod minimap;
 mod music;
@@ -129,7 +131,13 @@ impl Plugin for EmberfallPlugin {
                     settings::plugin,
                     taming::plugin,
                 ),
-                (road::plugin, routines::plugin, watch::plugin),
+                (
+                    bustle::plugin,
+                    market::plugin,
+                    road::plugin,
+                    routines::plugin,
+                    watch::plugin,
+                ),
                 terrain::plugin,
                 travel::plugin,
             ));

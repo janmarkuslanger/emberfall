@@ -172,6 +172,36 @@ pub fn potion(liquid: Rgb) -> Canvas {
     c.outline()
 }
 
+/// The board of a sign, for a picture of 9 by 9.
+fn board() -> Canvas {
+    let mut c = Canvas::new(15, 15);
+    c.rect(1, 1, 13, 13, [88, 60, 40]);
+    c.rect(2, 2, 11, 11, [206, 184, 140]);
+    c
+}
+
+/// Two crossed swords, over those who sell weapons.
+pub fn weapon_sign() -> Canvas {
+    let mut c = board();
+    for (from, to, pommel) in [((3, 3), (11, 11), (11, 11)), ((11, 3), (3, 11), (3, 11))] {
+        c.line(from, to, [92, 100, 120]);
+        c.set(pommel.0, pommel.1, [170, 96, 44]);
+    }
+    for (x, y) in [(8, 10), (10, 8), (4, 8), (6, 10)] {
+        c.set(x, y, [170, 96, 44]);
+    }
+    c.outline()
+}
+
+/// A red flask, over those who only sell potions.
+pub fn potion_sign() -> Canvas {
+    let mut c = board();
+    c.rect(6, 3, 3, 3, [112, 132, 140]);
+    c.ellipse((7.5, 8.5), (3.6, 3.4), [112, 132, 140]);
+    c.ellipse((7.5, 9.0), (2.7, 2.4), [206, 44, 52]);
+    c.outline()
+}
+
 /// A 16 by 16 picture of what a beast leaves behind.
 pub fn trophy(trophy: Trophy) -> Canvas {
     let mut c = Canvas::new(16, 16);

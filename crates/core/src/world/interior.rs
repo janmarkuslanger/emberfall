@@ -357,7 +357,7 @@ pub(super) fn generate(seed: u64, building: BuildingId) -> AreaMap {
         PropKind::Barracks | PropKind::Temple => &[(-3, 2), (3, 3)],
         PropKind::GuildHall => &[(-3, 1), (4, 1)],
         PropKind::Shop | PropKind::Smithy | PropKind::Warehouse => &[(2, 1)],
-        PropKind::House | PropKind::TownHouse if building.number % 3 != 1 => &[(1, 1)],
+        home if home.is_home() && building.number % 3 != 1 => &[(1, 1)],
         _ => &[],
     };
     for (x, y) in guests {
