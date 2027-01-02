@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Emberfall: a dark open-world RPG</title>
-<meta name="description" content="Thirteen lands, four islands and more than 220 quests, by day and by night. Orcs are coming over the sea. Join a guild, join the war, or take your lantern and go and look. Emberfall is a dark 2D open-world RPG. Free beta for Mac.">
-<meta property="og:title" content="Emberfall">
-<meta property="og:description" content="Past the last lamp lie thirteen lands, and nobody will give you a map. A dark open-world RPG, free beta for Mac.">
+<meta name="description" content="Orcs are coming over the sea, and they have broken their oars. Cross thirteen lands by day and by night, and find out who is sending them. Emberfall is a dark 2D open-world RPG. Free beta for Mac.">
+<meta property="og:title" content="Emberfall: the orcs have landed">
+<meta property="og:description" content="They have broken their oars, because nobody is meant to go home. You have a rusty sword and ten gold. A dark open-world RPG, free beta for Mac.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://janmarkuslanger.github.io/emberfall/">
 <meta property="og:image" content="https://janmarkuslanger.github.io/emberfall/media/share.jpg">
-<meta property="og:image:alt" content="Four scenes from the game: a fight in the snow, golden leaves, a boat at sea and the gate of a desert city">
+<meta property="og:image:alt" content="Night in Hearthvale. Orcs with drawn swords come over the bridge, and a single swordswoman stands between them and the houses.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://janmarkuslanger.github.io/emberfall/">
 <meta name="theme-color" content="#0b0d13">
@@ -20,29 +20,29 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<a class="skip" href="#world">Skip to content</a>
+<a class="skip" href="#war">Skip to content</a>
 <button class="quiet music" id="music" type="button" hidden>
   <svg viewBox="0 0 12 12" width="24" height="24" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 1h7v8h-1v1H7V9H6V8h1V7h2V4H5v6H4v1H1v-1H0V9h1V8h2V1z"/><path class="struck" d="M0 0h2v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v2h-2v-1H9v-1H8V9H7V8H6V7H5V6H4V5H3V4H2V3H1V2H0z"/></svg>
   <span id="tune">Play the music</span>
 </button>
 
 <header class="hero">
-  <video id="scene" poster="media/reel.webp" autoplay muted loop playsinline aria-label="Scenes from the game: a fight with the black wyrm at night, a walk into a desert city, a pack of wolves, night falling over a village, a boat reaching an island, a fight beside lava, and a run through golden woods with a tamed wolf">
+  <video id="scene" poster="media/reel.webp" autoplay muted loop playsinline aria-label="Scenes from the game: orcs come over the bridge of a village at night, a black wyrm breathes fire in the snow, raiders step out of the dark, a camp of orcs burns on the coast, ships lie half built on red ground, a warlord rises in his fortress, and night falls over the village again">
     <source src="media/reel.mp4" type="video/mp4">
   </video>
   <nav aria-label="Main">
+    <a href="#war">War</a>
     <a href="#world">Lands</a>
+    <a href="#travel">Travel</a>
     <a href="#day">Day and night</a>
     <a href="#people">People</a>
-    <a href="#travel">Travel</a>
-    <a href="#war">War</a>
-    <a href="#guilds">Guilds</a>
+    <a href="#quests">Quests</a>
     <a href="#skills">Skills</a>
     <a href="#download">Download</a>
   </nav>
   <div class="title">
     <h1>Emberfall</h1>
-    <p class="lead">Past the last lamp lie thirteen lands. Nobody will give you a map.</p>
+    <p class="lead">Orcs are coming over the sea, and a dragon flies ahead of them. You have a rusty sword and ten gold.</p>
     <p class="act">
       <a class="button" href="#download">Download the free beta</a>
       <button class="quiet" id="pause" type="button" hidden>Pause the scenes</button>
@@ -52,10 +52,48 @@
 </header>
 
 <main>
+<section class="war" id="war" aria-labelledby="war-title">
+  <div class="intro">
+    <h2 id="war-title">They did not take the silver</h2>
+    <p>Last night orcs fell upon Hearthvale, and a dragon set fire to the south field so that they could see where they were going. They took seed and ploughs. Nobody takes ploughs who means to go home again. You have just climbed out of your own grave and would like to know why, but that will have to wait.</p>
+  </div>
+  <figure class="crossing">
+    <img src="media/war.webp" width="1920" height="960" alt="Night on a farm. Five orcs have come over the field, one of them throws fire, and a samurai with two swords stands in their way.">
+    <figcaption>
+      <h3>Nineteen boats since the spring</h3>
+      <blockquote>I have to sleep sometimes. They have camps now, from the desert up to the white peaks. Somebody over there is sending them, and he is not running out.</blockquote>
+      <p><b>Aslaug</b>, captain of the watch, Eastwatch</p>
+    </figcaption>
+  </figure>
+  <ul class="ways front">
+    <li><img src="media/war-hearthvale.webp" width="960" height="640" loading="lazy" alt="Two huge orcs with greatswords run over a bridge towards a swordswoman. Behind her, the windows of the village are lit."><h3>Hearthvale</h3><p>They came at night. Tomas rang the bell until the rope broke.</p></li>
+    <li><img src="media/war-camp.webp" width="960" height="640" loading="lazy" alt="Orcs around a fire between their huts, behind a fence of sharpened trunks"><h3>Bonefire Camp</h3><p>There are five of these on your coast. The fires show the next boat where to steer.</p></li>
+    <li><img src="media/war-lastanchor.webp" width="960" height="640" loading="lazy" alt="A village of wooden houses on red ground in the evening. The windows and two street lamps are lit."><h3>Lastanchor</h3><p>On their side of the sea. One well, one lamp and forty opinions, and everybody has got away from somebody.</p></li>
+    <li><img src="media/war-slipways.webp" width="960" height="640" loading="lazy" alt="Half-built ships on red ground at dusk, with orcs standing guard between them"><h3>The Slipways</h3><p>There was a forest here. It has sailed.</p></li>
+  </ul>
+  <figure class="orders">
+    <blockquote>
+      <p>You will land, and you will break the oars. I know that it hurts. I broke mine first.</p>
+      <p>You will not come back, because there is nothing to come back to.</p>
+      <p class="sign">Ghorrak</p>
+    </blockquote>
+    <figcaption>Orders on a strip of bark, from a hut in one of the camps. The letters are large and careful, like those of somebody who has learned them late.</figcaption>
+  </figure>
+</section>
+
+<aside class="raid" aria-label="Orcs">
+  <div class="alarm">
+    <p class="cry">A horn, from the coast. Orcs!</p>
+    <p>You were only out for a walk. Go far enough in the old country, and a boat of them finds you.</p>
+  </div>
+  <p class="tally"><span>Ships: 30.</span> <span>Trees: many.</span></p>
+  <div class="march" aria-hidden="true"><i class="orc"></i><i class="orc-archer"></i></div>
+</aside>
+
 <section class="world" id="world" aria-labelledby="world-title">
   <div class="intro">
     <h2 id="world-title">Beyond the last lamp</h2>
-    <p>Hearthvale has street lamps. A few steps down the road there are none, and you walk by the light of your own. The snow lies to the north and the Gloomwood to the west, and your map is empty until you have been there. Keep walking and you come to World's End. People have gone further.</p>
+    <p>The war has a country to get lost in. A few steps outside Hearthvale there are no more street lamps, and you walk by the light of your own. The snow lies to the north and the Gloomwood to the west, and your map is empty until you have been there. Keep walking and you come to World's End. People have gone further.</p>
   </div>
   <figure class="stage">
     <img id="view" src="media/heartlands.webp" width="1920" height="960" alt="A farm in the morning with a red barn, apple trees, horses and a farmer">
@@ -69,37 +107,6 @@
     <img src="media/far-1.webp" width="640" height="640" loading="lazy" alt=""><img src="media/far-2.webp" width="640" height="640" loading="lazy" alt=""><img src="media/far-3.webp" width="640" height="640" loading="lazy" alt=""><img src="media/far-4.webp" width="640" height="640" loading="lazy" alt=""><img src="media/far-5.webp" width="640" height="640" loading="lazy" alt="">
     <p>And then there are these.</p>
   </div>
-</section>
-
-<section class="day" id="day" aria-labelledby="day-title">
-  <div class="telling">
-    <h2 id="day-title">Nobody here waits for you</h2>
-    <p>They get up, they go about their day, and at night they go home and the windows light up. Come too late and the street is empty. Then there is only the one lamp, and whatever is out there past it.</p>
-    <p class="hour" id="hour" hidden aria-live="polite"><b id="clock">18:30</b> <span id="scenery">Everybody is still out, but the windows are already lit.</span></p>
-  </div>
-  <div class="window">
-    <div class="sky" id="sky"><img src="media/day-18.webp" width="1920" height="960" loading="lazy" alt="The village of Hearthvale in the evening. Three people are out and the windows are lit."></div>
-    <label class="turn" id="turn" hidden><span>Turn the day</span><input id="time" type="range" min="0" max="11" step="1" value="6"></label>
-  </div>
-</section>
-
-<section class="people" id="people" aria-labelledby="people-title">
-  <div class="intro">
-    <h2 id="people-title">Somebody is calling after you</h2>
-    <p>It may be about a blind pony, or about the dead man at the gate. You will knock on doors and read letters that were not meant for you, and sooner or later somebody will ask you who did it. Some people would rather you got it wrong.</p>
-  </div>
-  <ul class="voices">
-    <li><img src="media/gerda.png" alt="" width="116" height="116"><blockquote>If you want to burn me, please wait until the bread is done.</blockquote><p><b>Gerda</b>, old woman, Millbrook</p></li>
-    <li><img src="media/petrok.png" alt="" width="116" height="116"><blockquote>My brother Branok drowned seven years ago. This spring he came home to Reedham, hung up his hat and asked what there was for supper.</blockquote><p><b>Petrok</b>, fisherman without a boat, Greywater</p></li>
-    <li><img src="media/hrolf.png" alt="" width="116" height="116"><blockquote>A hundred and twelve. That is what my book says. … Since the new moon, it is a hundred and thirteen.</blockquote><p><b>Hrolf</b>, gravedigger, Frosthold</p></li>
-    <li><img src="media/ysella.png" alt="" width="116" height="116"><blockquote>Whoever comes to Greywater to be somebody else gets a new name from me. I write the old one into a book, so that one of us knows whom we are burying.</blockquote><p><b>Ysella</b>, mother of the temple, Greywater</p></li>
-    <li><img src="media/tegen.png" alt="" width="116" height="116"><blockquote>They are going to hang my brother because of a woman who has been dead for a thousand years.</blockquote><p><b>Tegen</b>, peat seller, Greywater</p></li>
-    <li><img src="media/dankmar.png" alt="" width="116" height="116"><blockquote>Stop right there! Do not step on him. That is the fourth one this month.</blockquote><p><b>Dankmar</b>, sergeant of the gate, Ironmoor</p></li>
-  </ul>
-  <figure class="talk">
-    <img src="media/talk.webp" width="960" height="540" loading="lazy" alt="A conversation in the game. Dankmar and the hero face each other, large and close. Dankmar says: A robber. They are all robbers. Somebody kills them at night and puts them down in front of my gate. Washed, with their hands folded, and a coin on each eye.">
-    <figcaption>At the gate of Ironmoor. This is how “The Neat Dead” begins.</figcaption>
-  </figure>
 </section>
 
 <section class="travel" id="travel" aria-labelledby="travel-title">
@@ -125,25 +132,60 @@
   </ul>
 </section>
 
-<section class="war" id="war" aria-labelledby="war-title">
-  <div class="intro">
-    <h2 id="war-title">You are not the only one with a boat</h2>
-    <p>Orcs are coming over the sea, and a dragon flies ahead of them. They drag their ships up the beach and break the oars, because nobody is meant to go home. You have just climbed out of your own grave and would like to know why. But the orcs have been to Hearthvale, and that comes first.</p>
+<section class="day" id="day" aria-labelledby="day-title">
+  <div class="telling">
+    <h2 id="day-title">Be somewhere by dark</h2>
+    <p>People here get up, go about their day and go home, and then the windows light up. Whoever knocks too late stands in front of a locked door. What walks around out there by night is stronger than by day, and there is more of it.</p>
+    <p class="hour" id="hour" hidden><b id="clock">06:00</b> <span id="scenery">Maren is up with the sun. Jonas is not.</span></p>
   </div>
-  <figure class="crossing">
-    <img src="media/war.webp" width="1920" height="960" loading="lazy" alt="A samurai with two swords among half-built ships on red ground. Three orcs are in front of him, and two archers stand behind him.">
-    <figcaption>
-      <h3>From overseas</h3>
-      <blockquote>They shout a name when they come up the beach. Ghorrak. I had hoped that it meant “sorry”.</blockquote>
-      <p><b>Aslaug</b>, captain of the watch, Eastwatch</p>
-    </figcaption>
-  </figure>
-  <ul class="ways">
-    <li><img src="media/war-lastanchor.webp" width="960" height="640" loading="lazy" alt="A village of wooden houses on red ground in the evening. The windows and two street lamps are lit."><h3>Lastanchor</h3><p>One well, one lamp and forty opinions. Everybody here has got away from somebody.</p></li>
-    <li><img src="media/war-stumplands.webp" width="960" height="640" loading="lazy" alt="An archer faces three orcs on bare ground full of tree stumps"><h3>The Stumplands</h3><p>There was a forest here. It has sailed.</p></li>
-    <li><img src="media/war-hold.webp" width="960" height="640" loading="lazy" alt="Night in a stone courtyard. Four orcs and a huge one with a horned helmet close in on a swordswoman."><h3>Oarbreak Hold</h3><p>Somebody is sending all those ships. He is at home.</p></li>
+  <div class="window">
+    <video class="sky" id="sky" poster="media/day.webp" width="1440" height="920" muted loop playsinline preload="none" aria-label="A day in the village of Hearthvale. People come out of their houses in the morning and go home in the evening, the windows light up, and in the end only one lamp is left.">
+      <source src="media/day.mp4" type="video/mp4">
+    </video>
+    <div class="turn" id="turn" hidden><label><span>Turn the day</span><input id="time" type="range" min="0" max="1439" step="1" value="0"></label><button class="quiet" id="sun" type="button">Stop the sun</button></div>
+  </div>
+</section>
+
+<aside class="raid" aria-label="Orcs">
+  <div class="alarm">
+    <p class="cry">Birds fly up all at once. Orcs are coming!</p>
+    <p>They have heard of you by now. The better you get, the more of them they send.</p>
+  </div>
+  <p class="tally"><span>Ships: 112.</span> <span>Trees: 9000.</span></p>
+  <div class="march" aria-hidden="true"><i class="orc"></i><i class="orc"></i><i class="orc-shaman"></i></div>
+</aside>
+
+<section class="people" id="people" aria-labelledby="people-title">
+  <div class="intro">
+    <h2 id="people-title">Somebody is calling after you</h2>
+    <p>It may be about the orcs, about a blind pony, or about the dead man at the gate. You will knock on doors and read letters that were not meant for you, and sooner or later somebody will ask you who did it. Some people would rather you got it wrong.</p>
+  </div>
+  <ul class="voices">
+    <li><i class="face" style="background-image:url(media/face-tomas.png)"></i><blockquote>Once is for fire, twice is for wolves. We have never had one for orcs. … I am going to ring until my arm falls off, and then I am going to use the other one.</blockquote><p><b>Tomas</b>, courier, on the bell of Hearthvale</p></li>
+    <li><i class="face" style="background-image:url(media/face-gerda.png)"></i><blockquote>If you want to burn me, please wait until the bread is done.</blockquote><p><b>Gerda</b>, old woman, Millbrook</p></li>
+    <li><i class="face" style="background-image:url(media/face-petrok.png)"></i><blockquote>My brother Branok drowned seven years ago. This spring he came home to Reedham, hung up his hat and asked what there was for supper.</blockquote><p><b>Petrok</b>, fisherman without a boat, Greywater</p></li>
+    <li><i class="face" style="background-image:url(media/face-hildegund.png)"></i><blockquote>Stop there. Say something that an orc would not say.</blockquote><p><b>Hildegund</b>, voice of the runaways, Lastanchor</p></li>
+    <li><i class="face" style="background-image:url(media/face-hrolf.png)"></i><blockquote>A hundred and twelve. That is what my book says. … Since the new moon, it is a hundred and thirteen.</blockquote><p><b>Hrolf</b>, gravedigger, Frosthold</p></li>
+    <li><i class="face" style="background-image:url(media/face-dankmar.png)"></i><blockquote>Stop right there! Do not step on him. That is the fourth one this month.</blockquote><p><b>Dankmar</b>, sergeant of the gate, Ironmoor</p></li>
   </ul>
-  <p class="others" id="soon">The war comes with the next version. The one you can download today does not have it yet.</p>
+</section>
+
+<section class="quests" id="quests" aria-labelledby="quests-title">
+  <div class="intro">
+    <h2 id="quests-title">What you say has consequences</h2>
+    <p>There are more than 230 quests. Some are over in a few minutes. In others you question witnesses, search huts and caves, and then it is for you to say how it ends. This one begins with an orc who knocks at the door of the watch and asks for soup. She says that her own people will be in Hearthvale in three nights. You went to look, and it is true.</p>
+  </div>
+  <div class="talk" id="talk">
+    <div class="speaker" id="ushka"><i class="face" style="background-image:url(media/face-ushka.png)"></i><b>Ushka</b></div>
+    <div class="words">
+      <div id="words" aria-live="polite">
+        <p class="said">I knew most of them. The one with the red shield stole my bread when he was five. I have just told you where he sleeps. Do not thank me for it. Tell me what happens with me now.</p>
+      </div>
+      <div class="replies" id="replies"></div>
+    </div>
+    <div class="speaker" id="you"><i class="face" style="background-image:url(media/face-hero.png)"></i><b>You</b></div>
+  </div>
+  <blockquote class="aside"><p>She had an axe, and she gave it to me with the handle first. My men want to hang her. I have told them that we have no tree.</p><footer><b>Aslaug</b>, captain of the watch, Eastwatch</footer></blockquote>
 </section>
 
 <section class="guilds" id="guilds" aria-labelledby="guilds-title">
@@ -194,8 +236,33 @@
   </div>
 </section>
 
+<aside class="raid" aria-label="Orcs">
+  <div class="alarm">
+    <p class="cry">You smell tar and smoke. A boat of orcs has landed.</p>
+    <p>This goes on until nobody over there gives the orders any more.</p>
+  </div>
+  <p class="tally"><span>Ships: 251.</span> <span>Trees: 1.</span></p>
+  <div class="march" aria-hidden="true"><i class="orc"></i><i class="orc-berserker"></i><i class="orc-berserker"></i><i class="orc-archer"></i><i class="orc-shaman"></i></div>
+</aside>
+
+<section class="hold" id="hold" aria-labelledby="hold-title">
+  <img src="media/hold.webp" width="1920" height="960" loading="lazy" alt="A fortress of sharpened trunks at night. Between two fires, a warlord with a horned helmet rises from his throne, and his guards close in on a swordswoman.">
+  <div class="lord">
+    <i class="face" style="background-image:url(media/face-ghorrak.png)"></i>
+    <div>
+      <h2 id="hold-title">He is at home</h2>
+      <p>His name is Ghorrak, and they shout it when they come up the beach. As long as he sits in Oarbreak Hold, there will be another boat.</p>
+      <blockquote>What is left here is I, and I am coming last.</blockquote>
+    </div>
+  </div>
+</section>
+
 <section class="download" id="download" aria-labelledby="download-title">
-  <h2 id="download-title">The fires of Hearthvale burn for every traveller</h2>
+  <div>
+    <h2 id="download-title">Go and see who is knocking</h2>
+    <blockquote>One can hold a door for ever, or one can go and see who is knocking. I am too old for boats. You are not.</blockquote>
+    <p><b>Maren</b>, village elder, Hearthvale</p>
+  </div>
   <div class="get">
     <p>Emberfall is a free beta. It runs on Macs with Apple Silicon, from macOS 11 on.</p>
     <p><a class="button" id="get" href="https://github.com/janmarkuslanger/emberfall/releases">Get Emberfall for Mac</a></p>
