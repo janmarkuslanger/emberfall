@@ -1,5 +1,7 @@
 //! What each menu page says and offers, as plain data.
 
+use std::iter;
+
 use emberfall_core::adventure::{Adventure, Ware};
 use emberfall_core::belt::Usable;
 use emberfall_core::daytime::Bedding;
@@ -13,6 +15,7 @@ use emberfall_core::quest::{Clue, QuestId, Task};
 use emberfall_core::remains::Trophy;
 use emberfall_core::skill::SkillId;
 use emberfall_core::weapon::WeaponId;
+use emberfall_core::world::Signpost;
 
 use super::{dialogue, guilds, law, pack, quest_log, rest, skills, stables};
 use crate::controls::{Bindings, Control};
@@ -73,6 +76,7 @@ pub enum Page {
     Talk(PersonId),
     /// Somebody who is asleep.
     Asleep(PersonId),
+    Signpost(Signpost),
     /// How long to sleep or wait.
     Rest(Bedding),
     /// A quest on offer, from a line of the conversation on.
@@ -677,6 +681,26 @@ fn waylights(adventure: &Adventure) -> View {
         .row("Back", Action::Open(Page::Map(Scale::World)))
 }
 
+/// What is written on a signpost, one place to a line.
+fn boards(signpost: &Signpost) -> View {
+    let view = View::new(
+        "Signpost",
+        format!(
+            "{}. Next to every name stands how many paces it is.",
+            signpost.region.name()
+        ),
+    );
+    let lines = signpost.boards.iter().flat_map(|board| {
+        let headings = [board.heading.label()].into_iter().chain(iter::repeat(""));
+        headings.zip(&board.places)
+    });
+    lines
+        .fold(view, |view, (heading, (place, paces))| {
+            view.highlight(format!("{heading:<14}{:<24}{paces:>6}", place.info().name))
+        })
+        .row("Go on", Action::Close)
+}
+
 /// Pages shown over a running adventure.
 pub fn world_page(
     page: &Page,
@@ -731,6 +755,7 @@ pub fn world_page(
         Page::Waylights => waylights(adventure),
         Page::Talk(person) => dialogue::talk(*person, adventure),
         Page::Asleep(person) => rest::asleep(*person, adventure),
+        Page::Signpost(signpost) => boards(signpost),
         Page::Rest(bedding) => rest::rest(*bedding, adventure),
         Page::Offer(quest, from) => dialogue::offer(*quest, *from, adventure),
         Page::Said(moment, from) => dialogue::said(*moment, *from, adventure),
@@ -773,6 +798,7 @@ mod tests {
     use emberfall_core::daytime::HOUR;
     use emberfall_core::foe::FoeKind;
     use emberfall_core::quest::Deed;
+    use emberfall_core::world::{Board, Heading, Region};
 
     fn adventure() -> Adventure {
         let hero = Hero::new("Test".into(), Gender::Male, Race::Human, Class::Mage);
@@ -916,6 +942,36 @@ mod tests {
                 .iter()
                 .any(|row| matches!(row.action, Some(Action::Buy(_))))
         );
+    }
+
+    #[test]
+    fn a_signpost_names_every_place_with_its_direction() {
+        let signpost = Signpost {
+            tile: (0, 0),
+            region: Region::Greenwood,
+            boards: vec![
+                Board {
+                    heading: Heading::NorthEast,
+                    places: vec![(PlaceId::GoldenfieldFarm, 115), (PlaceId::Aldermark, 271)],
+                },
+                Board {
+                    heading: Heading::West,
+                    places: vec![(PlaceId::Elarion, 1126)],
+                },
+            ],
+        };
+        let view = open(&Page::Signpost(signpost), &adventure());
+        let lines: Vec<_> = view.rows.iter().map(|row| row.text.as_str()).collect();
+        assert_eq!(
+            lines,
+            [
+                "North-east    Goldenfield Farm           115",
+                "              Aldermark                  271",
+                "West          Elarion                   1126",
+                "Go on",
+            ]
+        );
+        assert!(view.body.contains("Greenwood"));
     }
 
     #[test]

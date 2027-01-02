@@ -6,7 +6,9 @@ use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use emberfall_core::daytime::{Bedding, is_between, sunlight};
 use emberfall_core::noise::hash_unit;
-use emberfall_core::world::{CHUNK, Ground, HEARTH, HEIGHT, Prop, PropKind, TILE, WIDTH, tile_at};
+use emberfall_core::world::{
+    CHUNK, Ground, HEARTH, HEIGHT, Prop, PropKind, Signpost, TILE, WIDTH, tile_at,
+};
 
 use crate::actor::standing_at;
 use crate::art::{Art, Canvas, Facades, Picture, Rgb, shade};
@@ -140,7 +142,10 @@ fn spawn_chunk(
                     Some(picture) => (picture.image, picture.at_rest),
                     None if is_bare => (art.picked_tree.clone(), None),
                     None if prop.kind == PropKind::Lamp => (common(), Some(art.unlit_lamp.clone())),
-                    None => (common(), None),
+                    None => match land.signpost(prop.tile) {
+                        Some(signpost) => (signpost_image(art, signpost), None),
+                        None => (common(), None),
+                    },
                 };
                 let mut entity = parent.spawn((
                     Sprite::from_image(image.clone()),
@@ -178,6 +183,9 @@ fn spawn_chunk(
                 if prop.kind == PropKind::AppleTree && !is_bare {
                     entity.insert(Interactable::AppleTree(prop.tile));
                 }
+                if prop.kind == PropKind::Signpost {
+                    entity.insert(Interactable::Signpost(prop.tile));
+                }
                 if let Some(number) = land.nook_at(prop) {
                     entity.insert(Interactable::Nook(number));
                 }
@@ -187,6 +195,15 @@ fn spawn_chunk(
             }
         })
         .id()
+}
+
+/// A post with boards that point to where its places lie.
+fn signpost_image(art: &Art, signpost: &Signpost) -> Handle<Image> {
+    let points = |east| {
+        let mut boards = signpost.boards.iter();
+        boards.any(|board| board.heading.east() == east)
+    };
+    art.signposts[&(points(-1), points(1), points(0))].clone()
 }
 
 /// Lights behind the windows of a building, or in a lamp.
