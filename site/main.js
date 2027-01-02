@@ -147,3 +147,68 @@ function direct(video, button, name) {
 if (stillness) find("scene").autoplay = false;
 direct(find("scene"), find("pause"), "the scenes");
 direct(find("voyage"), find("anchor"), "the boat");
+
+/**
+ * Music plays unless the visitor has turned it off, which is remembered. Browsers refuse sound
+ * until somebody has clicked, tapped or pressed a key, so then it begins with the first of these.
+ */
+function accompany(button) {
+  const GESTURES = ["pointerup", "click", "keydown"];
+  const music = new Audio();
+  music.preload = "none";
+  music.loop = true;
+  music.volume = 0.5;
+  music.src = "media/music.mp3";
+
+  const show = () => {
+    find("tune").textContent = music.paused ? "Play the music" : "Stop the music";
+    button.classList.toggle("silent", music.paused);
+  };
+  const wait = () => GESTURES.forEach((name) => document.addEventListener(name, begin));
+  const settle = () => GESTURES.forEach((name) => document.removeEventListener(name, begin));
+  const play = () =>
+    music.play().then(settle, (error) => {
+      if (error.name === "NotAllowedError") wait();
+      else if (error.name !== "AbortError") console.error("The music cannot be played:", error);
+    });
+  function begin(event) {
+    // The button decides for itself.
+    if (!button.contains(event.target)) play();
+  }
+
+  button.addEventListener("click", () => {
+    const wanted = music.paused;
+    settle();
+    if (wanted) play();
+    else music.pause();
+    try {
+      localStorage.setItem("music", wanted ? "on" : "off");
+    } catch {
+      // Without storage, the choice lasts until the page is left.
+    }
+  });
+  music.addEventListener("play", show);
+  music.addEventListener("pause", show);
+  music.addEventListener("error", () => {
+    settle();
+    button.hidden = true;
+  });
+
+  let resume = true;
+  try {
+    resume = localStorage.getItem("music") !== "off";
+  } catch {
+    // Then nobody has turned it off.
+  }
+  // Nobody wants to search their tabs for the one that plays.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      resume = !music.paused;
+      music.pause();
+    } else if (resume) play();
+  });
+  if (resume && !document.hidden) play();
+  show();
+  button.hidden = false;
+}
+accompany(find("music"));
