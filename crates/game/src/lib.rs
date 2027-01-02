@@ -10,6 +10,7 @@ mod boat;
 mod bustle;
 mod combat;
 mod controls;
+mod encounters;
 mod foes;
 mod folk;
 mod happenings;
@@ -34,6 +35,7 @@ mod taming;
 mod terrain;
 mod travel;
 mod watch;
+mod wayfarers;
 
 use std::sync::Arc;
 
@@ -44,6 +46,7 @@ use emberfall_core::world::{AreaId, AreaMap, distance, tile_at, tile_centre};
 
 pub use combat::Strike;
 pub use controls::Control;
+pub use encounters::{Casualty, Fate, Hunted, Robber};
 pub use foes::Foe;
 pub use menu::{Loser, Menu, Moment, Page, Scale};
 pub use music::MusicPlugin;
@@ -51,6 +54,7 @@ pub use player::Player;
 pub use sound::SoundPlugin;
 pub use storage::{Saves, Slot};
 pub use watch::Guard;
+pub use wayfarers::Walker;
 
 #[derive(States, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Scene {
@@ -135,10 +139,12 @@ impl Plugin for EmberfallPlugin {
                 (
                     bustle::plugin,
                     market::plugin,
+                    encounters::plugin,
                     road::plugin,
                     routines::plugin,
                     steed::plugin,
                     watch::plugin,
+                    wayfarers::plugin,
                 ),
                 terrain::plugin,
                 travel::plugin,

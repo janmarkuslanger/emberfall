@@ -46,6 +46,26 @@ pub enum Region {
 }
 
 impl Region {
+    pub const ALL: [Self; 17] = [
+        Self::Meadows,
+        Self::Greenwood,
+        Self::Gloomwood,
+        Self::BlackFen,
+        Self::Ashlands,
+        Self::Tundra,
+        Self::FrozenNorth,
+        Self::PaleWaste,
+        Self::Amberwood,
+        Self::DrownedCoast,
+        Self::Sunscar,
+        Self::Windplains,
+        Self::ShatteredPeaks,
+        Self::RedShore,
+        Self::Stumplands,
+        Self::Forgelands,
+        Self::HowlingRidge,
+    ];
+
     pub fn name(self) -> &'static str {
         match self {
             Self::Meadows => "The Heartlands",
@@ -70,6 +90,14 @@ impl Region {
 
     pub fn is_dangerous(self) -> bool {
         !matches!(self, Self::Meadows | Self::Greenwood)
+    }
+
+    /// Whether it belongs to the orcs.
+    pub fn is_overseas(self) -> bool {
+        matches!(
+            self,
+            Self::RedShore | Self::Stumplands | Self::Forgelands | Self::HowlingRidge
+        )
     }
 
     /// How much stronger foes are than in the lands where one sets out.

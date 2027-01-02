@@ -17,7 +17,7 @@ pub use area::{AreaId, BuildingId, Portal};
 pub use cave::chamber;
 pub use climate::{HEARTH, Region, is_open_sea};
 pub use interior::{beds, cell_door, entry, floor_space};
-pub use outdoors::wayside;
+pub use outdoors::{Waypoint, wayside};
 pub use props::{Ground, Prop, PropKind};
 pub use sea::{HARBOURS, HULL, Harbour, ISLANDS, Island, Shore};
 pub use signpost::{Board, Heading, Signpost};

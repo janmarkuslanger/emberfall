@@ -26,6 +26,7 @@ use emberfall_core::quest::Clue;
 use emberfall_core::remains::Trophy;
 use emberfall_core::skill::SkillId;
 use emberfall_core::trade::Trade;
+use emberfall_core::wayfarer::Wayfarer;
 use emberfall_core::weapon::{Element, WeaponId, WeaponKind};
 use emberfall_core::world::PropKind;
 
@@ -132,6 +133,11 @@ pub fn knocked_out(person: Option<PersonId>) -> Image {
     })
 }
 
+/// Somebody without a name who lies by the way.
+pub fn lying_by_the_way(number: usize) -> Image {
+    people::knocked_out(&Look::of_wayfarer(Wayfarer::Traveller, number % 2 == 1)).into_figure()
+}
+
 #[derive(Resource)]
 pub struct Art {
     pub foes: HashMap<FoeKind, Poses>,
@@ -146,6 +152,8 @@ pub struct Art {
     pub unlit_lamp: Handle<Image>,
     /// People without a name.
     pub residents: [Poses; 8],
+    /// People on their way, two of each kind.
+    pub wayfarers: HashMap<Wayfarer, [Poses; 2]>,
     /// Those who stand behind a stall, in the colours of their trade.
     pub sellers: HashMap<Trade, Poses>,
     /// Those who sell horses.
@@ -216,6 +224,10 @@ impl FromWorld for Art {
         let people =
             PersonId::ALL.map(|person| (person, Poses::of(&Look::of_person(person), images)));
         let residents = std::array::from_fn(|i| Poses::of(&Look::of_resident(i), images));
+        let wayfarers = Wayfarer::ALL.map(|who| {
+            let both = [false, true].map(|second| Look::of_wayfarer(who, second));
+            (who, both.map(|look| Poses::of(&look, images)))
+        });
         let sleepers = PersonId::ALL.into_iter().filter_map(|person| {
             let look = Look::of_person(person);
             let canvas = match person.berth()? {
@@ -276,6 +288,7 @@ impl FromWorld for Art {
             drawn_bows,
             signposts,
             residents,
+            wayfarers: wayfarers.into(),
             sellers: sellers.into(),
             groom,
             weapon_sign: add(items::weapon_sign()),
