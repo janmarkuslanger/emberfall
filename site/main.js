@@ -1,44 +1,37 @@
 "use strict";
 
-/** Each land has a picture and a piece of music in media/, named after its file. */
+/** Each land has a picture in media/, named after its file. */
 const LANDS = [
-  { file: "heartlands", name: "The Heartlands", tale: "Maren keeps a fire going in Hearthvale. Three sheep are gone this week, and last night the wolves came for the dog.", alt: "A village square at dusk with lit windows and villagers waiting" },
-  { file: "gloomwood", name: "Gloomwood", tale: "Eirik's snares come back full of silk. At the new moon he hears people singing in there, and in the villages the beggars are going missing.", alt: "An archer by black water in a dark forest with glowing mushrooms and a spider" },
-  { file: "ashlands", name: "The Ashlands", tale: "It snows ash here. Varro warned Aldermark about the fire in the Cinder Maw and was banished for it. The fire is still burning.", alt: "A lonely house and a campfire between burnt trees and glowing lava" },
-  { file: "amberwood", name: "The Amberwood", tale: "When an elf dies, a leaf falls from the old tree in Silverbough. Somebody keeps count. For twenty-three days, not one leaf has fallen.", alt: "White houses with green roofs among golden trees" },
-  { file: "sunscar", name: "The Sunscar", tale: "Carters find their way from stone to stone. Eleven of them did so this year, and the stones led them into a raiders' camp.", alt: "Sandstone houses among dunes at night" },
-  { file: "drowned-coast", name: "The Drowned Coast", tale: "At low tide a bell rings out by the old abbey. The only one in Greywater who hears it has been deaf for twenty years.", alt: "A reed village in the marsh, lit by a lamp and pale mushrooms" },
-  { file: "pale-waste", name: "The Pale Waste", tale: "Two men keep the post at World's End. They write that all is quiet, every week, in the very same words.", alt: "Two snowed-in huts and a campfire in a white, empty land" },
-  { file: "depths", name: "The caves", tale: "Bring potions. There is a chest in the sixth chamber, and you have to get through the other five first.", alt: "A mage with a lantern in a pitch-dark cave" },
+  { file: "heartlands", name: "The Heartlands", tale: "The orchards are full and the horses are fed. But three sheep are gone this week, and last night the wolves came for the dog.", alt: "A farm in the morning with a red barn, apple trees, horses and a farmer" },
+  { file: "amberwood", name: "The Amberwood", tale: "When an elf dies, a leaf falls from the old tree in Silverbough. Somebody keeps count. For twenty-three days, not one leaf has fallen.", alt: "White houses with green roofs among golden trees at noon" },
+  { file: "gloomwood", name: "Gloomwood", tale: "Eirik's snares come back full of silk. At the new moon he hears people singing in there, and in the villages the beggars are going missing.", alt: "A hunter at night among dark firs and glowing mushrooms, with spiders closing in" },
+  { file: "sunscar", name: "The Sunscar", tale: "Carters find their way from stone to stone. Eleven of them did so this year, and the stones led them into a raiders' camp.", alt: "An oasis with palms in the midday desert" },
+  { file: "shattered-peaks", name: "The Shattered Peaks", tale: "If you hear the bell from Cloudrest, do not run. Stand still and listen for where the mountain is going.", alt: "Snowed-in houses with lit windows between cliffs in the evening" },
+  { file: "ashlands", name: "The Ashlands", tale: "It snows ash here. Varro warned Aldermark about the fire in the Cinder Maw and was banished for it. The fire is still burning.", alt: "Two huts and a campfire between burnt trees and pools of lava at sunset" },
+  { file: "drowned-coast", name: "The Drowned Coast", tale: "At low tide a bell rings out by the old abbey. The only one in Greywater who hears it has been deaf for twenty years.", alt: "A reed village in the marsh at dawn, with pale mushrooms at its edge" },
+  { file: "frozen-north", name: "The Frozen North", tale: "Six dogs came home to Frosthold with an empty sledge. Somebody had cut the reins, and then tied up the ends so that no dog would get caught.", alt: "A swordswoman faces a troll and a wolf in the snow" },
 ];
-const LOUDNESS = 0.6;
+
+/** The same street every two hours. Pictures are named after the hour, and all are taken at half past. */
+const HOURS = [
+  ["06", "Maren is up with the sun, and so is Tomas.", "Two people are out in the first light."],
+  ["08", "Jonas is awake as well. When he grows up, he will have a sword.", "Three people are out and the lamp is off."],
+  ["10", "The lamp is off. Somebody has something to tell you.", "Three people are out in the daylight."],
+  ["12", "Noon. The road looks almost safe from here.", "Three people are out in the daylight."],
+  ["14", "The apples by the water are ripe. Nobody is counting them.", "Three people are out in the daylight."],
+  ["16", "If you want to be somewhere by dark, go now.", "Three people are out in the daylight."],
+  ["18", "Everybody is still out, but the windows are already lit.", "Three people are out and the windows are lit."],
+  ["20", "Jonas has been sent to bed. Tomas is still on the road.", "One person is out in the dusk and the windows are lit."],
+  ["22", "The street is empty. There is still light behind some of the windows.", "Nobody is out. A few windows are lit."],
+  ["00", "One lamp. Everything else is asleep, or wants you to think so.", "Nobody is out and every window is dark."],
+  ["02", "You are the only one in the street.", "Nobody is out and every window is dark."],
+  ["04", "Two windows are lit. Somebody has to be the first.", "Nobody is out. Two windows are lit."],
+];
 const RELEASES = "https://api.github.com/repos/janmarkuslanger/emberfall/releases";
 
 const find = (id) => document.getElementById(id);
 const view = find("view");
-const musicButton = find("music");
-const music = new Audio();
-music.loop = true;
-music.volume = LOUDNESS;
-music.preload = "none";
 let current = LANDS[0];
-
-function showMusic() {
-  musicButton.setAttribute("aria-pressed", String(!music.paused));
-  musicButton.textContent = music.paused ? "Play the music of this land" : "Stop the music";
-}
-
-async function playMusic() {
-  music.src = `media/${current.file}.m4a`;
-  try {
-    await music.play();
-  } catch (error) {
-    // Choosing another land interrupts a piece that is still loading. That is no failure.
-    if (error.name === "AbortError") return;
-    console.error("The music cannot be played:", error);
-    musicButton.textContent = "The music cannot be played here";
-  }
-}
 
 async function travelTo(land) {
   current = land;
@@ -47,7 +40,6 @@ async function travelTo(land) {
   }
   find("land").textContent = land.name;
   find("tale").textContent = land.tale;
-  if (!music.paused) playMusic();
 
   const next = new Image();
   next.src = `media/${land.file}.webp`;
@@ -94,22 +86,64 @@ find("lands").append(
   }),
 );
 
-music.addEventListener("play", showMusic);
-music.addEventListener("pause", showMusic);
-musicButton.addEventListener("click", () => (music.paused ? playMusic() : music.pause()));
-musicButton.hidden = false;
-
-const scene = find("scene");
-const pauseButton = find("pause");
-const showScene = () => {
-  pauseButton.textContent = scene.paused ? "Play the scene" : "Pause the scene";
-};
-scene.addEventListener("play", showScene);
-scene.addEventListener("pause", showScene);
-pauseButton.addEventListener("click", () => (scene.paused ? scene.play() : scene.pause()));
-if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  scene.autoplay = false;
-  scene.pause();
+// The pictures of the day lie on top of each other, so that turning the day fades between them.
+const skies = HOURS.map(([hour, , alt]) => {
+  const picture = new Image(1920, 960);
+  picture.loading = "lazy";
+  picture.alt = `The village of Hearthvale at ${hour}:30. ${alt}`;
+  picture.src = `media/day-${hour}.webp`;
+  return picture;
+});
+const time = find("time");
+function turnTo(index) {
+  const [hour, scenery] = HOURS[index];
+  skies.forEach((picture, other) => {
+    picture.classList.toggle("now", other === index);
+    picture.ariaHidden = String(other !== index);
+  });
+  find("clock").textContent = `${hour}:30`;
+  find("scenery").textContent = scenery;
+  time.setAttribute("aria-valuetext", `${hour}:30`);
 }
-showScene();
-pauseButton.hidden = false;
+find("sky").replaceChildren(...skies);
+find("sky").classList.add("turning");
+time.addEventListener("input", () => turnTo(time.valueAsNumber));
+// Browsers keep the position of a slider when the page is loaded again.
+turnTo(time.valueAsNumber);
+find("turn").hidden = false;
+find("hour").hidden = false;
+
+const stillness = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Gives a video a button that stops it, and plays it only while it can be seen. */
+function direct(video, button, name) {
+  let wanted = !stillness;
+  let seen = false;
+  const show = () => {
+    button.textContent = `${wanted ? "Pause" : "Play"} ${name}`;
+  };
+  const act = () => {
+    if (!wanted || !seen) return video.pause();
+    // Leaving the picture interrupts a video that is still loading, and some browsers refuse to
+    // play by themselves. Then the button has to offer it.
+    video.play().catch((error) => {
+      if (error.name === "AbortError") return;
+      wanted = false;
+      show();
+    });
+  };
+  button.addEventListener("click", () => {
+    wanted = !wanted;
+    show();
+    act();
+  });
+  new IntersectionObserver(([entry]) => {
+    seen = entry.isIntersecting;
+    act();
+  }).observe(video);
+  show();
+  button.hidden = false;
+}
+if (stillness) find("scene").autoplay = false;
+direct(find("scene"), find("pause"), "the scenes");
+direct(find("voyage"), find("anchor"), "the boat");

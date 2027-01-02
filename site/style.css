@@ -24,6 +24,7 @@ ul { list-style: none; }
 h1, h2, h3 { font-family: var(--display); font-weight: 500; line-height: 1; text-wrap: balance; }
 h2 { font-size: clamp(42px, 5.6vw, 80px); }
 h3 { font-size: 34px; }
+h4 { margin: 0; font-family: var(--display); font-weight: 500; line-height: 1; }
 a { color: inherit; text-underline-offset: .2em; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .skip { position: absolute; left: -999px; z-index: 9; padding: 12px 20px; background: var(--night); }
@@ -37,14 +38,15 @@ a { color: inherit; text-underline-offset: .2em; }
 [hidden] { display: none; }
 
 /* The ragged borders between the lands of the game. */
-.people, .heroes, .download { position: relative; }
-.people::before, .heroes::before, .download::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 44px; background: url(media/edge-snow.png) 0 100% / 1920px 44px repeat-x; image-rendering: pixelated; pointer-events: none; }
-.heroes::before { background-image: url(media/edge-night.png); }
+.people, .sea, .download { position: relative; }
+.people::before, .sea::before, .download::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 44px; background: url(media/edge-snow.png) 0 100% / 1920px 44px repeat-x; image-rendering: pixelated; pointer-events: none; }
+.sea::before { background-image: url(media/edge-night.png); }
 .download::before { background-image: url(media/edge-ember.png); }
 
 .hero { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 100vh; min-height: 100svh; overflow: hidden; isolation: isolate; }
 .hero video { position: absolute; inset: 0; z-index: -2; width: 100%; height: 84%; object-fit: cover; }
-.hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(#0b0d13b3, #0b0d1300 22%), linear-gradient(to top, #0b0d13 16%, #0b0d13a6 36%, #0b0d1300 60%); }
+/* The scenes change from night to bright sand, so the title has to bring its own shade. */
+.hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(#0b0d13cc, #0b0d1300 22%), linear-gradient(to top, #0b0d13 16%, #0b0d13c7 38%, #0b0d1300 68%); }
 nav { display: flex; flex-wrap: wrap; gap: 4px 28px; padding: 16px var(--gutter); }
 nav a { padding: 10px 0; text-decoration: none; }
 nav a:hover { color: var(--gold); text-decoration: underline; }
@@ -57,7 +59,7 @@ h1 { margin-left: -.03em; color: var(--gold); font-family: var(--logo); font-wei
 .intro { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px 6vw; align-items: end; padding: 0 var(--gutter); }
 .intro p { max-width: 36em; }
 
-.world { padding: clamp(56px, 8vw, 110px) 0 120px; }
+.world { padding: clamp(56px, 8vw, 110px) 0 0; }
 .stage { position: relative; margin-top: 48px; }
 .stage img { width: 100%; height: min(50vw, 78vh); min-height: 420px; object-fit: cover; transition: opacity .3s; }
 .stage img.leaving { opacity: 0; }
@@ -70,7 +72,26 @@ h1 { margin-left: -.03em; color: var(--gold); font-family: var(--logo); font-wei
 .lands button:hover, .lands [aria-pressed=true] { color: var(--gold); }
 .lands button:hover img, .lands [aria-pressed=true] img { opacity: 1; }
 .lands [aria-pressed=true] img { box-shadow: 0 0 0 3px var(--gold); }
-.listen { padding: 24px var(--gutter) 0; }
+.far { position: relative; display: flex; margin-top: 40px; }
+.far img { width: 20%; height: clamp(110px, 11vw, 190px); object-fit: cover; image-rendering: pixelated; }
+.far::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0b0d13, #0b0d1380 35%, #0b0d1380 65%, #0b0d13); }
+.far p { position: absolute; z-index: 1; inset: 0; display: grid; align-content: center; padding: 0 var(--gutter); font-size: clamp(20px, 2vw, 26px); line-height: 1.3; text-wrap: balance; }
+
+.day { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: 32px 5vw; align-items: center; padding: clamp(64px, 8vw, 120px) var(--gutter) 130px; }
+.telling { display: grid; gap: 24px; }
+.hour { display: grid; gap: 8px; min-height: 150px; align-content: start; font-size: 21px; font-style: italic; line-height: 1.4; }
+.hour b { color: var(--gold); font: 500 64px/1 var(--display); }
+.sky { position: relative; aspect-ratio: 3 / 2; overflow: hidden; background: #141a26; }
+.sky img { width: 100%; height: 100%; object-fit: cover; }
+.turning img { position: absolute; inset: 0; opacity: 0; transition: opacity .5s; }
+.turning .now { opacity: 1; }
+.turn { display: flex; gap: 20px; align-items: center; margin-top: 18px; }
+.turn span { flex: none; }
+/* The track shows the light of the day, from the first sun to the last hour of the night. */
+.turn input { flex: 1; height: 44px; margin: 0; appearance: none; background: linear-gradient(90deg, #a5664f, #b9c6d0 14%, #d9dccb 40%, #c98a4b 56%, #6b3f55 65%, #1c2740 76%, #1c2740) 50% / 100% 12px no-repeat; cursor: grab; }
+.turn input:active { cursor: grabbing; }
+.turn input::-webkit-slider-thumb { appearance: none; width: 26px; height: 40px; border: 0; border-radius: 0; background: var(--ember); box-shadow: inset 0 -4px #b94c14, inset 0 4px #ffab5a, 0 0 0 4px var(--night); }
+.turn input::-moz-range-thumb { width: 26px; height: 40px; border: 0; border-radius: 0; background: var(--ember); box-shadow: inset 0 -4px #b94c14, inset 0 4px #ffab5a, 0 0 0 4px var(--night); }
 
 .people { padding: clamp(56px, 7vw, 100px) 0 130px; background: var(--snow); color: #141a26; }
 .people :focus-visible, .download :focus-visible { outline-color: var(--night); }
@@ -83,12 +104,40 @@ h1 { margin-left: -.03em; color: var(--gold); font-family: var(--logo); font-wei
 .talk img { width: 100%; max-width: 1400px; margin: 0 auto; box-shadow: 0 0 0 6px #141a26; }
 .talk figcaption { max-width: 1400px; margin: 20px auto 0; font-size: 20px; }
 
+.sea { display: flex; flex-direction: column; justify-content: space-between; min-height: max(100vh, 56vw); padding: clamp(56px, 7vw, 100px) 0 40px; background: var(--night); }
+.sea > * { position: relative; z-index: 1; }
+.sea video { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sea::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0b0d13, #0b0d13b3 24%, #0b0d1300 44%, #0b0d1300 56%, #0b0d13cc 78%, #0b0d13); }
+.hints { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 5vw; margin-top: max(300px, 34vh); padding: 0 var(--gutter); }
+.hints blockquote { margin-bottom: 10px; font-size: 21px; font-style: italic; line-height: 1.4; }
+.hints p { color: var(--steel); font-size: 16px; }
+.rest { padding: 32px var(--gutter) 0; }
+
 .heroes { padding: clamp(56px, 7vw, 100px) 0 140px; background: var(--night); }
 .classes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 4vw; margin-top: 72px; padding: 0 var(--gutter); background: radial-gradient(closest-side, #59493a, #59493a00) 50% 0 / 92% 380px no-repeat; }
 .classes li { display: grid; justify-items: center; align-content: start; text-align: center; grid-template-rows: 300px auto auto; }
 .classes img { align-self: end; width: 168px; image-rendering: pixelated; }
 .classes h3 { margin: 26px 0 8px; color: var(--gold); font-size: 40px; }
 .classes p { max-width: 17em; }
+
+.skills { margin-top: clamp(80px, 10vw, 150px); }
+.skills h3 { font-size: clamp(38px, 4.6vw, 66px); }
+.skills h4 { color: var(--gold); font-size: 34px; }
+.skills h4 img, .known img, .unknown img { image-rendering: pixelated; }
+.skills blockquote { font-style: italic; }
+.tame { position: relative; margin-top: 48px; }
+.tame > img { width: 100%; height: min(44vw, 74vh); min-height: 400px; object-fit: cover; }
+.tame::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(to top, #0b0d13 4%, #0b0d1300); }
+.tame figcaption { position: absolute; z-index: 1; left: var(--gutter); right: var(--gutter); bottom: 16px; max-width: 34em; font-size: 21px; line-height: 1.4; }
+.tame h4 { display: flex; gap: 16px; align-items: center; margin-bottom: 12px; font-size: clamp(38px, 4vw, 54px); }
+.tame h4 img { width: 64px; height: 64px; }
+.known { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 44px 5vw; padding: 56px var(--gutter); }
+.known li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px 20px; align-content: start; }
+.known img { grid-row: 1 / 3; width: 64px; height: 64px; }
+.unknown { display: grid; gap: 20px; padding: 0 var(--gutter); }
+.unknown p { font-size: 21px; }
+.unknown div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 20px 12px; }
+.unknown img { width: 48px; height: 48px; filter: brightness(0) invert(.27); }
 
 .download { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 32px 6vw; align-items: center; padding: clamp(72px, 9vw, 140px) var(--gutter); background: var(--ember); color: #170b06; }
 .get { display: grid; gap: 24px; align-content: start; font-size: 20px; }
@@ -100,7 +149,8 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12
 footer a { display: inline-block; margin-right: 20px; padding: 6px 0; }
 
 @media (max-width: 900px) {
-  .intro, .download { grid-template-columns: minmax(0, 1fr); }
+  .intro, .download, .day { grid-template-columns: minmax(0, 1fr); }
+  .known { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lands { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .voices, .classes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .classes { background-size: 140% 340px; }
@@ -108,7 +158,15 @@ footer a { display: inline-block; margin-right: 20px; padding: 6px 0; }
 @media (max-width: 600px) {
   nav { gap: 4px 20px; }
   .hero video { object-position: 50% 0; height: 78%; }
-  .voices { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .unknown div { justify-content: start; gap: 18px; }
+  /* The words get too long to leave room for the boat, so it sails between them. */
+  .sea { min-height: 0; }
+  .sea video { position: relative; order: 1; height: 340px; margin-top: 24px; }
+  .sea::after { display: none; }
+  .hints { order: 2; margin-top: 32px; }
+  .rest { order: 3; }
+  .voices, .known, .hints { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .hour { min-height: 130px; }
   .lands img { height: 48px; }
   .lands button { font-size: 14px; }
   .classes li { grid-template-rows: 200px auto auto; }
@@ -121,5 +179,5 @@ footer a { display: inline-block; margin-right: 20px; padding: 6px 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .stage img { transition: none; }
+  .stage img, .turning img { transition: none; }
 }
