@@ -355,3 +355,5 @@ and check that every person and clue can be reached.
 cargo test --workspace
 cargo clippy --workspace --all-targets
 ```
+
+Every pull request runs both, and `cargo fmt --check`.
