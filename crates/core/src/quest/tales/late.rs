@@ -1,4 +1,5 @@
-//! Tales for experienced heroes. Six of them tell what came of slaying the wyrm.
+//! Tales for experienced heroes. Six of them tell what came of slaying the wyrm, and why the warlord
+//! of the orcs would like to have it.
 
 use super::prelude::*;
 
@@ -147,7 +148,7 @@ pub const THE_DEAD_GO_NORTH: Quest = Quest {
     genre: Genre::Exploration,
     giver: Torhild,
     requires: &[QuestId::WhatTheWyrmWasFor],
-    level: 15,
+    level: 16,
     offer: &[
         Them("You. Come here where it is light. My husband went past last night."),
         You("I am sorry, I thought that he..."),
@@ -430,7 +431,7 @@ pub const THE_NAME_THEY_STRUCK_OUT: Quest = Quest {
     title: "The Name They Struck Out",
     genre: Genre::Mystery,
     giver: Shirin,
-    requires: &[QuestId::TheBellUnderTheIce, QuestId::NineTombsTenNames],
+    requires: &[QuestId::TheBellUnderTheIce],
     level: 21,
     offer: &[
         Them(
@@ -733,13 +734,17 @@ pub const THE_FIRST_MOURNER: Quest = Quest {
     title: "The First Mourner",
     genre: Genre::Hunt,
     giver: Liora,
-    requires: &[QuestId::ThoseWhoFetchThemHome],
-    level: 30,
+    requires: &[QuestId::ThoseWhoFetchThemHome, QuestId::TheHandsInThePits],
+    level: 28,
     offer: &[
         Them("The stones have stopped humming. I had hoped that it would be a good sign."),
         You("What is it, then?"),
         Them(
             "Somebody takes a breath before they shout. He has nearly finished his stairs. When they reach the bottom, he will call one more time, and this time everybody will hear it. Everybody, do you understand? The living as well.",
+        ),
+        You("Ghorrak is looking for rowers who do not eat."),
+        Them(
+            "Then I know what the orcs wanted who came past here with a sledge. It was full of oars. Whole ones. I thought, how nice, somebody is going fishing.",
         ),
         You("Then it is time that I visited him."),
         Them(
@@ -749,7 +754,7 @@ pub const THE_FIRST_MOURNER: Quest = Quest {
     accept: "Pack warm things.",
     stages: &[
         stage(
-            "Ithmar is about to finish his stairs at the Graves of the First, far in the northern waste. Liora is coming with you. The White Maw, in the north, lies before it, and the dead guard it.",
+            "Ithmar is about to finish his stairs at the Graves of the First, far in the northern waste. Liora is coming with you. The White Maw, in the north, lies before it, and the dead guard it. Orcs with a sledge full of oars have gone the same way.",
             &[
                 Fight(
                     "Break through at the White Maw",
@@ -762,15 +767,22 @@ pub const THE_FIRST_MOURNER: Quest = Quest {
                     At(WhiteMaw, (4, -3)),
                     "Hewn stones, as far as you can see, each with a number. They fit so closely that no knife goes between them. Thousands have worked here, without a single quarrel, without a single song.",
                 ),
+                find(
+                    "Search the sledge of the orcs",
+                    Clue::Sack,
+                    At(WhiteMaw, (-4, 4)),
+                    "More oars than one can count in a hurry, all of them new, and every one is whole. No names have been cut into the handles. On top lies a strip of bark, addressed to 'the one who calls'.",
+                    BarkToTheCaller,
+                ),
             ],
         ),
         stage(
-            "The road of the dead leads east, to the Graves of the First. Find the head of the stairs.",
+            "The road of the dead leads east, to the Graves of the First. Ghorrak wants the dead to row for him, and his envoys have got there before you. Find the head of the stairs.",
             &[
                 Fight(
-                    "Defeat the builders who bar your way",
+                    "Defeat the builders and the envoys",
                     At(GravesOfTheFirst, (-4, -4)),
-                    &[Wight, Wight, Wight, Wight, Wight],
+                    &[Wight, Wight, Wight, OrcShaman, OrcBerserker],
                 ),
                 look(
                     "Look down the stairs",
@@ -789,6 +801,14 @@ pub const THE_FIRST_MOURNER: Quest = Quest {
                     You("Ithmar. The stairs do not lead to her."),
                     Them(
                         "They are not finished. You must not disturb the people at their work. Sanna is afraid in the dark, and I have said that I will be right there. I have said, count to a hundred. How far do you think she has got?",
+                    ),
+                    You("What did the orcs want from you?"),
+                    Them(
+                        "Polite people. Their master has ships and nobody to row them. He would like to have mine, when they have finished here. For that he takes me over the water. It may be that she is on the other side, and nobody has fetched her. I had not thought of that.",
+                    ),
+                    You("He will not give them back to you."),
+                    Them(
+                        "By then I will not need them any more. I only have to call once, and everybody gets up and goes down to the beach. Be quiet now, please.",
                     ),
                 ],
             )],
@@ -838,12 +858,16 @@ pub const THE_FIRST_MOURNER: Quest = Quest {
             )],
         ),
         stage_to(
-            "Ithmar has stopped calling. He would like to ask you for something.",
+            "Nobody is going to row for Ghorrak. Ithmar has stopped calling, and would like to ask you for something.",
             &[Talk(
                 Ithmar,
                 &[
                     Them(
-                        "There is a song. I have never got past the third verse, because she was asleep by then. I do not know how it ends.",
+                        "The man with the ships. Somebody has to tell him that nobody is coming. Do it gently, please. I think that he has somebody, too, whom he could not keep.",
+                    ),
+                    You("I will tell him."),
+                    Them(
+                        "And there is a song. I have never got past the third verse, because she was asleep by then. I do not know how it ends.",
                     ),
                     You("Liora?"),
                     Them(
@@ -863,7 +887,7 @@ pub const THE_FIRST_MOURNER: Quest = Quest {
             )],
         ),
         stage_to(
-            "Ithmar is dead. All over the country, the dead have put down their stones. Return to Liora in Pinehollow.",
+            "Ithmar is dead. All over the country, the dead have put down their stones, and nobody is going to row for Ghorrak. Return to Liora in Pinehollow.",
             &[Talk(
                 Liora,
                 &[
@@ -874,6 +898,10 @@ pub const THE_FIRST_MOURNER: Quest = Quest {
                     Them(
                         "I have buried the doll next to him. I know, he has done terrible things. But I have translated him for so long. One gets used to a voice.",
                     ),
+                    You("Ghorrak is still waiting for his rowers."),
+                    Them(
+                        "Let him wait. No, do not let him wait. He will have another idea. Go over there and end it. And then come back and tell me about something in which nobody is dead.",
+                    ),
                 ],
             )],
             To::End(1),
@@ -881,12 +909,12 @@ pub const THE_FIRST_MOURNER: Quest = Quest {
     ],
     endings: &[
         ending(
-            "The dead went home that night, all of them, quietly, and shut the lids behind them. Where the stairs were, somebody has planted flowers. In Pinehollow, Liora teaches the children a very old song. It has four verses.",
+            "The dead went home that night, all of them, quietly, and shut the lids behind them. Two hundred ships lie on the beaches, and the sand is getting into them. Where the stairs were, somebody has planted flowers. In Pinehollow, Liora teaches the children a very old song. It has four verses.",
             1500,
             3200,
         ),
         ending(
-            "The dead lie where the silence found them, and the living have much to dig. It will take years. The stairs are still there. Sometimes somebody sits at the top of them and counts.",
+            "The dead lie where the silence found them, some of them already on the beach, and the living have much to dig. It will take years. The stairs are still there. Sometimes somebody sits at the top of them and counts.",
             1800,
             3000,
         ),
@@ -899,6 +927,7 @@ pub const THE_FIRST_MOURNER: Quest = Quest {
             &[
                 "I have never been this far north. Please do not tell anybody that I am frightened.",
                 "They do not hate us, you know. They are only busy.",
+                "Whole oars. He must be very sure that nobody will want to go home.",
                 "The third stone has a song on it. I always took it for a prayer.",
             ],
         ),
