@@ -1,4 +1,4 @@
-//! Picking pockets and locks. It works or it does not, and nobody calls the watch.
+//! Picking pockets and locks. What comes of being seen is a matter of the law.
 
 use std::collections::BTreeSet;
 
@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::adventure::{Adventure, Spoil};
 use crate::daytime::DAY_LENGTH;
+use crate::law::Crime;
 use crate::noise::Rng;
 use crate::people::PersonId;
 use crate::places::PlaceId;
@@ -70,15 +71,29 @@ impl Adventure {
         })
     }
 
-    /// Tries to steal. Returns what was taken, or `None` when nothing came of it.
+    /// Whether somebody has nothing left in their pockets because of the hero.
+    pub(crate) fn has_robbed(&self, person: PersonId) -> bool {
+        self.thefts.robbed.contains(&person.identity())
+    }
+
+    /// Tries to steal. Returns what was taken, or `None` when nothing came of it. Whoever is awake
+    /// then calls for the watch.
     pub fn steal(&mut self, person: PersonId, dice: &mut Rng) -> Option<Vec<Spoil>> {
         let Some(Pocket::Open(chance)) = self.pocket_of(person) else {
             return None;
         };
         if !dice.chance(chance) {
             self.thefts.wary.insert(person.identity());
+            if !self.is_asleep(person) {
+                self.commit(Crime::Pickpocketing, person.info().home);
+            }
             return None;
         }
+        Some(self.empty_pockets(person, dice))
+    }
+
+    /// Takes everything that somebody carries, for good.
+    pub(crate) fn empty_pockets(&mut self, person: PersonId, dice: &mut Rng) -> Vec<Spoil> {
         self.thefts.robbed.insert(person.identity());
         let info = person.info();
         let wealth = if info.potions || !info.wares.is_empty() {
@@ -96,7 +111,7 @@ impl Adventure {
         for spoil in &spoils {
             self.take(*spoil);
         }
-        Some(spoils)
+        spoils
     }
 
     pub fn is_cracked(&self, place: PlaceId) -> bool {
@@ -123,12 +138,14 @@ impl Adventure {
         Some(spoils)
     }
 
-    /// Lets time go by. Overnight, people forget who stood too close to them, and a stubborn hero
-    /// finds new strength.
+    /// Lets time go by. Overnight, people forget who stood too close to them, the watch forgets a
+    /// part of what the hero owes, and a stubborn hero finds new strength.
     pub fn pass_time(&mut self, seconds: f32) {
         self.graveyard.age(seconds);
         self.clock += seconds;
-        if self.clock >= DAY_LENGTH {
+        let days = (self.clock / DAY_LENGTH) as u32;
+        self.record.pass(seconds, days);
+        if days > 0 {
             self.clock %= DAY_LENGTH;
             self.thefts.wary.clear();
             self.hero.has_stood_firm = false;
@@ -180,8 +197,10 @@ mod tests {
                 assert_eq!(adventure.steal(PersonId::Maren, &mut dice), None);
             } else {
                 failures += 1;
-                // There is no price for failing but the time.
+                // Nothing is lost at once, but Maren has called for the watch.
                 assert_eq!(adventure.hero, before);
+                let owed: Vec<_> = adventure.bounties().collect();
+                assert_eq!(owed, [(PlaceId::Aldermark, 25)]);
                 assert_eq!(adventure.pocket_of(PersonId::Maren), Some(Pocket::Guarded));
                 assert_eq!(adventure.steal(PersonId::Maren, &mut dice), None);
                 adventure.pass_time(DAY_LENGTH);
@@ -203,6 +222,17 @@ mod tests {
             }
         };
         assert!(chance_at(3.0) > chance_at(12.0) + 0.2);
+    }
+
+    #[test]
+    fn nobody_calls_for_the_watch_in_their_sleep() {
+        let mut dice = Rng::new(5);
+        for _ in 0..50 {
+            let mut adventure = thief();
+            adventure.clock = 3.0 * HOUR;
+            adventure.steal(PersonId::Maren, &mut dice);
+            assert_eq!(adventure.bounties().count(), 0);
+        }
     }
 
     #[test]

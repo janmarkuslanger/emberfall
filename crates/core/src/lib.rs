@@ -11,6 +11,7 @@ pub mod foe;
 pub mod guild;
 pub mod hero;
 pub mod items;
+pub mod law;
 pub mod noise;
 pub mod people;
 pub mod places;

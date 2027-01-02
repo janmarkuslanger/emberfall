@@ -12,7 +12,7 @@ use emberfall_core::remains::Trophy;
 use emberfall_core::skill::SkillId;
 use emberfall_core::weapon::WeaponId;
 
-use super::{dialogue, guilds, pack, quest_log, rest, skills};
+use super::{dialogue, guilds, law, pack, quest_log, rest, skills};
 use crate::controls::{Bindings, Control};
 use crate::settings::Settings;
 use crate::storage::Slot;
@@ -34,6 +34,16 @@ pub enum Page {
     ConfirmDelete(Slot),
     Pause,
     Dead,
+    /// The hero has lost against people from a town. The watch of a city takes over.
+    Beaten(PlaceId),
+    /// The watch of a city wants something from the hero.
+    Arrest(PlaceId),
+    /// Locked up.
+    Cell,
+    /// Asks whether the hero really wants to attack somebody.
+    Attack(PersonId),
+    /// Somebody who was knocked out.
+    Unconscious(PersonId),
     Pack,
     Skills,
     /// One skill, with everything it can become.
@@ -151,6 +161,18 @@ pub enum Action {
     Learn(PersonId),
     Deepen(SkillId),
     Steal(PersonId),
+    /// Empties the pockets of somebody who was knocked out.
+    Rob(PersonId),
+    Attack(PersonId),
+    /// Pays the watch of a city what the hero owes.
+    PayFine(PlaceId),
+    /// Lets the thieves' guild take care of it.
+    Bribe(PlaceId),
+    /// Raises a hand against the watch of a city.
+    Resist(PlaceId),
+    GoToCell(PlaceId),
+    SitItOut,
+    BreakOut,
     Train(PersonId),
     ChangeMusic,
     ChangeSounds,
@@ -588,6 +610,11 @@ pub fn world_page(
         .row("Wake up in the nearest village", Action::Revive)
         .row("Load the last save", Action::Reload)
         .row("Leave to title", Action::LeaveToTitle),
+        Page::Beaten(city) => law::beaten(*city),
+        Page::Arrest(city) => law::arrest(*city, adventure),
+        Page::Cell => law::locked_up(adventure),
+        Page::Attack(person) => law::attack(*person, adventure),
+        Page::Unconscious(person) => law::unconscious(*person, adventure),
         Page::Pack => pack::page(adventure),
         Page::Skills => skills::page(adventure),
         Page::Skill(skill) => skills::skill(*skill, adventure),
@@ -814,6 +841,11 @@ mod tests {
         let mut pages = vec![
             Page::Pause,
             Page::Dead,
+            Page::Beaten(PlaceId::Saltmere),
+            Page::Arrest(PlaceId::Saltmere),
+            Page::Cell,
+            Page::Attack(PersonId::Bram),
+            Page::Unconscious(PersonId::Bram),
             Page::Pack,
             Page::Skills,
             Page::Journal,

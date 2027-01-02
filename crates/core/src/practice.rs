@@ -100,6 +100,13 @@ impl Hero {
         damage
     }
 
+    /// Forgets everything that has not become a step yet.
+    pub(crate) fn get_rusty(&mut self) {
+        for practice in &mut self.practice {
+            practice.effort = 0.0;
+        }
+    }
+
     pub(crate) fn recovered(&mut self, mana: f32) {
         self.practise(Attribute::Spirit, mana);
     }

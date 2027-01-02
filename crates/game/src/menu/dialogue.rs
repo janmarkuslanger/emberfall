@@ -9,7 +9,7 @@ use emberfall_core::quest::{Clue, Meeting, QuestId, Say, Task};
 
 use super::Moment;
 use super::pages::{Action, Page, Picture, View};
-use super::{guilds, quest_log, skills};
+use super::{guilds, law, quest_log, skills};
 
 /// Lines of a conversation shown at a time. One is easy to take in, and whoever says it is seen.
 const LINES: usize = 1;
@@ -83,11 +83,14 @@ fn and_then(view: View, moment: Moment, adventure: &Adventure) -> View {
 
 pub fn talk(person: PersonId, adventure: &Adventure) -> View {
     let (info, journal, level) = (person.info(), &adventure.journal, adventure.hero.level);
-    let is_open = adventure.is_trading(person);
+    let is_shunned = adventure.is_shunned_by(person);
+    let is_open = adventure.is_trading(person) && !is_shunned;
     let sells = !adventure.wares_of(person).is_empty();
     let mut view = View::new("", "").person_says(person, info.greeting);
     if sells && !is_open {
-        let excuse = if adventure.hour() < 12.0 {
+        let excuse = if is_shunned {
+            "I know who you are. Everybody does. I sell nothing to people the watch is after."
+        } else if adventure.hour() < 12.0 {
             "If it is about the wares, nothing is unpacked yet. Come back when the sun is up."
         } else {
             "If it is about the wares, I have packed up for today. I am back tomorrow morning."
@@ -118,6 +121,7 @@ pub fn talk(person: PersonId, adventure: &Adventure) -> View {
         }
     }
     view = guilds::inquiry(view, person, adventure);
+    view = law::debts(view, person, adventure);
     if let Some(attribute) = info.teaches {
         let price = adventure.hero.lesson_price();
         let text = format!(
@@ -152,7 +156,14 @@ pub fn talk(person: PersonId, adventure: &Adventure) -> View {
             Action::Open(Page::Forge(person)),
         );
     }
-    skills::pocket(view, person, adventure).row("\"Farewell.\"  [Leave]", Action::Close)
+    let view = skills::pocket(view, person, adventure);
+    let view = view.row("\"Farewell.\"  [Leave]", Action::Close);
+    // Below the farewell, where nobody gets by accident.
+    if adventure.can_attack(person) {
+        let text = format!("Attack {}", info.name);
+        return view.row(text, Action::Open(Page::Attack(person)));
+    }
+    view
 }
 
 pub fn offer(quest: QuestId, from: usize, adventure: &Adventure) -> View {

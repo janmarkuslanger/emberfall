@@ -27,6 +27,7 @@ pub fn furniture(kind: PropKind) -> Canvas {
         PropKind::Barrel => barrel(),
         PropKind::Fence => fence(),
         PropKind::Haystack => haystack(),
+        PropKind::Bars => bars(),
         _ => crate_box(),
     }
 }
@@ -59,6 +60,20 @@ fn shelf() -> Canvas {
         }
     }
     c.outline()
+}
+
+/// The cell behind them can be seen.
+fn bars() -> Canvas {
+    let mut c = Canvas::new(16, 30);
+    for x in [1, 5, 9, 13] {
+        c.rect(x, 1, 2, 28, shade(IRON, 0.8));
+        c.rect(x, 1, 1, 28, shade(IRON, 1.5));
+    }
+    for y in [3, 23] {
+        c.rect(0, y, 16, 2, IRON);
+        c.rect(0, y + 2, 16, 1, shade(IRON, 0.5));
+    }
+    c
 }
 
 fn bed() -> Canvas {
