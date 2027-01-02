@@ -30,7 +30,7 @@
     <a href="#world">Lands</a>
     <a href="#day">Day and night</a>
     <a href="#people">People</a>
-    <a href="#sea">The sea</a>
+    <a href="#travel">Travel</a>
     <a href="#skills">Skills</a>
     <a href="#download">Download</a>
   </nav>
@@ -96,20 +96,27 @@
   </figure>
 </section>
 
-<section class="sea" id="sea" aria-labelledby="sea-title">
-  <video id="voyage" poster="media/sea.webp" muted loop playsinline preload="none" aria-label="A small boat at sea. Night falls, and an island comes out of the dark.">
-    <source src="media/sea.mp4" type="video/mp4">
-  </video>
+<section class="travel" id="travel" aria-labelledby="travel-title">
   <div class="intro">
-    <h2 id="sea-title">There is a boat at the pier</h2>
-    <p>Get in, row where you like and step out wherever there is land. Four islands lie out there that no road leads to. The people at the piers will lend you a boat. They will not come with you.</p>
+    <h2 id="travel-title">The road is only one way to get there</h2>
+    <p>You can leave it wherever you like. By day you see what you are walking into, and by night you have a lantern and your ears. Where the land stops, there is a boat at the pier.</p>
   </div>
-  <div class="hints">
-    <div><blockquote>There was a light south-west of here once. Now there is only the rock, and something on it.</blockquote><p><b>Jory</b>, boatman, Gull's Landing</p></div>
-    <div><blockquote>They buried their kings out there, north-west, where nobody can rob them without a boat. I have a boat. I am not stupid. You can have it.</blockquote><p><b>Hakon</b>, whaler, Icebreak Landing</p></div>
-    <div><blockquote>An island lies to the south-east, and the sailors say that they feel better after they have slept there.</blockquote><p><b>Samira</b>, boat builder, Dhow Harbour</p></div>
-  </div>
-  <p class="rest"><button class="quiet" id="anchor" type="button" hidden>Pause the boat</button></p>
+  <figure class="crossing">
+    <video id="voyage" poster="media/sea.webp" muted loop playsinline preload="none" aria-label="A small boat at sea. Night falls, and an island comes out of the dark.">
+      <source src="media/sea.mp4" type="video/mp4">
+    </video>
+    <figcaption>
+      <h3>Over the water</h3>
+      <blockquote>They buried their kings out there, north-west, where nobody can rob them without a boat. I have a boat. I am not stupid. You can have it.</blockquote>
+      <p><b>Hakon</b>, whaler, Icebreak Landing</p>
+    </figcaption>
+    <button class="quiet" id="anchor" type="button" hidden>Pause the boat</button>
+  </figure>
+  <ul class="ways">
+    <li><img src="media/way-road.webp" width="960" height="640" loading="lazy" alt="A samurai walks up a paved street between palms, with people on both sides"><h3>Along the road</h3><p>You will meet people. One of them has been behind you for a while.</p></li>
+    <li><img src="media/way-wild.webp" width="960" height="640" loading="lazy" alt="A swordsman alone in the snow between firs, with no path in sight"><h3>Between the trees</h3><p>Some of the gaps are there for a reason.</p></li>
+    <li><img src="media/way-cave.webp" width="960" height="640" loading="lazy" alt="An archer in a dark cave. His lantern lights the floor, and pale mushrooms glow at the walls"><h3>Into the rock</h3><p>The deeper, the worse. You will go deeper.</p></li>
+  </ul>
 </section>
 
 <section class="heroes" id="heroes" aria-labelledby="heroes-title">
