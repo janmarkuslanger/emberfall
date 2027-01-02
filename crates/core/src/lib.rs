@@ -11,6 +11,7 @@ pub mod daytime;
 pub mod foe;
 pub mod guild;
 pub mod hero;
+pub mod horse;
 pub mod items;
 pub mod law;
 pub mod noise;

@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use emberfall_core::daytime::is_between;
+use emberfall_core::horse::STABLE_HOURS;
 use emberfall_core::people::{Berth, PersonId, absence, spare_beds};
 use emberfall_core::world::{AreaId, AreaMap, TILE, distance, tile_at, tile_centre};
 
@@ -26,6 +27,8 @@ pub enum Soul {
     Stranger(usize),
     /// Somebody without a name who sells things, by the number of their stall.
     Seller(usize),
+    /// Whoever sells the horses at the stables.
+    Groom,
 }
 
 /// What somebody is doing, as far as an area is concerned.
@@ -108,7 +111,8 @@ impl Soul {
         let unmanned = stalls.filter(|(_, stall)| stall.keeper.is_none());
         let sellers: Vec<_> = unmanned.map(|(number, _)| Self::Seller(number)).collect();
         let strangers = strangers.map(Self::Stranger);
-        people.chain(strangers).chain(sellers)
+        let groom = land.stables().map(|_| Self::Groom);
+        people.chain(strangers).chain(sellers).chain(groom)
     }
 
     fn state(self, hour: f32, session: &Session, land: &AreaMap, lodging: &Lodging) -> State {
@@ -146,6 +150,10 @@ impl Soul {
                 Some(stall) if stall.is_open(number, hour) => State::Up(stall.seat()),
                 _ => State::Elsewhere,
             },
+            Self::Groom => match land.stables() {
+                Some(stables) if is_between(hour, STABLE_HOURS) => State::Up(stables.groom),
+                _ => State::Elsewhere,
+            },
         }
     }
 
@@ -156,7 +164,7 @@ impl Soul {
         }
         let home = match self {
             Self::Person(person) => person.sleeps_at().map(|(area, _)| area),
-            Self::Stranger(_) | Self::Seller(_) => None,
+            Self::Stranger(_) | Self::Seller(_) | Self::Groom => None,
         };
         let doors = land.portals().iter().filter(|portal| match home {
             Some(home) => portal.to == home,
@@ -328,6 +336,15 @@ fn stand(
                 .with_child(shadow(art, 14.0))
                 .id()
         }
+        Soul::Groom => commands
+            .spawn((
+                scoped,
+                Interactable::Groom,
+                Actor::bundle(art.groom.clone()),
+                standing_at(x, y),
+            ))
+            .with_child(shadow(art, 14.0))
+            .id(),
         Soul::Person(person) => {
             let size = if person.info().is_child { 0.78 } else { 1.0 };
             // The cloth of a stall would hide it.
@@ -376,6 +393,8 @@ fn lay_down(commands: &mut Commands, art: &Art, soul: Soul, berth: Berth, tile: 
         Soul::Stranger(number) | Soul::Seller(number) => {
             art.sleeping_residents[number % art.sleeping_residents.len()].clone()
         }
+        // Sleeps in the hay, where nobody sees it.
+        Soul::Groom => return,
     };
     let (x, y) = tile_centre(tile);
     // Drawn on top of the bed, whose picture stands at the edge of its tile.

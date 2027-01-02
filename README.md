@@ -33,6 +33,12 @@ in the corner shows what is close by, with the same point; N puts that map away.
 Farms have horses, and orchards with apples to pick; apple trees also grow wild in the meadows. Apples
 heal a little, and horses like them.
 
+Every city has stables, under a golden horseshoe. From six in the morning to ten at night, a groom sells
+three kinds of horses there: the dearer, the faster. Get on and off with E, or jump off with the key for
+dashing. On horseback you are about twice as fast as on foot, less so between trees, but you cannot fight.
+The horse comes along through gates and by waylight, and waits outside of houses, caves and boats. It
+stays where you left it, and the map shows where that is. Any stable fetches it for a few coins.
+
 ## The war
 
 Orcs come over the sea and mean to stay. They have five camps on the coasts of the old country, and a dragon

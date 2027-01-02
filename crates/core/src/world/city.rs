@@ -76,7 +76,11 @@ pub(super) fn generate(seed: u64, city: PlaceId) -> AreaMap {
     }
     plant_country(&mut map, country, |x, y| sheet.mark(offset(x, y)) == ' ');
     let (x, y) = at(plan.carters);
-    map.horses = vec![(x + 3, y + 2), (x + 5, y + 1)];
+    map.horses = vec![(x + 2, y + 2), (x + 2, y), (x + 7, y + 1)];
+    map.stables = Some(Stables {
+        groom: (x + 5, y + 2),
+        post: (x + 5, y),
+    });
 
     // Strangers keep to the streets, where there is something to see.
     let is_street = |map: &AreaMap, tile| {
@@ -224,6 +228,24 @@ mod tests {
                 }
                 assert!(3 * shared < either, "{one:?} {other:?}: {shared}/{either}");
             }
+        }
+    }
+
+    #[test]
+    fn every_city_has_stables_with_room_for_horses_in_front_of_them() {
+        for (city, map) in cities() {
+            let building = BuildingId::find(city, PropKind::Stables).expect("stables");
+            let Stables { groom, post } = map.stables.expect("somebody who sells horses");
+            let (x, y) = building.doorstep();
+            assert!((groom.0 - x).abs() <= 1 && groom.1 == y, "{city:?}");
+            assert_eq!(map.horses.len(), crate::horse::Breed::ALL.len());
+            for (x, y) in map.horses.iter().copied().chain([groom, post]) {
+                assert!(!map.is_solid(x, y), "{city:?}: ({x}, {y})");
+                assert!(map.path(GATE, (x, y)).is_some(), "{city:?}: ({x}, {y})");
+            }
+            let all = BuildingId::all_in(city).into_iter();
+            let stables = all.filter(|(_, kind, _)| *kind == PropKind::Stables);
+            assert_eq!(stables.count(), 1, "{city:?}");
         }
     }
 

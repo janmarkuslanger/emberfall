@@ -7,7 +7,7 @@ use emberfall_core::foe::FoeKind;
 use emberfall_core::people::PersonId;
 use emberfall_core::quest::{Meeting, Outcome, QuestId};
 use emberfall_core::weapon::WeaponId;
-use emberfall_core::world::{AreaId, Shore, TILE, tile_at, tile_centre};
+use emberfall_core::world::{AreaId, Ground, Shore, TILE, tile_at, tile_centre};
 
 use crate::actor::{Actor, shadow, standing_at};
 use crate::art::Art;
@@ -178,6 +178,12 @@ pub fn join(commands: &mut Commands, art: &Art, who: Who, at: Vec2) {
     }
 }
 
+/// How fast the hero gets ahead, on foot or on a horse. Whoever follows them runs as fast as that.
+fn pace(session: &Session) -> f32 {
+    let riding = session.riding_speed(Ground::Grass);
+    riding.unwrap_or_else(|| session.hero.walk_speed())
+}
+
 /// Companions stay close to the hero and, if they can fight, go for foes nearby.
 fn accompany(
     time: Res<Time>,
@@ -195,6 +201,7 @@ fn accompany(
 ) {
     let dt = time.delta_secs();
     let hero = Vec2::from(session.position);
+    let pace = pace(&session);
     let mut places: Vec<Vec2> = vec![];
     for (mut fellow, mut actor, mut transform, mut visibility, armed) in &mut fellows {
         let at = transform.translation.truncate();
@@ -226,7 +233,7 @@ fn accompany(
         let (goal, near) = foe.map_or((hero, CLOSE), |(_, place)| (place, REACH * 0.8));
         let towards = goal - at;
         let mut velocity = if towards.length() > near {
-            towards.normalize_or_zero() * (session.hero.walk_speed() * 1.15)
+            towards.normalize_or_zero() * (pace * 1.15)
         } else {
             Vec2::ZERO
         };
@@ -456,6 +463,7 @@ fn run(
 ) {
     let dt = time.delta_secs();
     let hero = Vec2::from(session.position);
+    let speed = RUNNING.max(pace(&session) * 1.3);
     for (entity, mut runner, mut actor, mut transform) in &mut runners {
         let at = transform.translation.truncate();
         let towards = (hero - at).normalize_or_zero();
@@ -464,19 +472,19 @@ fn run(
             if *left <= 0.0 {
                 commands.entity(entity).despawn();
             }
-            towards * -RUNNING
+            towards * -speed
         } else {
             if at.distance(hero) < CLOSE {
                 session.journal.meet(runner.quest, runner.number);
                 menu.open(Page::Runner(runner.quest, runner.number, 0));
                 runner.leaving = Some(3.0);
             }
-            towards * RUNNING
+            towards * speed
         };
         let by = (velocity.x * dt, velocity.y * dt);
         // Nobody who has run this far is stopped by a tree.
         let (x, y) = match land.slide((at.x, at.y), by, HALF_WIDTH) {
-            there if Vec2::from(there).distance(at) > 0.3 * RUNNING * dt => there,
+            there if Vec2::from(there).distance(at) > 0.3 * speed * dt => there,
             _ => (at.x + by.0, at.y + by.1),
         };
         transform.translation.x = x;
