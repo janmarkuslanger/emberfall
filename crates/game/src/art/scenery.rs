@@ -44,6 +44,7 @@ pub fn prop(kind: PropKind) -> Canvas {
         PropKind::WarBanner => war_banner(),
         PropKind::Palisade => palisade(),
         PropKind::Hull => hull(),
+        PropKind::Signpost => signpost(true, true, true),
         PropKind::Gate => buildings::gate(),
         _ => buildings::building(kind, None).unwrap_or_else(|| furniture::furniture(kind)),
     }
@@ -297,6 +298,52 @@ fn stall() -> Canvas {
         };
         c.rect(1 + stripe * 6, 3, 6, 8, cloth);
         c.rect(1 + stripe * 6, 11, 5, 1, shade(cloth, 0.8));
+    }
+    c.outline()
+}
+
+/// A post with a board for each side that something lies on, and one without a tip for what lies
+/// straight ahead or behind.
+pub fn signpost(west: bool, east: bool, ahead: bool) -> Canvas {
+    // Paler than anything that grows, so that it catches the eye in a forest too.
+    const BOARD: Rgb = [196, 162, 108];
+    let mut c = Canvas::new(34, 36);
+    c.rect(15, 3, 4, 32, WOOD);
+    c.rect(15, 3, 1, 32, shade(WOOD, 1.35));
+    c.rect(15, 2, 4, 1, shade(WOOD, 1.5));
+    c.ellipse((17.0, 34.0), (5.0, 1.5), shade(STONE, 0.9));
+    let mut top = 5;
+    let board = |c: &mut Canvas, left: i32, top: i32, width: i32| {
+        c.rect(left, top, width, 7, BOARD);
+        c.rect(left, top, width, 1, shade(BOARD, 1.2));
+        c.rect(left, top + 6, width, 1, shade(BOARD, 0.7));
+        // Nobody could read letters as small as these.
+        for x in (left + 2..left + width - 2).filter(|x| x % 4 != 0) {
+            c.set(x, top + 3, shade(BOARD, 0.4));
+        }
+    };
+    if west {
+        board(&mut c, 6, top, 15);
+        c.triangle(
+            (6.5, top as f32),
+            (6.5, top as f32 + 7.0),
+            (1.5, top as f32 + 3.5),
+            BOARD,
+        );
+        top += 8;
+    }
+    if east {
+        board(&mut c, 13, top, 15);
+        c.triangle(
+            (27.5, top as f32),
+            (27.5, top as f32 + 7.0),
+            (32.5, top as f32 + 3.5),
+            BOARD,
+        );
+        top += 8;
+    }
+    if ahead {
+        board(&mut c, 9, top, 16);
     }
     c.outline()
 }

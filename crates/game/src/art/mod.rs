@@ -108,6 +108,8 @@ pub struct Art {
     pub local_props: HashMap<(Finish, PropKind), Handle<Image>>,
     /// Guild halls with their emblems, in the style of a region.
     pub halls: HashMap<(GuildId, Option<Finish>), Handle<Image>>,
+    /// By whether a board points west, one east, and one straight ahead or back.
+    pub signposts: HashMap<(bool, bool, bool), Handle<Image>>,
     /// Buildings and lamps without light in them, by the picture that has it.
     pub unlit: HashMap<AssetId<Image>, Handle<Image>>,
     /// People without a name.
@@ -207,6 +209,12 @@ impl FromWorld for Art {
                 Some(((guild, finish), image))
             })
             .collect();
+        let sides = (0..8).map(|i| (i & 1 > 0, i & 2 > 0, i & 4 > 0));
+        let signposts = sides.map(|(west, east, ahead)| {
+            let canvas = scenery::signpost(west, east, ahead);
+            ((west, east, ahead), images.add(canvas.into_figure()))
+        });
+        let signposts = signposts.collect();
         let drawn_bows = WeaponId::ALL
             .into_iter()
             .filter(|weapon| weapon.stats().kind == WeaponKind::Bow)
@@ -238,6 +246,7 @@ impl FromWorld for Art {
             drawn_bows,
             local_props,
             halls,
+            signposts,
             unlit,
             residents,
             sleepers,

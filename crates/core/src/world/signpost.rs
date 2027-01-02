@@ -1,6 +1,6 @@
 //! Signposts: where they stand, and what is written on them.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::outdoors::{Mask, all_ways, along};
 use super::*;
@@ -16,6 +16,8 @@ const CROWD: f32 = 32.0;
 const WILDS: i32 = 110;
 /// How many tiles from any place and any other signpost those stand at least.
 const LONELY: f32 = 60.0;
+/// How many tiles without a way out are too few for anybody to get lost in.
+const HOLLOW: usize = 5000;
 /// How far from the wished spot one can end up, in tiles.
 const SEARCH: i32 = 7;
 
@@ -64,6 +66,12 @@ impl Heading {
         }
     }
 
+    /// How many eighths of a circle lie between two of them, whichever way one turns.
+    fn turn(self, other: Self) -> i32 {
+        let apart = (self as i32 - other as i32).rem_euclid(8);
+        apart.min(8 - apart)
+    }
+
     /// 1 if it leads eastwards, -1 if it leads westwards, and 0 if it does neither.
     pub fn east(self) -> i32 {
         match self {
@@ -97,10 +105,10 @@ type Way = (u64, PlaceId, PlaceId, bool);
 /// What a board is going to say: a tile to point to, and the places that lie there.
 type Hint = ((i32, i32), Vec<PlaceId>);
 
-/// Puts signposts up all over the finished country: where ways meet, along them, and where there
-/// are none.
+/// Puts signposts up all over the finished country: where roads meet, along them, and where there
+/// are none. Nobody has put any up on the way to a hidden place.
 pub(super) fn put_up(map: &mut AreaMap, ways: &Mask) {
-    let all: Vec<_> = all_ways().collect();
+    let all: Vec<_> = all_ways().filter(|(.., is_trail)| !is_trail).collect();
     let mut crew = Crew { map, ways };
     for place in PlaceId::ALL {
         crew.at_place(place, &all);
@@ -141,19 +149,19 @@ impl Crew<'_> {
             along(seed, salt, from, to, share)
         };
         let radius = info.radius as f32;
-        let wish = match info.kind {
-            // Whoever leaves a city comes out of its gate.
-            PlaceKind::City => {
-                let (x, y) = outdoors::approach(place);
-                (x + 5, y - 3)
-            }
-            _ => out(leaving[0], radius + 4.0),
-        };
-        let hints = leaving
+        let hints: Vec<_> = leaving
             .iter()
             .map(|way| (out(*way, radius + AHEAD), onwards(place, way.3)))
             .collect();
-        self.raise(wish, hints);
+        // Whoever leaves a city comes out of its gate.
+        let gate = (info.kind == PlaceKind::City).then(|| {
+            let (x, y) = outdoors::approach(place);
+            (x + 5, y - 3)
+        });
+        let edge = leaving.iter().map(|way| out(*way, radius + 4.0));
+        gate.into_iter()
+            .chain(edge)
+            .any(|wish| self.raise(wish, hints.clone()));
     }
 
     /// Where two ways cross far from any place, a signpost points along both.
@@ -222,7 +230,7 @@ impl Crew<'_> {
                 let place = place.info();
                 distance(place.tile, wish) > place.radius as f32 + LONELY
             });
-            if !is_lonely || self.map.is_solid(wish.0, wish.1) || self.is_crowded(wish, LONELY) {
+            if !is_lonely || self.is_crowded(wish, LONELY) || self.map.is_solid(wish.0, wish.1) {
                 continue;
             }
             let hints = known_around(wish)
@@ -238,8 +246,23 @@ impl Crew<'_> {
         others.any(|other| distance(*other, tile) < apart)
     }
 
-    /// Puts one up as close to a tile as there is room, if there is any.
-    fn raise(&mut self, wish: (i32, i32), hints: Vec<Hint>) {
+    /// Whether nobody gets to a tile, or out of the hollow around it.
+    fn is_shut_in(&self, start: (i32, i32)) -> bool {
+        let (mut seen, mut open) = (HashSet::new(), vec![start]);
+        while let Some((x, y)) = open.pop() {
+            if self.map.is_solid(x, y) || !seen.insert((x, y)) {
+                continue;
+            }
+            if seen.len() > HOLLOW {
+                return false;
+            }
+            open.extend([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]);
+        }
+        true
+    }
+
+    /// Puts one up as close to a tile as there is room, and tells whether there was any.
+    fn raise(&mut self, wish: (i32, i32), hints: Vec<Hint>) -> bool {
         let around = (-SEARCH..=SEARCH).flat_map(|y| (-SEARCH..=SEARCH).map(move |x| (x, y)));
         let mut around: Vec<_> = around.collect();
         around.sort_by_key(|(x, y)| x * x + y * y);
@@ -249,37 +272,45 @@ impl Crew<'_> {
             .clone()
             .find(|tile| self.has_room(*tile, 3))
             .or_else(|| spots.find(|tile| self.has_room(*tile, 1)));
-        let Some(tile) = spot else { return };
+        let Some(tile) = spot else { return false };
         let mut boards: Vec<Board> = vec![];
-        for (to, places) in hints {
+        // Every place once: where it comes next, if it does, and not where a detour leads there too.
+        let next = hints.iter().map(|(to, places)| (*to, &places[..1], 8));
+        let beyond = hints.iter().map(|(to, places)| (*to, &places[1..], 2));
+        for (to, places, detour) in next.chain(beyond) {
             let heading = Heading::between(tile, to);
-            let places = places.into_iter().map(|place| {
-                let away = distance(tile, place.info().tile);
-                (place, away.round() as u32)
-            });
-            match boards.iter_mut().find(|board| board.heading == heading) {
-                Some(board) => board.places.extend(places),
-                None => boards.push(Board {
-                    heading,
-                    places: places.collect(),
-                }),
+            for place in places {
+                // A road may set out the wrong way, but then it is not the one to mention here.
+                if heading.turn(Heading::between(tile, place.info().tile)) > detour {
+                    continue;
+                }
+                let is_named = |board: &Board| board.places.iter().any(|(known, _)| known == place);
+                if boards.iter().any(is_named) {
+                    continue;
+                }
+                let away = distance(tile, place.info().tile).round() as u32;
+                match boards.iter_mut().find(|board| board.heading == heading) {
+                    Some(board) => board.places.push((*place, away)),
+                    None => boards.push(Board {
+                        heading,
+                        places: vec![(*place, away)],
+                    }),
+                }
             }
         }
         boards.sort_by_key(|board| board.heading);
         for board in &mut boards {
             board.places.sort_by_key(|(_, away)| *away);
-            board.places.dedup();
         }
         let region = climate::region(self.map.seed, tile.0, tile.1);
         self.map.place(PropKind::Signpost, tile);
-        self.map.signposts.insert(
+        let signpost = Signpost {
             tile,
-            Signpost {
-                tile,
-                region,
-                boards,
-            },
-        );
+            region,
+            boards,
+        };
+        self.map.signposts.insert(tile, signpost);
+        true
     }
 
     /// Whether one can stand on a tile without being in the way of anybody.
@@ -298,6 +329,7 @@ impl Crew<'_> {
                 .portals
                 .iter()
                 .all(|portal| distance(portal.tile, (x, y)) > 2.0)
+            && !self.is_shut_in((x, y))
     }
 }
 
@@ -374,6 +406,126 @@ fn known_around(tile: (i32, i32)) -> Vec<PlaceId> {
     if named.is_empty() {
         named.extend(places.iter().copied().take(2));
     }
-    named.dedup();
     named
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SEEDS: [u64; 2] = [1, 42];
+
+    fn all_of(map: &AreaMap) -> Vec<&Signpost> {
+        let mut all: Vec<_> = map.signposts.values().collect();
+        all.sort_by_key(|signpost| signpost.tile);
+        all
+    }
+
+    #[test]
+    fn headings_follow_the_compass() {
+        use Heading::*;
+        for (to, heading) in [
+            ((0, 9), North),
+            ((9, 9), NorthEast),
+            ((9, 0), East),
+            ((9, -9), SouthEast),
+            ((1, -9), South),
+            ((-9, -9), SouthWest),
+            ((-9, 1), West),
+            ((-9, 9), NorthWest),
+        ] {
+            assert_eq!(Heading::between((0, 0), to), heading);
+        }
+    }
+
+    #[test]
+    fn signposts_stand_in_every_country_and_along_every_road() {
+        for seed in SEEDS {
+            let map = AreaMap::generate(seed, AreaId::Outdoors);
+            let all = all_of(&map);
+            let mut countries: HashMap<&str, usize> = HashMap::new();
+            for post in &all {
+                *countries.entry(post.region.name()).or_default() += 1;
+            }
+            assert_eq!(countries.len(), 17, "seed {seed}: {countries:?}");
+            let fewest = countries.values().min().unwrap();
+            assert!(*fewest >= 5, "seed {seed}: {countries:?}");
+            for (from, to) in PlaceId::ROADS {
+                let is_signed = (0..=100).any(|share| {
+                    let tile = outdoors::wayside(seed, from, to, share);
+                    all.iter().any(|post| {
+                        let named = post.boards.iter().flat_map(|board| &board.places);
+                        let names_an_end = named.clone().any(|(p, _)| [from, to].contains(p));
+                        distance(post.tile, tile) < 16.0 && names_an_end
+                    })
+                });
+                assert!(is_signed, "seed {seed}: none from {from:?} to {to:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn where_roads_meet_a_signpost_names_every_neighbour() {
+        for seed in SEEDS {
+            let map = AreaMap::generate(seed, AreaId::Outdoors);
+            let all = all_of(&map);
+            for place in PlaceId::ALL {
+                let roads = PlaceId::ROADS.into_iter();
+                let neighbours: Vec<_> = roads
+                    .filter_map(|(from, to)| match place {
+                        _ if from == place => Some(to),
+                        _ if to == place => Some(from),
+                        _ => None,
+                    })
+                    .collect();
+                if neighbours.len() < 2 {
+                    continue;
+                }
+                let info = place.info();
+                let names_them = |post: &&&Signpost| {
+                    let named: HashSet<_> = post
+                        .boards
+                        .iter()
+                        .flat_map(|board| board.places.iter().map(|(place, _)| *place))
+                        .collect();
+                    neighbours.iter().all(|place| named.contains(place))
+                };
+                let away = |post: &&Signpost| distance(post.tile, info.tile);
+                let close = all
+                    .iter()
+                    .filter(names_them)
+                    .map(away)
+                    .min_by(f32::total_cmp);
+                assert!(
+                    close.is_some_and(|away| away < info.radius as f32 + 20.0),
+                    "seed {seed}, {place:?}: {close:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn signposts_tell_the_truth() {
+        for seed in SEEDS {
+            let map = AreaMap::generate(seed, AreaId::Outdoors);
+            for post in all_of(&map) {
+                let tile = post.tile;
+                assert!(!post.boards.is_empty(), "{tile:?} says nothing");
+                let headings: HashSet<_> = post.boards.iter().map(|board| board.heading).collect();
+                assert_eq!(headings.len(), post.boards.len(), "{post:?}");
+                let mut named = HashSet::new();
+                for board in &post.boards {
+                    for (place, paces) in &board.places {
+                        assert!(named.insert(*place), "{place:?} twice: {post:?}");
+                        let goal = place.info().tile;
+                        assert!((distance(tile, goal) - *paces as f32).abs() <= 0.5);
+                        // Roads wind, but no board sends anybody the other way.
+                        let turn = board.heading.turn(Heading::between(tile, goal));
+                        assert!(turn <= 2, "seed {seed}: {place:?} on {post:?}");
+                        assert_eq!(Shore::of(tile), Shore::of(goal), "{place:?}: {post:?}");
+                    }
+                }
+            }
+        }
+    }
 }

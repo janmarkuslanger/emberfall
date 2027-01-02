@@ -148,6 +148,9 @@ fn spawn_chunk(
                 if prop.kind == PropKind::AppleTree && !is_bare {
                     entity.insert(Interactable::AppleTree(prop.tile));
                 }
+                if prop.kind == PropKind::Signpost {
+                    entity.insert(Interactable::Signpost(prop.tile));
+                }
                 if let Some(bedding) = bedding(land, prop) {
                     entity.insert(Interactable::Rest(bedding));
                 }
@@ -162,6 +165,15 @@ fn prop_image(land: &Land, art: &Art, prop: &Prop) -> Handle<Image> {
         && let Some(hall) = art.halls.get(&(guild, finish))
     {
         return hall.clone();
+    }
+    if let Some(signpost) = land.signpost(prop.tile) {
+        let points = |east| {
+            signpost
+                .boards
+                .iter()
+                .any(|board| board.heading.east() == east)
+        };
+        return art.signposts[&(points(-1), points(1), points(0))].clone();
     }
     let local = land
         .region(prop.tile)

@@ -51,6 +51,7 @@ pub enum Interactable {
     Strongbox(PlaceId),
     FrostBloom((i32, i32)),
     AppleTree((i32, i32)),
+    Signpost((i32, i32)),
     Shrine(PlaceId),
     /// The boat of a harbour.
     Boat(PlaceId),
@@ -245,7 +246,10 @@ fn interact(
         .min_by(|a, b| {
             let rank = |thing: &Interactable| match thing {
                 Interactable::Rest(_) => 3,
-                Interactable::Resident(_) | Interactable::Guard(_) | Interactable::Horse => 2,
+                Interactable::Resident(_)
+                | Interactable::Guard(_)
+                | Interactable::Horse
+                | Interactable::Signpost(_) => 2,
                 Interactable::Surrender(_) => 1,
                 Interactable::Remains(id) => {
                     session.body(*id).is_some_and(|body| body.is_searched) as u8
@@ -319,6 +323,7 @@ fn interact(
         Interactable::Cell => "Look at the lock".into(),
         Interactable::FrostBloom(_) => "Pick frost bloom".into(),
         Interactable::AppleTree(_) => "Pick apples".into(),
+        Interactable::Signpost(_) => "Read the signpost".into(),
         Interactable::Horse if session.hero.apples > 0 => "Give the horse an apple".into(),
         Interactable::Horse => "Stroke the horse".into(),
     };
@@ -360,6 +365,11 @@ fn interact(
             }
             let (x, y) = session.position;
             player.translation = standing_at(x, y).translation;
+        }
+        Interactable::Signpost(tile) => {
+            if let Some(signpost) = land.signpost(tile) {
+                menu.open(Page::Signpost(signpost.clone()));
+            }
         }
         Interactable::Rest(bedding) => {
             let is_near = |at: &Transform| at.translation.truncate().distance(hero) < TOO_CLOSE;

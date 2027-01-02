@@ -37,7 +37,7 @@ use std::sync::Arc;
 use bevy::prelude::*;
 use emberfall_core::adventure::Adventure;
 use emberfall_core::noise::Rng;
-use emberfall_core::world::{AreaId, AreaMap};
+use emberfall_core::world::{AreaId, AreaMap, distance, tile_at, tile_centre};
 
 pub use combat::Strike;
 pub use controls::Control;
@@ -165,8 +165,16 @@ fn load_world(
         land.fits(x, y, player::HALF_WIDTH)
     };
     if !is_safe {
-        session.seek_refuge();
-        land = enter(session.area);
+        // What has only been built since then is stepped around.
+        let tile = tile_at(x, y);
+        let beside = land.free_near(tile);
+        let has_room = session.aboard().is_none() && !land.is_solid(beside.0, beside.1);
+        if has_room && distance(beside, tile) < 2.0 {
+            session.position = tile_centre(beside);
+        } else {
+            session.seek_refuge();
+            land = enter(session.area);
+        }
     }
     commands.insert_resource(Dice(Rng::new(seed ^ session.clock.to_bits() as u64)));
     commands.insert_resource(Land(land));
