@@ -118,7 +118,8 @@ impl Journal {
     /// Where the main story goes on, whatever level that takes. `None` while a part of it is under
     /// way and after its end.
     pub fn next_chapter(&self) -> Option<QuestId> {
-        if self.active().any(QuestId::is_main_story) {
+        // Older saves may have come to the end without all that leads there today.
+        if self.active().any(QuestId::is_main_story) || self.is_done(QuestId::TheOarbreaker) {
             return None;
         }
         QuestId::ALL
