@@ -483,6 +483,7 @@ pub fn forge(person: PersonId, adventure: &Adventure) -> View {
 #[cfg(test)]
 mod tests {
     use super::super::pages::Row;
+    use super::super::roadside;
     use super::*;
     use emberfall_core::foe::FoeKind;
     use emberfall_core::hero::{Class, Gender, Hero, Race};
@@ -490,6 +491,7 @@ mod tests {
     use emberfall_core::noise::Rng;
     use emberfall_core::quest::QuestId;
     use emberfall_core::remains::Trophy;
+    use emberfall_core::world::Region;
 
     fn adventure() -> Adventure {
         let hero = Hero::new("Test".into(), Gender::Male, Race::Human, Class::Mage);
@@ -644,6 +646,9 @@ mod tests {
         assert!(shown.contains(&Thing::Trophy(Trophy::WolfPelt)));
         // Everything but the way out is a thing with a picture.
         assert_eq!(shown.len() + 1, view.rows.len());
+        // So are the wares of somebody who is met on the road.
+        let pedlar = roadside::pedlar(Region::Meadows, 0, &adventure);
+        assert_eq!(icons(&pedlar), [Thing::HealthPotion, Thing::ManaPotion]);
         // The cursor begins where there is something to choose.
         assert!(view.rows[view.start.unwrap()].action.is_some());
     }
